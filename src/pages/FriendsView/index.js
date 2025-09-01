@@ -12,7 +12,6 @@ import {
   TouchableWithoutFeedback,
   FlatList,
   StatusBar,
-  ActivityIndicator,
 } from 'react-native';
 import { Card } from 'react-native-paper';
 import { AuthContext } from '../../../context/AuthContext.js';
@@ -23,22 +22,11 @@ import LottieView from 'lottie-react-native';
 import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import FollowButton from '../../components/FolowButton.js';
 
 const RADIUS = 12;
 const ELEV = 2;
 const AVATAR = 50;
-
-// Cores (mantidas)
-const BTN_BLUE = '#4E8CFF'; // Seguir
-const BTN_RED = '#DC3545';  // Seguindo (somente estado visual, sem ação)
-
-async function safeText(res) {
-  try {
-    return await res.text();
-  } catch {
-    return '';
-  }
-}
 
 const FriendsView = () => {
   const [friends, setFriends] = useState([]);
@@ -51,13 +39,9 @@ const FriendsView = () => {
 
   const [searchText, setSearchText] = useState('');
   const [index, setIndex] = useState(0);
+  const [loading, setLoading] = useState(false);
 
-  const [counts, setCounts] = useState({ friends: 0, followers: 0, following: 0 });
-
-  // Mapa local: estou seguindo este usuário?
   const [followingMap, setFollowingMap] = useState({});
-  // Loading por usuário (no botão)
-  const [actionLoadingId, setActionLoadingId] = useState(null);
 
   const { userMongoId, timeStamp } = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
@@ -66,19 +50,24 @@ const FriendsView = () => {
 
   const navigation = useNavigation();
 
-  // Rotas fixas
-  const [routes] = useState([
-    { key: 'friends', title: 'Amigos' },
-    { key: 'followers', title: 'Seguidores' },
-    { key: 'following', title: 'Seguindo' },
-  ]);
+  // Rotas base (sem números)
+  const baseRoutes = useMemo(
+    () => [
+      { key: 'friends', title: 'Amigos' },
+      { key: 'followers', title: 'Seguidores' },
+      { key: 'following', title: 'Seguindo' },
+    ],
+    []
+  );
+  // Rotas dinâmicas (títulos com contagem)
+  const [routes, setRoutes] = useState(baseRoutes);
 
   const handleAddBook = () => navigation.navigate('SearchFriends');
 
   // Helpers
   const removeDuplicatesById = useCallback((arr, keyPath) => {
     const seen = new Set();
-    return arr.filter((item) => {
+    return (arr ?? []).filter((item) => {
       const id = keyPath.split('.').reduce((obj, key) => obj?.[key], item);
       if (!id || seen.has(id)) return false;
       seen.add(id);
@@ -86,39 +75,54 @@ const FriendsView = () => {
     });
   }, []);
 
+  // Totais reais (independentes da busca)
+  const totals = useMemo(() => {
+    const uniq = (arr) => removeDuplicatesById(arr ?? [], 'user._id');
+    const len = (arr) => Number(uniq(arr).length || 0);
+    return {
+      friends: len(friends),
+      followers: len(followers),
+      following: len(following),
+    };
+  }, [friends, followers, following, removeDuplicatesById]);
+
+  // Atualiza os títulos com (n)
+  useEffect(() => {
+    setRoutes([
+      { key: 'friends', title: `Amigos (${totals.friends})` },
+      { key: 'followers', title: `Seguidores (${totals.followers})` },
+      { key: 'following', title: `Seguindo (${totals.following})` },
+    ]);
+  }, [totals.friends, totals.followers, totals.following]);
+
   // Fetch
   const fetchData = useCallback(async () => {
+    if (!userMongoId) return;
+    setLoading(true);
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/connections/${userMongoId}/followers-with-status`
-      );
-      const data = await response.json();
+      const resp = await fetch(`${API_BASE_URL}/connections/${userMongoId}/followers-with-status`);
+      const data = await resp.json();
 
-      const followersData = data.filter((item) => item.user?.isFollowedByMe);
-      const followingData = data.filter((item) => item.user?.isFollowing);
-      const friendsData = data.filter(
-        (item) => item.user?.isFollowedByMe && item.user?.isFollowing
+      const followersData = (data ?? []).filter((it) => it?.user?.isFollowedByMe);
+      const followingData = (data ?? []).filter((it) => it?.user?.isFollowing);
+      const friendsData = (data ?? []).filter(
+        (it) => it?.user?.isFollowedByMe && it?.user?.isFollowing
       );
 
       setFollowers(followersData);
       setFollowing(followingData);
       setFriends(friendsData);
 
-      setCounts({
-        friends: friendsData.length,
-        followers: followersData.length,
-        following: followingData.length,
-      });
-
-      // Atualiza o mapa de "estou seguindo?"
       const map = {};
-      data.forEach((it) => {
+      (data ?? []).forEach((it) => {
         const u = it?.user;
         if (u?._id) map[u._id] = !!u.isFollowing;
       });
       setFollowingMap(map);
     } catch (error) {
-      console.error('Erro ao buscar dados:', error?.message);
+      console.error('Erro ao buscar conexões:', error?.message || error);
+    } finally {
+      setLoading(false);
     }
   }, [userMongoId]);
 
@@ -131,106 +135,14 @@ const FriendsView = () => {
     const q = searchText.trim().toLowerCase();
     const norm = (s) => (s || '').toLowerCase();
 
-    setFilteredFollowers(
-      followers.filter((f) => norm(f.user?.nome_completo).includes(q))
-    );
-    setFilteredFollowing(
-      following.filter((f) => norm(f.user?.nome_completo).includes(q))
-    );
-    setFilteredFriends(
-      friends.filter((f) => norm(f.user?.nome_completo).includes(q))
-    );
+    setFilteredFollowers((followers ?? []).filter((f) => norm(f?.user?.nome_completo).includes(q)));
+    setFilteredFollowing((following ?? []).filter((f) => norm(f?.user?.nome_completo).includes(q)));
+    setFilteredFriends((friends ?? []).filter((f) => norm(f?.user?.nome_completo).includes(q)));
   }, [searchText, followers, following, friends]);
-
-  // Seguir (POST /connections + POST /notifications)
-  const handleFollow = useCallback(
-    async (targetUserId) => {
-      try {
-        setActionLoadingId(targetUserId);
-
-        // 1) Cria a conexão
-        const res = await fetch(`${API_BASE_URL}/connections`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ follower: userMongoId, following: targetUserId }),
-        });
-
-        if (!res.ok) {
-          const msg = await safeText(res);
-          throw new Error(`Falha ao seguir: ${msg || res.status}`);
-        }
-
-        // 2) Cria a notificação "newFollower" para o seguido
-        const notif = await fetch(`${API_BASE_URL}/notifications`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            recipient_id: targetUserId,
-            user_id: userMongoId,
-            messageType: 'newFollower',
-          }),
-        });
-
-        if (!notif.ok) {
-          const msg = await safeText(notif);
-          console.warn('[FriendsView] Seguiu, mas falhou ao notificar:', msg || notif.status);
-        }
-
-        // Atualiza estado local e revalida
-        setFollowingMap((prev) => ({ ...prev, [targetUserId]: true }));
-        await fetchData();
-      } catch (err) {
-        console.error('[FriendsView] Erro ao seguir:', err?.message);
-      } finally {
-        setActionLoadingId(null);
-      }
-    },
-    [userMongoId, fetchData]
-  );
-
-  // Botão inline (apenas seguir → seguindo desabilitado)
-  const renderFollowInlineButton = useCallback(
-    (targetUserId) => {
-      const isFollowing = !!followingMap[targetUserId];
-      const loading = actionLoadingId === targetUserId;
-
-      if (isFollowing) {
-        // Estado "Seguindo" (vermelho), desabilitado e sem ação
-        return (
-          <View style={[styles.followBtn, { backgroundColor: BTN_RED, opacity: 0.9 }]}>
-            <View style={styles.followContent}>
-              <Icon name="check" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.followLabel}>Seguindo</Text>
-            </View>
-          </View>
-        );
-      }
-
-      // Estado "Seguir" (azul) com ação
-      return (
-        <TouchableOpacity
-          onPress={() => handleFollow(targetUserId)}
-          activeOpacity={0.85}
-          style={[styles.followBtn, { backgroundColor: BTN_BLUE }]}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FFF" />
-          ) : (
-            <View style={styles.followContent}>
-              <Icon name="person-add-alt-1" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.followLabel}>Seguir</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-      );
-    },
-    [followingMap, actionLoadingId, handleFollow, styles]
-  );
 
   // Render item
   const renderUserCard = useCallback(
-    ({ item, type }) => {
+    ({ item }) => {
       const u = item?.user;
       if (!u) return null;
 
@@ -248,8 +160,8 @@ const FriendsView = () => {
         u.visibilidade_biblioteca === 'public'
           ? styles.publicLibrary
           : u.visibilidade_biblioteca === 'private'
-          ? styles.privateLibrary
-          : styles.friendsLibrary;
+            ? styles.privateLibrary
+            : styles.friendsLibrary;
 
       return (
         <TouchableOpacity onPress={onPress} activeOpacity={0.9}>
@@ -258,9 +170,7 @@ const FriendsView = () => {
               <View style={styles.avatarWrap}>
                 <Image
                   source={
-                    u.foto_perfil
-                      ? { uri: u.foto_perfil }
-                      : require('../../../assets/logo_Preto.png')
+                    u.foto_perfil ? { uri: u.foto_perfil } : require('../../../assets/logo_Preto.png')
                   }
                   style={styles.friendImage}
                 />
@@ -279,25 +189,46 @@ const FriendsView = () => {
                   {u.visibilidade_biblioteca === 'public'
                     ? 'Aberto ao Público'
                     : u.visibilidade_biblioteca === 'private'
-                    ? 'Esta biblioteca é privada.'
-                    : 'Visível para amigos'}
+                      ? 'Esta biblioteca é privada.'
+                      : 'Visível para amigos'}
                 </Text>
               </View>
 
-              {/* Botão inline (apenas seguir/seguindo) */}
-              {renderFollowInlineButton(u._id)}
+              <FollowButton
+                targetUserId={u._id}
+                value={!!followingMap[u._id]}
+                onChange={(isFollowing) => {
+                  setFollowingMap((prev) => ({ ...prev, [u._id]: isFollowing }));
+                }}
+                onAfterChange={fetchData}
+                size="md"
+              />
             </View>
           </Card>
         </TouchableOpacity>
       );
     },
-    [navigation, styles, renderFollowInlineButton]
+    [navigation, styles, followingMap, fetchData]
   );
 
   // Lista
   const renderList = useCallback(
     (data, type) => {
       const uniqueData = removeDuplicatesById(data, 'user._id');
+
+      if (loading && uniqueData.length === 0) {
+        return (
+          <View style={styles.emptyWrap}>
+            <LottieView
+              source={require('../../../assets/animation2.json')}
+              autoPlay
+              loop
+              style={{ width: 140, height: 140 }}
+            />
+            <Text style={styles.emptyText}>Carregando...</Text>
+          </View>
+        );
+      }
 
       if (uniqueData.length === 0) {
         return (
@@ -312,8 +243,8 @@ const FriendsView = () => {
               {type === 'friends'
                 ? 'Você ainda não tem amigos.'
                 : type === 'followers'
-                ? 'Você ainda não tem seguidores.'
-                : 'Você ainda não está seguindo ninguém.'}
+                  ? 'Você ainda não tem seguidores.'
+                  : 'Você ainda não está seguindo ninguém.'}
             </Text>
           </View>
         );
@@ -323,7 +254,7 @@ const FriendsView = () => {
         <SafeAreaView style={{ flex: 1 }}>
           <FlatList
             data={uniqueData}
-            keyExtractor={(it) => `${type}-${it?.user?._id}`}
+            keyExtractor={(it, i) => `${type}-${it?.user?._id ?? i}`}
             contentContainerStyle={{ paddingBottom: 120, paddingHorizontal: 12, paddingTop: 8 }}
             renderItem={({ item }) => renderUserCard({ item, type })}
             showsVerticalScrollIndicator={false}
@@ -331,7 +262,7 @@ const FriendsView = () => {
         </SafeAreaView>
       );
     },
-    [removeDuplicatesById, renderUserCard, styles]
+    [removeDuplicatesById, renderUserCard, styles, loading]
   );
 
   const renderScene = useCallback(
@@ -394,21 +325,18 @@ const FriendsView = () => {
                 {...props}
                 scrollEnabled={false}
                 style={styles.tabBar}
-                indicatorStyle={styles.indicator}
+                indicatorStyle={styles.indicator}     // << mantém
                 tabStyle={styles.tabStyle}
-                inactiveColor={theme.newText}
-                activeColor={theme.newText}
+                // 🔵 Diferencie as cores: ativo vs inativo
+                activeColor={theme.text}              // texto ativo mais escuro/forte
+                inactiveColor={theme.newText}         // texto inativo
                 pressColor="transparent"
-                renderLabel={({ route, focused }) => (
-                  <View style={styles.tabLabelWrap}>
-                    <Text style={[styles.tabLabel, focused && styles.tabLabelActive]}>
-                      {route.title}
-                    </Text>
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>{counts[route.key] ?? 0}</Text>
-                    </View>
-                  </View>
+                renderLabel={({ route, focused, color }) => (
+                  <Text style={[styles.tabLabel, focused && { fontWeight: '900' }, { color }]} numberOfLines={1}>
+                    {route.title}
+                  </Text>
                 )}
+
               />
             )}
           />
@@ -449,41 +377,21 @@ const createStyles = (theme) =>
 
     // TabBar
     tabBar: {
-      backgroundColor: theme.primary,
+      backgroundColor: theme.primary,       // amarelo
       borderBottomWidth: 3,
       borderBottomColor: '#121212',
       elevation: 0,
     },
-    tabStyle: { flex: 1 },
-    tabLabelWrap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    tabLabel: {
-      fontWeight: '800',
-      textTransform: 'none',
-      fontSize: 13,
-      letterSpacing: 0.2,
-      color: theme.text,
-    },
-    tabLabelActive: { color: theme.text },
+
     indicator: {
-      backgroundColor: theme.newText,
-      height: 3,
-      borderRadius: 3,
-      marginHorizontal: 16,
+      // 🔵 Indicador bem visível
+      backgroundColor: theme.newText ?? '#121212',  // azul vibrante
+      height: 2.5,                                      // mais espesso
+      borderRadius: 4,
+      // Remova as margens para ocupar a aba inteira
+      // marginHorizontal: 16,                        // ❌ remova esta linha
     },
-    badge: {
-      minWidth: 26,
-      height: 18,
-      paddingHorizontal: 6,
-      borderRadius: 9,
-      backgroundColor: theme.text,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    badgeText: {
-      color: theme.bg,
-      fontSize: 11,
-      fontWeight: '800',
-    },
+    tabStyle: { flex: 1 },
 
     // Cards de usuário
     friendCard: {
@@ -543,27 +451,6 @@ const createStyles = (theme) =>
       shadowOpacity: 0.06,
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 4 },
-    },
-
-    // Botão inline seguir / seguindo
-    followBtn: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 8,
-      alignSelf: 'flex-start',
-      minWidth: 120,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    followContent: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    followLabel: {
-      color: '#FFFFFF',
-      fontWeight: '700',
-      fontSize: 13,
     },
   });
 

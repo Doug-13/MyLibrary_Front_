@@ -1,4 +1,3 @@
-
 // screens/ChatScreen/index.js
 import React, { useContext, useEffect, useMemo, useRef, useState, useCallback, memo } from 'react';
 import {
@@ -14,12 +13,16 @@ import {
   InteractionManager,
   SafeAreaView,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+
+// ✅ componente reutilizável
+import FollowButton from '../../components/FolowButton.js';
 
 // ---------- Utils ----------
 const normalize = (s = '') => s.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -35,18 +38,47 @@ const timeAgo = (dateStr) => {
   return `${dys} d`;
 };
 
+// Helper: garante status consistente mesmo quando o backend não projeta status
+const coerceStatus = (n) => {
+  if (n?.status === 'read' || n?.status === 'unread') return n.status;
+  return n?.read_at ? 'read' : 'unread';
+};
+
+// ---------- Read cache (local) ----------
+const readKeyForUser = (userId) => `mylibrary/readNotifications/${userId}`;
+
+/** Carrega o Set de ids lidos para o usuário */
+async function loadReadSet(userId) {
+  try {
+    const raw = await AsyncStorage.getItem(readKeyForUser(userId));
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw);
+    return new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/** Persiste o Set */
+async function saveReadSet(userId, set) {
+  try {
+    await AsyncStorage.setItem(readKeyForUser(userId), JSON.stringify([...set]));
+  } catch { }
+}
+
 // ---------- Item memoizado ----------
 const NotificationItem = memo(function NotificationItem({
   item,
   status,
+  isUnread,
   onPress,
-  onFollowToggle,
+  onFollowChange,       // atualiza estado local quando FollowButton muda
+  onAfterFollowChange,  // callback pós-ação (opcional)
   onAcceptLoan,
   onDeclineLoan,
   theme,
   isDark,
 }) {
-  const isUnread = item.status === 'unread';
   const isBook = item.messageType === 'bookAdded';
   const isFollower = item.messageType === 'newFollower';
   const isLoan = item.messageType === 'loanRequest';
@@ -120,7 +152,7 @@ const NotificationItem = memo(function NotificationItem({
 
         {isLoan && (
           <View style={styles.buttonsRow}>
-            {/* Botões (se quiser reativar, já herdará o tema) */}
+            {/* Botões de aceitar/recusar (opcionais) */}
             {/* <TouchableOpacity
               style={[styles.actionBtn, { backgroundColor: '#111827' }]}
               onPress={onAcceptLoan}
@@ -146,12 +178,13 @@ const NotificationItem = memo(function NotificationItem({
         ) : null}
 
         {isFollower ? (
-          <TouchableOpacity
-            style={[styles.followBtn, status?.isFollowing ? styles.unfollow : styles.follow]}
-            onPress={onFollowToggle}
-          >
-            <Text style={styles.followTxt}>{status?.isFollowing ? 'Seguindo' : 'Seguir'}</Text>
-          </TouchableOpacity>
+          <FollowButton
+            targetUserId={item.user_id}
+            value={!!status?.isFollowing}
+            onChange={onFollowChange}
+            onAfterChange={onAfterFollowChange}
+            size="sm"
+          />
         ) : null}
       </View>
     </Pressable>
@@ -181,11 +214,29 @@ export default function ChatScreen() {
   const pendingRef = useRef(new Set());
   const mounted = useRef(true);
 
+  // ids lidos localmente (persistidos em AsyncStorage)
+  const [readSet, setReadSet] = useState(new Set());
+
+  // ids que estão sendo marcados como lidos (evita chamadas duplicadas)
+  const markingSetRef = useRef(new Set());
+
   // debounce
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(t);
   }, [query]);
+
+  // Carrega cache local ao focar a tela ou trocar de usuário
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      (async () => {
+        const set = await loadReadSet(userMongoId);
+        if (alive) setReadSet(set);
+      })();
+      return () => { alive = false; };
+    }, [userMongoId])
+  );
 
   // --------- API: Notificações ---------
   const fetchNotifications = useCallback(async () => {
@@ -194,17 +245,56 @@ export default function ChatScreen() {
       const res = await fetch(`${API_BASE_URL}/notifications/${userMongoId}/all-friends-notifications`);
       const data = await res.json();
 
-      // filtra últimos 7 dias e ordena
+      // filtra últimos 200 dias e ordena
       const dateLimit = new Date();
       dateLimit.setDate(dateLimit.getDate() - 200);
-      const filtered = (Array.isArray(data) ? data : [])
+
+      const normalized = (Array.isArray(data) ? data : []).map((it) => {
+        const base = { ...it, status: coerceStatus(it) };
+        // Se localmente já foi lida, força status para 'read'
+        if (readSet.has(it._id)) {
+          base.status = 'read';
+          base.read_at = base.read_at ?? new Date().toISOString();
+        }
+        return base;
+      });
+
+      const filtered = normalized
         .filter((it) => new Date(it.created_at) >= dateLimit)
         .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
       InteractionManager.runAfterInteractions(() => {
         if (!mounted.current) return;
+
+        // 1) define a lista que acabou de chegar
         setNotifications(filtered);
+
+        // 2) Se a tela está focada, concilia tudo como lido localmente (sem tocar no back)
+        if (navigation?.isFocused?.()) {
+          const idsToAdd = filtered
+            .filter((n) => coerceStatus(n) === 'unread' && !readSet.has(n._id))
+            .map((n) => n._id);
+
+          if (idsToAdd.length) {
+            // atualiza cache local
+            setReadSet((prev) => {
+              const next = new Set(prev);
+              idsToAdd.forEach((id) => next.add(id));
+              saveReadSet(userMongoId, next);
+              return next;
+            });
+            // ajusta UI imediatamente
+            setNotifications((prev) =>
+              prev.map((n) =>
+                idsToAdd.includes(n._id)
+                  ? { ...n, status: 'read', read_at: n.read_at ?? new Date().toISOString() }
+                  : n
+              )
+            );
+          }
+        }
       });
+
     } catch (e) {
       console.log('Erro ao buscar notificações:', e?.message ?? e);
     } finally {
@@ -212,7 +302,7 @@ export default function ChatScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [userMongoId, refreshing]);
+  }, [userMongoId, refreshing, readSet, navigation]);
 
   useFocusEffect(
     useCallback(() => {
@@ -280,57 +370,76 @@ export default function ChatScreen() {
     })();
   }, [notifications, getFollowStatus]);
 
-  // --------- Actions ---------
+  // --------- Actions: marcar como lida ---------
   const markAsRead = useCallback(async (id) => {
+    if (!id) return;
+    if (markingSetRef.current.has(id)) return; // evita duplicar
+    // Se já está lida no estado, não chama a API
+    const current = notifications.find((n) => n._id === id);
+    if (current && coerceStatus(current) === 'read') return;
+
+    // Optimistic update
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n._id === id ? { ...n, status: 'read', read_at: n.read_at ?? new Date().toISOString() } : n
+      )
+    );
+    markingSetRef.current.add(id);
+
+    // grava localmente
+    setReadSet((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      // persiste assíncrono
+      saveReadSet(userMongoId, next);
+      return next;
+    });
+
     try {
-      const res = await fetch(`${API_BASE_URL}/notifications/${id}/mark-as-read`, { method: 'PATCH' });
-      if (res.ok) {
-        setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, status: 'read' } : n)));
+      // compatível com seu backend
+      const res = await fetch(`${API_BASE_URL}/notifications/${id}/read`, { method: 'PUT' });
+      if (!res.ok) {
+        // rollback simples se falhar
+        setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, status: 'unread' } : n)));
+        setReadSet((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          saveReadSet(userMongoId, next);
+          return next;
+        });
       }
     } catch (e) {
       console.log('Erro marcar como lida:', e?.message ?? e);
-    }
-  }, []);
-
-  const handleFollow = useCallback(async (followerId, followingId) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/connections`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ follower: followerId, following: followingId }),
+      setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, status: 'unread' } : n)));
+      setReadSet((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        saveReadSet(userMongoId, next);
+        return next;
       });
-      if (res.ok) {
-        setFollowStatus((prev) => {
-          const updated = { ...prev, [followingId]: { ...(prev[followingId] || {}), isFollowing: true } };
-          cacheRef.current[followingId] = updated[followingId];
-          return updated;
-        });
-      }
-    } catch (e) {
-      console.log('Erro ao seguir:', e?.message ?? e);
+    } finally {
+      markingSetRef.current.delete(id);
     }
+  }, [notifications, userMongoId]);
+
+  // Handlers FollowButton
+  const onFollowChangeFactory = useCallback((targetUserId) => (isFollowing) => {
+    setFollowStatus((prev) => {
+      const updated = { ...prev, [targetUserId]: { ...(prev[targetUserId] || {}), isFollowing } };
+      cacheRef.current[targetUserId] = updated[targetUserId];
+      return updated;
+    });
   }, []);
 
-  const handleUnfollow = useCallback(async (followerId, followingId) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/connections/${followerId}/${followingId}`, { method: 'DELETE' });
-      if (res.ok) {
-        setFollowStatus((prev) => {
-          const updated = { ...prev, [followingId]: { ...(prev[followingId] || {}), isFollowing: false } };
-          cacheRef.current[followingId] = updated[followingId];
-          return updated;
-        });
-      }
-    } catch (e) {
-      console.log('Erro ao deixar de seguir:', e?.message ?? e);
-    }
+  const onAfterFollowChange = useCallback(() => {
+    // opcional: recarregar notificações ou métricas
+    // fetchNotifications();
   }, []);
 
   const handleAcceptLoan = useCallback(async (request) => {
     try {
-      // const res = await fetch(`${API_BASE_URL}/loans/requests/${request._id}/accept`, { method: 'POST' });
-      // if (res.ok) markAsRead(request._id);
-      markAsRead(request._id); // otimista
+      // chamada real aqui, se necessário; mantido otimista:
+      markAsRead(request._id);
     } catch (e) {
       console.log('Erro aceitar empréstimo:', e?.message ?? e);
     }
@@ -338,9 +447,8 @@ export default function ChatScreen() {
 
   const handleDeclineLoan = useCallback(async (request) => {
     try {
-      // const res = await fetch(`${API_BASE_URL}/loans/requests/${request._id}/decline`, { method: 'POST' });
-      // if (res.ok) markAsRead(request._id);
-      markAsRead(request._id); // otimista
+      // chamada real aqui, se necessário; mantido otimista:
+      markAsRead(request._id);
     } catch (e) {
       console.log('Erro recusar empréstimo:', e?.message ?? e);
     }
@@ -355,7 +463,7 @@ export default function ChatScreen() {
   const filteredList = useMemo(() => {
     let list = notifications;
 
-    if (filter === 'unread') list = list.filter((n) => n.status === 'unread');
+    if (filter === 'unread') list = list.filter((n) => coerceStatus(n) === 'unread');
     if (filter === 'followers') list = list.filter((n) => n.messageType === 'newFollower');
     if (filter === 'books') list = list.filter((n) => n.messageType === 'bookAdded');
     if (filter === 'loans') list = list.filter((n) => n.messageType === 'loanRequest');
@@ -375,9 +483,10 @@ export default function ChatScreen() {
   const renderItem = useCallback(
     ({ item }) => {
       const status = followStatus[item.user_id];
+      const unread = coerceStatus(item) === 'unread';
 
       const onPress = async () => {
-        if (item.status === 'unread') markAsRead(item._id);
+        if (unread) markAsRead(item._id);
         if (item.imageBook) { try { await Image.prefetch(item.imageBook); } catch { } }
         if (item.foto_perfil) { try { await Image.prefetch(item.foto_perfil); } catch { } }
 
@@ -390,14 +499,7 @@ export default function ChatScreen() {
         }
       };
 
-      const onFollowToggle = () => {
-        if (status?.isFollowing) {
-          handleUnfollow(userMongoId, item.user_id);
-        } else {
-          handleFollow(userMongoId, item.user_id);
-        }
-      };
-
+      const onFollowChange = onFollowChangeFactory(item.user_id);
       const onAcceptLoan = () => handleAcceptLoan(item);
       const onDeclineLoan = () => handleDeclineLoan(item);
 
@@ -405,8 +507,10 @@ export default function ChatScreen() {
         <NotificationItem
           item={item}
           status={status}
+          isUnread={unread}
           onPress={onPress}
-          onFollowToggle={onFollowToggle}
+          onFollowChange={onFollowChange}
+          onAfterFollowChange={onAfterFollowChange}
           onAcceptLoan={onAcceptLoan}
           onDeclineLoan={onDeclineLoan}
           theme={theme}
@@ -414,14 +518,29 @@ export default function ChatScreen() {
         />
       );
     },
-    [followStatus, handleFollow, handleUnfollow, markAsRead, navigation, userMongoId, handleAcceptLoan, handleDeclineLoan, theme, isDark]
+    [followStatus, markAsRead, navigation, onFollowChangeFactory, handleAcceptLoan, handleDeclineLoan, theme, isDark, onAfterFollowChange]
   );
+
+  // Auto “marcar como lida” ao ficar visível ≥ 60%
+  const onViewableItemsChanged = useRef(({ viewableItems }) => {
+    for (const vi of viewableItems) {
+      const it = vi.item;
+      if (it && coerceStatus(it) === 'unread') {
+        markAsRead(it._id);
+      }
+    }
+  }).current;
+
+  const viewabilityConfig = useRef({
+    itemVisiblePercentThreshold: 60,
+    minimumViewTime: 250,
+  }).current;
 
   const ListEmpty = () => (
     <View style={styles.emptyWrap}>
       <Image source={require('../../../assets/emptyLibrary.jpg')} style={styles.emptyImg} resizeMode="contain" />
       <Text style={[styles.emptyTitle, { color: theme.text }]}>Nada por aqui</Text>
-      <Text style={[styles.emptyMsg, { color: theme.textSecondary }]}>Sem mensagens recentes nos últimos 7 dias.</Text>
+      <Text style={[styles.emptyMsg, { color: theme.textSecondary }]}>Sem mensagens recentes.</Text>
     </View>
   );
 
@@ -430,7 +549,11 @@ export default function ChatScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Top bar */}
       <View style={[styles.topBar, { backgroundColor: theme.primary }]}>
-        <TouchableOpacity style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.05)' }]} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.05)' }]}
+          onPress={() => navigation.goBack()}
+          accessibilityLabel="Voltar"
+        >
           <Ionicons name="chevron-back" size={22} color={theme.newText} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.newText }]}>Mensagens</Text>
@@ -481,7 +604,7 @@ export default function ChatScreen() {
         >
           <Text style={[styles.chipTxt, { color: theme.text }, filter === 'unread' && { color: '#111827' }]}>Não lidas</Text>
           <View style={[styles.badge, { backgroundColor: theme.border }, filter === 'unread' && styles.badgeActive]}>
-            <Text style={styles.badgeTxt}>{notifications.filter(n => n.status === 'unread').length}</Text>
+            <Text style={styles.badgeTxt}>{notifications.filter(n => coerceStatus(n) === 'unread').length}</Text>
           </View>
         </Pressable>
 
@@ -539,6 +662,8 @@ export default function ChatScreen() {
         initialNumToRender={10}
         windowSize={10}
         removeClippedSubviews
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={viewabilityConfig}
       />
     </SafeAreaView>
   );
@@ -574,9 +699,9 @@ const styles = StyleSheet.create({
 
   filters: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 8, flexWrap: 'wrap' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
-  chipActive: { }, // estilos de cor aplicados inline pelo tema
+  chipActive: {},
   chipTxt: { fontWeight: '600' },
-  chipTxtActive: { }, // cor inline
+  chipTxtActive: {},
   badge: { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   badgeActive: { backgroundColor: '#111827' },
   badgeTxt: { color: '#fff', fontSize: 12, fontWeight: '700' },
@@ -597,7 +722,6 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
-  cardUnread: {},
 
   avatarWrap: { position: 'relative' },
   avatar: { width: 52, height: 52, borderRadius: 26 },
@@ -635,12 +759,6 @@ const styles = StyleSheet.create({
 
   trailing: { alignItems: 'flex-end', gap: 8, marginLeft: 8 },
   bookThumb: { width: 48, height: 64, borderRadius: 6 },
-
-  // Botão seguir (somente para "newFollower")
-  followBtn: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999 },
-  follow: { backgroundColor: '#111827' },
-  unfollow: { backgroundColor: '#DC2626' },
-  followTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
 
   // Empty
   emptyWrap: { alignItems: 'center', paddingTop: 40, paddingHorizontal: 24 },
