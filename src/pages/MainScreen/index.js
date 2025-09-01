@@ -654,7 +654,7 @@ export default function MainScreen() {
 // ---------- Estilos dinâmicos por tema ----------
 function mkStyles(t, onPrimary) {
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: t.bg },
+    container: { flex: 1, backgroundColor: t.bg, paddingBlockEnd:50 },
 
     topBar: {
       backgroundColor: t.primary,

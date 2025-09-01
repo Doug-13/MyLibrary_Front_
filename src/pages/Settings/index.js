@@ -151,7 +151,7 @@ export default function SettingsScreen() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.hero}>
         <View style={styles.heroRow}>
-          <Icon name="arrow-back" size={26} color={theme.text} onPress={() => navigation.goBack()} />
+          <Icon name="arrow-back" size={26} color={theme.newText} onPress={() => navigation.goBack()} />
           <Text style={styles.heroTitle}>Configurações</Text>
           <View style={{ width: 26 }} />
         </View>
@@ -358,8 +358,8 @@ function createStyles(theme, mode) {
       borderBottomWidth: 1, borderBottomColor: '#F6E68B',
     },
     heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    heroTitle: { fontSize: 20, fontWeight: '800', color: theme.text, textAlign: 'center' },
-    heroSubtitle: { marginTop: 4, fontSize: 12, color: theme.text, textAlign: 'center', opacity: 0.9 },
+    heroTitle: { fontSize: 20, fontWeight: '800', color: theme.newText, textAlign: 'center' },
+    heroSubtitle: { marginTop: 4, fontSize: 12, color: theme.newText, textAlign: 'center', opacity: 0.9 },
     container: { flex: 1 },
 
     sectionTitle: { fontSize: 13, fontWeight: '700', color: theme.label, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },

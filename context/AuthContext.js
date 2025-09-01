@@ -257,7 +257,6 @@
 //   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 // }
 
-
 // context/AuthContext.js
 import React, { createContext, useEffect, useMemo, useState, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -266,14 +265,15 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import auth from '@react-native-firebase/auth';
 import { API_BASE_URL } from '../src/config/api';
 
-// Centraliza baseURL
+// ========= Axios base =========
 axios.defaults.baseURL = API_BASE_URL;
+axios.defaults.headers.common['Accept'] = 'application/json';
+axios.defaults.headers.post['Content-Type'] = 'application/json';
 
+// ========= Contexto =========
 export const AuthContext = createContext({});
 
-/**
- * Normaliza o documento vindo do banco para um shape consistente no app.
- */
+// ========= Util =========
 function normalizeUserFromDB(db = {}) {
   const notifications = db.notifications || {};
   return {
@@ -290,8 +290,7 @@ function normalizeUserFromDB(db = {}) {
     generos_favoritos: Array.isArray(db.generos_favoritos) ? db.generos_favoritos : [],
     cod_usuario: db.cod_usuario || '',
     data_cadastro: db.data_cadastro || '',
-    // Preferências
-    theme: db.theme || 'system', // 'light' | 'dark' | 'system'
+    theme: db.theme || 'system',
     language: db.language || 'pt-BR',
     notifications: {
       push: notifications.push ?? true,
@@ -300,21 +299,22 @@ function normalizeUserFromDB(db = {}) {
       returns: notifications.returns ?? true,
       friends: notifications.friends ?? true,
     },
-    // Campos legados/auxiliares
     sobremim: db.sobremim || '',
   };
 }
+
+const extractFirstName = (fullName) => (fullName ? String(fullName).trim().split(' ')[0] : '');
+const getProviderIds = (firebaseUser) =>
+  (firebaseUser?.providerData || []).map((p) => p?.providerId).filter(Boolean);
 
 export function AuthProvider({ children }) {
   const [signed, setSigned] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // ======== ESTADO =========
-  // Identidades
-  const [userId, setUserId] = useState(''); // Firebase UID
+  const [userId, setUserId] = useState('');          // Firebase UID
   const [userMongoId, setUserMongoId] = useState(''); // _id Mongo
 
-  // Perfil básico
   const [nome_completo, setNomeCompleto] = useState('');
   const [primeiro_nome, setPrimeiroNome] = useState('');
   const [username, setUsername] = useState('');
@@ -328,7 +328,6 @@ export function AuthProvider({ children }) {
   const [cod_usuario, setCodUsuario] = useState('');
   const [data_cadastro, setDataCadastro] = useState('');
 
-  // Preferências
   const [visibilidade_biblioteca, setVisibilidadeBiblioteca] = useState('friends');
   const [theme, setTheme] = useState('system');
   const [language, setLanguage] = useState('pt-BR');
@@ -340,12 +339,101 @@ export function AuthProvider({ children }) {
     friends: true,
   });
 
-  const [timeStamp, setTimeStamp] = useState(''); // livre para auditoria/forçar re-renders
+  const [timeStamp, setTimeStamp] = useState('');
 
-  const extractFirstName = (fullName) => (fullName ? fullName.split(' ')[0] : '');
-  const getProviderIds = (firebaseUser) => (firebaseUser?.providerData || []).map(p => p?.providerId).filter(Boolean);
+  // ========= Setup Google Sign-In =========
+  useEffect(() => {
+    // ⚠️ Substitua pelo SEU webClientId do Firebase console (OAuth 2.0 Client ID)
+    GoogleSignin.configure({
+      webClientId: 'REPLACE_ME.apps.googleusercontent.com',
+      offlineAccess: false,
+      forceCodeForRefreshToken: false,
+    });
+  }, []);
 
-  // ======== HELPERS DE API =========
+  // ======== HELPERS =========
+  const persistLocalPrefs = useCallback(async (prefs) => {
+    try {
+      const ops = [];
+      if (prefs.theme !== undefined) ops.push(['settings.theme', String(prefs.theme)]);
+      if (prefs.language !== undefined) ops.push(['settings.language', String(prefs.language)]);
+      if (prefs.visibilidade_biblioteca !== undefined)
+        ops.push(['settings.libraryVisibility', String(prefs.visibilidade_biblioteca)]);
+      if (prefs.notifications !== undefined)
+        ops.push(['settings.notifications', JSON.stringify(prefs.notifications)]);
+      if (!ops.length) return;
+      await AsyncStorage.multiSet(ops);
+    } catch (e) {
+      console.log('[AuthContext] persistLocalPrefs erro:', e?.message);
+    }
+  }, []);
+
+  const applyUserToState = useCallback((u) => {
+    setUserMongoId(u._id || '');
+    setNomeCompleto(u.nome_completo || '');
+    setPrimeiroNome(extractFirstName(u.nome_completo));
+    setUsername(u.username || '');
+    setEmail(u.email || '');
+    setTelefone(u.telefone || '');
+    setFotoPerfil(u.foto_perfil || '');
+    setEndereco(u.endereco || '');
+    setDataNascimento(u.data_nascimento || '');
+    setVisibilidadeBiblioteca(u.visibilidade_biblioteca || 'friends');
+    setGenerosFavoritos(Array.isArray(u.generos_favoritos) ? u.generos_favoritos : []);
+    setCodUsuario(u.cod_usuario || '');
+    setDataCadastro(u.data_cadastro || '');
+    setTheme(u.theme || 'system');
+    setLanguage(u.language || 'pt-BR');
+    setNotifications(
+      u.notifications || { push: true, email: false, loanRequests: true, returns: true, friends: true }
+    );
+    setSobreMim(u.sobremim || '');
+  }, []);
+
+  const clearState = useCallback(async () => {
+    try {
+      await AsyncStorage.multiRemove(['userToken']);
+    } catch {}
+    setSigned(false);
+    setUserId('');
+    setUserMongoId('');
+    setNomeCompleto('');
+    setPrimeiroNome('');
+    setUsername('');
+    setEmail('');
+    setTelefone('');
+    setFotoPerfil('');
+    setEndereco('');
+    setDataNascimento('');
+    setSobreMim('');
+    setGenerosFavoritos([]);
+    setCodUsuario('');
+    setDataCadastro('');
+    setVisibilidadeBiblioteca('friends');
+    setTheme('system');
+    setLanguage('pt-BR');
+    setNotifications({ push: true, email: false, loanRequests: true, returns: true, friends: true });
+  }, []);
+
+  // ======== API =========
+  const fetchUserByFirebaseId = useCallback(async (uid) => {
+    try {
+      const { data } = await axios.get(`/users/firebase/${uid}`);
+      return normalizeUserFromDB(data);
+    } catch (e) {
+      const status = e?.response?.status;
+      console.log('[AuthContext] fetchUserByFirebaseId erro:', status, e?.message);
+      if (status === 404) return null; // não encontrado
+      throw e;
+    }
+  }, []);
+
+  const patchUser = useCallback(async (mongoId, payload) => {
+    if (!mongoId) throw new Error('ID do usuário (Mongo) ausente.');
+    const { data } = await axios.patch(`/users/${mongoId}`, payload);
+    return normalizeUserFromDB(data);
+  }, []);
+
   const createOrUpdateGoogleUser = useCallback(async (firebaseUser) => {
     const uid = firebaseUser?.uid;
     if (!uid) throw new Error('Firebase UID não disponível');
@@ -373,96 +461,33 @@ export function AuthProvider({ children }) {
       notifications: { push: true, email: false, loanRequests: true, returns: true, friends: true },
     };
 
-    const { data } = await axios.post('/users/google-login', payload);
-    return normalizeUserFromDB(data);
-  }, []);
-
-  const fetchUserByFirebaseId = useCallback(async (uid) => {
-    const { data } = await axios.get(`/users/firebase/${uid}`);
-    return normalizeUserFromDB(data);
-  }, []);
-
-  const patchUser = useCallback(async (mongoId, payload) => {
-    if (!mongoId) throw new Error('ID do usuário (Mongo) ausente.');
-    const { data } = await axios.patch(`/users/${mongoId}`, payload);
-    return normalizeUserFromDB(data);
-  }, []);
-
-  // Persistência leve local das preferências para uma primeira renderização rápida
-  const persistLocalPrefs = useCallback(async (prefs) => {
+    // 1) Tenta criar/atualizar
+    let resp = null;
     try {
-      const ops = [];
-      if (prefs.theme !== undefined) ops.push(['settings.theme', String(prefs.theme)]);
-      if (prefs.language !== undefined) ops.push(['settings.language', String(prefs.language)]);
-      if (prefs.visibilidade_biblioteca !== undefined) ops.push(['settings.libraryVisibility', String(prefs.visibilidade_biblioteca)]);
-      if (prefs.notifications !== undefined) ops.push(['settings.notifications', JSON.stringify(prefs.notifications)]);
-      if (!ops.length) return;
-      await AsyncStorage.multiSet(ops);
-    } catch (_) {
-      // silencioso
+      resp = await axios.post('/users/google-login', payload);
+    } catch (e) {
+      console.log('[AuthContext] google-login erro:', e?.response?.status, e?.message);
+      // Mesmo com erro, vamos tentar buscar pelo uid (pode ter sido criado)
     }
-  }, []);
 
-  // Injeta usuário normalizado no estado global
-  const applyUserToState = useCallback((u) => {
-    setUserMongoId(u._id);
-    setNomeCompleto(u.nome_completo);
-    setPrimeiroNome(extractFirstName(u.nome_completo));
-    setUsername(u.username);
-    setEmail(u.email);
-    setTelefone(u.telefone);
-    setFotoPerfil(u.foto_perfil);
-    setEndereco(u.endereco);
-    setDataNascimento(u.data_nascimento);
-    setVisibilidadeBiblioteca(u.visibilidade_biblioteca);
-    setGenerosFavoritos(u.generos_favoritos);
-    setCodUsuario(u.cod_usuario);
-    setDataCadastro(u.data_cadastro);
-    setTheme(u.theme);
-    setLanguage(u.language);
-    setNotifications(u.notifications);
-    setSobreMim(u.sobremim);
-  }, []);
-
-  // ======== SESSÃO/LOGOUT =========
-  const clearState = useCallback(async () => {
-    await AsyncStorage.multiRemove(['userToken']);
-    setSigned(false);
-
-    setUserId('');
-    setUserMongoId('');
-
-    setNomeCompleto('');
-    setPrimeiroNome('');
-    setUsername('');
-    setEmail('');
-    setTelefone('');
-    setFotoPerfil('');
-    setEndereco('');
-    setDataNascimento('');
-    setSobreMim('');
-    setGenerosFavoritos([]);
-    setCodUsuario('');
-    setDataCadastro('');
-
-    setVisibilidadeBiblioteca('friends');
-    setTheme('system');
-    setLanguage('pt-BR');
-    setNotifications({ push: true, email: false, loanRequests: true, returns: true, friends: true });
-  }, []);
-
-  const logout = useCallback(async () => {
-    try {
-      await GoogleSignin.signOut().catch(() => {});
-      await auth().signOut();
-    } finally {
-      await clearState();
+    // 2) Se a resposta já vier com o doc completo, use-a
+    const data = resp?.data;
+    if (data && (data._id || data.idFirebase)) {
+      return normalizeUserFromDB(data);
     }
-  }, [clearState]);
 
-  // ======== AUTH LISTENER =========
+    // 3) Caso contrário, busque pelo uid
+    const fetched = await fetchUserByFirebaseId(uid);
+    if (fetched) return fetched;
+
+    throw new Error('Não foi possível obter o usuário após google-login.');
+  }, [fetchUserByFirebaseId]);
+
+  // ======== LISTENER de Autenticação =========
   useEffect(() => {
     const unsubscribe = auth().onAuthStateChanged(async (firebaseUser) => {
+      console.log('[AuthContext] onAuthStateChanged →', !!firebaseUser, firebaseUser?.uid);
+      setLoading(true);
       try {
         if (!firebaseUser) {
           await clearState();
@@ -471,6 +496,7 @@ export function AuthProvider({ children }) {
         }
 
         const uid = firebaseUser.uid;
+        if (!uid) throw new Error('UID vazio após autenticação.');
         setUserId(uid);
         await AsyncStorage.setItem('userToken', uid);
 
@@ -479,16 +505,30 @@ export function AuthProvider({ children }) {
         const isPassword = providers.includes('password');
 
         let u = null;
+
         if (isGoogle) {
+          // Google: cria/atualiza e garante doc completo
           u = await createOrUpdateGoogleUser(firebaseUser);
         } else if (isPassword) {
+          // Email/Senha: busca doc
           u = await fetchUserByFirebaseId(uid);
+          if (!u) throw new Error('Usuário não encontrado para email/senha.');
         } else {
-          // fallback
+          // Outros provedores: tenta buscar
           u = await fetchUserByFirebaseId(uid);
+          if (!u) {
+            // fallback: trata como Google (alguns devices não reportam provider corretamente)
+            u = await createOrUpdateGoogleUser(firebaseUser);
+          }
+        }
+
+        if (!u?._id) {
+          console.log('[AuthContext] Usuário sem _id após fluxo. u=', u);
+          throw new Error('Documento do usuário sem _id.');
         }
 
         applyUserToState(u);
+
         await persistLocalPrefs({
           theme: u.theme,
           language: u.language,
@@ -507,7 +547,7 @@ export function AuthProvider({ children }) {
     return unsubscribe;
   }, [applyUserToState, clearState, createOrUpdateGoogleUser, fetchUserByFirebaseId, persistLocalPrefs]);
 
-  // ======== AÇÕES DE LOGIN =========
+  // ======== Ações de Login =========
   const signIn = useCallback(async (email, password) => {
     setLoading(true);
     try {
@@ -522,71 +562,80 @@ export function AuthProvider({ children }) {
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const { idToken } = await GoogleSignin.signIn();
+      if (!idToken) throw new Error('Google idToken ausente.');
       const googleCredential = auth.GoogleAuthProvider.credential(idToken);
       await auth().signInWithCredential(googleCredential);
+      // onAuthStateChanged cuidará do restante
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // ======== ATUALIZAÇÕES NO BANCO =========
-  /** Atualiza preferências (theme, language, visibilidade, notifications) no banco e no estado. */
+  const logout = useCallback(async () => {
+    try {
+      await GoogleSignin.signOut().catch(() => {});
+      await auth().signOut();
+    } finally {
+      await clearState();
+    }
+  }, [clearState]);
+
+  // ======== UPDATEs =========
+  const patchAndApply = useCallback(async (partial) => {
+    const updated = await patchUser(userMongoId, partial);
+    applyUserToState(updated);
+    setTimeStamp(String(Date.now()));
+    return updated;
+  }, [applyUserToState, patchUser, userMongoId]);
+
   const updateSettings = useCallback(async (partial) => {
     const payload = {};
     if (partial.theme !== undefined) payload.theme = partial.theme;
     if (partial.language !== undefined) payload.language = partial.language;
-    if (partial.visibilidade_biblioteca !== undefined) payload.visibilidade_biblioteca = partial.visibilidade_biblioteca;
+    if (partial.visibilidade_biblioteca !== undefined)
+      payload.visibilidade_biblioteca = partial.visibilidade_biblioteca;
     if (partial.notifications !== undefined) payload.notifications = partial.notifications;
 
-    const updated = await patchUser(userMongoId, payload);
-    applyUserToState(updated);
+    const updated = await patchAndApply(payload);
     await persistLocalPrefs(payload);
-    setTimeStamp(String(Date.now()));
     return updated;
-  }, [applyUserToState, patchUser, persistLocalPrefs, userMongoId]);
+  }, [patchAndApply, persistLocalPrefs]);
 
-  /** Atualiza perfil do usuário (sem senha) no banco e no estado. */
   const updateProfile = useCallback(async (partial) => {
     const allowed = [
-      'nome_completo', 'username', 'telefone', 'foto_perfil', 'endereco', 'data_nascimento', 'sobremim', 'generos_favoritos'
+      'nome_completo', 'username', 'telefone', 'foto_perfil',
+      'endereco', 'data_nascimento', 'sobremim', 'generos_favoritos'
     ];
     const payload = {};
     allowed.forEach((k) => {
       if (partial[k] !== undefined) payload[k] = partial[k];
     });
 
-    const updated = await patchUser(userMongoId, payload);
-    applyUserToState(updated);
-    setTimeStamp(String(Date.now()));
+    const updated = await patchAndApply(payload);
     return updated;
-  }, [applyUserToState, patchUser, userMongoId]);
+  }, [patchAndApply]);
 
-  /** Atalho para alternar um flag de notifications no estado e no banco. */
   const toggleNotification = useCallback(async (key) => {
     const next = { ...notifications, [key]: !notifications[key] };
     return updateSettings({ notifications: next });
   }, [notifications, updateSettings]);
 
-  /** Recarrega do servidor e aplica no estado. */
   const refreshUser = useCallback(async () => {
     if (!userId) return null;
     const u = await fetchUserByFirebaseId(userId);
-    applyUserToState(u);
-    setSigned(true);
+    if (u) {
+      applyUserToState(u);
+      setSigned(true);
+    }
     return u;
   }, [applyUserToState, fetchUserByFirebaseId, userId]);
 
   // ======== CONTEXTO =========
   const value = useMemo(() => ({
-    // flags
     signed,
     loading,
-
-    // ids
     userId,
     userMongoId,
-
-    // perfil
     nome_completo,
     primeiro_nome,
     username,
@@ -599,17 +648,12 @@ export function AuthProvider({ children }) {
     generos_favoritos,
     cod_usuario,
     data_cadastro,
-
-    // preferências
     visibilidade_biblioteca,
     theme,
     language,
     notifications,
-
-    // util
     timeStamp,
 
-    // ações
     signIn,
     signInWithGoogle,
     logout,
@@ -618,13 +662,40 @@ export function AuthProvider({ children }) {
     toggleNotification,
     refreshUser,
     setTimeStamp,
+
+    // agregado
+    user: {
+      _id: userMongoId,
+      idFirebase: userId,
+      nome_completo,
+      username,
+      email,
+      telefone,
+      foto_perfil,
+      endereco,
+      data_nascimento,
+      sobremim,
+      generos_favoritos,
+      cod_usuario,
+      data_cadastro,
+      visibilidade_biblioteca,
+      theme,
+      language,
+      notifications,
+    },
+
+    // alias
+    updateUser: updateProfile,
   }), [
     signed, loading,
     userId, userMongoId,
-    nome_completo, primeiro_nome, username, email, telefone, foto_perfil, endereco, data_nascimento, sobremim, generos_favoritos, cod_usuario, data_cadastro,
-    visibilidade_biblioteca, theme, language, notifications,
+    nome_completo, primeiro_nome, username, email, telefone, foto_perfil,
+    endereco, data_nascimento, sobremim, generos_favoritos,
+    cod_usuario, data_cadastro, visibilidade_biblioteca,
+    theme, language, notifications,
     timeStamp,
-    signIn, signInWithGoogle, logout, updateSettings, updateProfile, toggleNotification, refreshUser,
+    signIn, signInWithGoogle, logout, updateSettings,
+    updateProfile, toggleNotification, refreshUser,
   ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

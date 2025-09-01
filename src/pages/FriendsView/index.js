@@ -12,13 +12,13 @@ import {
   TouchableWithoutFeedback,
   FlatList,
   StatusBar,
+  ActivityIndicator,
 } from 'react-native';
 import { Card } from 'react-native-paper';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { useNavigation } from '@react-navigation/native';
 import { TabView, TabBar } from 'react-native-tab-view';
-import FollowButton from '../../components/FolowButton.js';
 import LottieView from 'lottie-react-native';
 import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,6 +26,19 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 
 const RADIUS = 12;
 const ELEV = 2;
+const AVATAR = 50;
+
+// Cores (mantidas)
+const BTN_BLUE = '#4E8CFF'; // Seguir
+const BTN_RED = '#DC3545';  // Seguindo (somente estado visual, sem ação)
+
+async function safeText(res) {
+  try {
+    return await res.text();
+  } catch {
+    return '';
+  }
+}
 
 const FriendsView = () => {
   const [friends, setFriends] = useState([]);
@@ -40,6 +53,11 @@ const FriendsView = () => {
   const [index, setIndex] = useState(0);
 
   const [counts, setCounts] = useState({ friends: 0, followers: 0, following: 0 });
+
+  // Mapa local: estou seguindo este usuário?
+  const [followingMap, setFollowingMap] = useState({});
+  // Loading por usuário (no botão)
+  const [actionLoadingId, setActionLoadingId] = useState(null);
 
   const { userMongoId, timeStamp } = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
@@ -91,6 +109,14 @@ const FriendsView = () => {
         followers: followersData.length,
         following: followingData.length,
       });
+
+      // Atualiza o mapa de "estou seguindo?"
+      const map = {};
+      data.forEach((it) => {
+        const u = it?.user;
+        if (u?._id) map[u._id] = !!u.isFollowing;
+      });
+      setFollowingMap(map);
     } catch (error) {
       console.error('Erro ao buscar dados:', error?.message);
     }
@@ -115,6 +141,92 @@ const FriendsView = () => {
       friends.filter((f) => norm(f.user?.nome_completo).includes(q))
     );
   }, [searchText, followers, following, friends]);
+
+  // Seguir (POST /connections + POST /notifications)
+  const handleFollow = useCallback(
+    async (targetUserId) => {
+      try {
+        setActionLoadingId(targetUserId);
+
+        // 1) Cria a conexão
+        const res = await fetch(`${API_BASE_URL}/connections`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ follower: userMongoId, following: targetUserId }),
+        });
+
+        if (!res.ok) {
+          const msg = await safeText(res);
+          throw new Error(`Falha ao seguir: ${msg || res.status}`);
+        }
+
+        // 2) Cria a notificação "newFollower" para o seguido
+        const notif = await fetch(`${API_BASE_URL}/notifications`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            recipient_id: targetUserId,
+            user_id: userMongoId,
+            messageType: 'newFollower',
+          }),
+        });
+
+        if (!notif.ok) {
+          const msg = await safeText(notif);
+          console.warn('[FriendsView] Seguiu, mas falhou ao notificar:', msg || notif.status);
+        }
+
+        // Atualiza estado local e revalida
+        setFollowingMap((prev) => ({ ...prev, [targetUserId]: true }));
+        await fetchData();
+      } catch (err) {
+        console.error('[FriendsView] Erro ao seguir:', err?.message);
+      } finally {
+        setActionLoadingId(null);
+      }
+    },
+    [userMongoId, fetchData]
+  );
+
+  // Botão inline (apenas seguir → seguindo desabilitado)
+  const renderFollowInlineButton = useCallback(
+    (targetUserId) => {
+      const isFollowing = !!followingMap[targetUserId];
+      const loading = actionLoadingId === targetUserId;
+
+      if (isFollowing) {
+        // Estado "Seguindo" (vermelho), desabilitado e sem ação
+        return (
+          <View style={[styles.followBtn, { backgroundColor: BTN_RED, opacity: 0.9 }]}>
+            <View style={styles.followContent}>
+              <Icon name="check" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.followLabel}>Seguindo</Text>
+            </View>
+          </View>
+        );
+      }
+
+      // Estado "Seguir" (azul) com ação
+      return (
+        <TouchableOpacity
+          onPress={() => handleFollow(targetUserId)}
+          activeOpacity={0.85}
+          style={[styles.followBtn, { backgroundColor: BTN_BLUE }]}
+          disabled={loading}
+        >
+          {loading ? (
+            <ActivityIndicator color="#FFF" />
+          ) : (
+            <View style={styles.followContent}>
+              <Icon name="person-add-alt-1" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.followLabel}>Seguir</Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      );
+    },
+    [followingMap, actionLoadingId, handleFollow, styles]
+  );
 
   // Render item
   const renderUserCard = useCallback(
@@ -172,13 +284,14 @@ const FriendsView = () => {
                 </Text>
               </View>
 
-              <FollowButton userId={u._id} currentUserId={userMongoId} />
+              {/* Botão inline (apenas seguir/seguindo) */}
+              {renderFollowInlineButton(u._id)}
             </View>
           </Card>
         </TouchableOpacity>
       );
     },
-    [navigation, userMongoId, styles]
+    [navigation, styles, renderFollowInlineButton]
   );
 
   // Lista
@@ -268,7 +381,7 @@ const FriendsView = () => {
 
           {/* FAB */}
           <TouchableOpacity style={styles.fab} onPress={handleAddBook} activeOpacity={0.9}>
-            <Icon name="person-add-alt-1" size={24} color={theme.text} />
+            <Icon name="person-add-alt-1" size={24} color={theme.newText} />
           </TouchableOpacity>
 
           {/* Tabs */}
@@ -283,8 +396,8 @@ const FriendsView = () => {
                 style={styles.tabBar}
                 indicatorStyle={styles.indicator}
                 tabStyle={styles.tabStyle}
-                inactiveColor={theme.textSecondary}
-                activeColor={theme.text}
+                inactiveColor={theme.newText}
+                activeColor={theme.newText}
                 pressColor="transparent"
                 renderLabel={({ route, focused }) => (
                   <View style={styles.tabLabelWrap}>
@@ -304,8 +417,6 @@ const FriendsView = () => {
     </KeyboardAvoidingView>
   );
 };
-
-const AVATAR = 50;
 
 const createStyles = (theme) =>
   StyleSheet.create({
@@ -339,8 +450,8 @@ const createStyles = (theme) =>
     // TabBar
     tabBar: {
       backgroundColor: theme.primary,
-      borderBottomWidth: 1,
-      borderBottomColor: '#F6E68B',
+      borderBottomWidth: 3,
+      borderBottomColor: '#121212',
       elevation: 0,
     },
     tabStyle: { flex: 1 },
@@ -354,7 +465,7 @@ const createStyles = (theme) =>
     },
     tabLabelActive: { color: theme.text },
     indicator: {
-      backgroundColor: theme.text,
+      backgroundColor: theme.newText,
       height: 3,
       borderRadius: 3,
       marginHorizontal: 16,
@@ -432,6 +543,27 @@ const createStyles = (theme) =>
       shadowOpacity: 0.06,
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 4 },
+    },
+
+    // Botão inline seguir / seguindo
+    followBtn: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+      alignSelf: 'flex-start',
+      minWidth: 120,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    followContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    followLabel: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+      fontSize: 13,
     },
   });
 
