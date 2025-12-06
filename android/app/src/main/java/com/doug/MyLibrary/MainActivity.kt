@@ -5,7 +5,7 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 class MainActivity : ReactActivity() {
-  override fun getMainComponentName(): String = "MyLibrary"
+  override fun getMainComponentName(): String = "MyLibraryApp"
 
   override fun createReactActivityDelegate() =
     DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)

@@ -393,7 +393,7 @@ export function AuthProvider({ children }) {
   const clearState = useCallback(async () => {
     try {
       await AsyncStorage.multiRemove(['userToken']);
-    } catch {}
+    } catch { }
     setSigned(false);
     setUserId('');
     setUserMongoId('');
@@ -482,7 +482,9 @@ export function AuthProvider({ children }) {
 
     throw new Error('Não foi possível obter o usuário após google-login.');
   }, [fetchUserByFirebaseId]);
-
+  useEffect(() => {
+    console.log('[AuthProvider] Contexto de autenticação carregado');
+  }, []);
   // ======== LISTENER de Autenticação =========
   useEffect(() => {
     const unsubscribe = auth().onAuthStateChanged(async (firebaseUser) => {
@@ -573,7 +575,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      await GoogleSignin.signOut().catch(() => {});
+      await GoogleSignin.signOut().catch(() => { });
       await auth().signOut();
     } finally {
       await clearState();

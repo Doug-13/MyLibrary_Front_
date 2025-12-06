@@ -1,3 +1,16 @@
+// import React from 'react';
+// import { Text, View } from 'react-native';
+
+// export default function App() {
+//   console.log('[App] App mínimo carregado');
+//   return (
+//     <View>
+//       <Text>App mínimo funcionando</Text>
+//     </View>
+//   );
+// }
+
+
 // App.js
 import 'react-native-gesture-handler';
 import React, { useContext } from 'react';

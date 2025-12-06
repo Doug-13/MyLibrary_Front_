@@ -65,8 +65,12 @@ export const ThemeContext = createContext({
   theme: FALLBACK_LIGHT,              // paleta para StyleSheet
   navTheme: { dark: false, colors: {}, fonts: legacyFonts }, // NavigationContainer
   paperTheme: PaperLightTheme,        // react-native-paper
-  setMode: (_next) => {},
+  setMode: (_next) => { },
 });
+
+useEffect(() => {
+  console.log('[ThemeContext] Tema carregado');
+}, []);
 
 const resolveSystem = () =>
   (Appearance.getColorScheme?.() === 'dark' ? 'dark' : 'light');
@@ -91,7 +95,7 @@ export function ThemeProvider({ children }) {
         if (saved === 'light' || saved === 'dark' || saved === 'system') {
           setMode(saved);
         }
-      } catch {}
+      } catch { }
     })();
   }, []);
 
@@ -128,7 +132,7 @@ export function ThemeProvider({ children }) {
     setMode(next);
     try {
       await AsyncStorage.setItem(STORAGE_KEY, next);
-    } catch {}
+    } catch { }
   }, []);
 
   const value = useMemo(
