@@ -1,3 +1,4 @@
+// MainScreen/index.js
 import React, {
   useCallback,
   useContext,
@@ -8,7 +9,6 @@ import React, {
   memo,
 } from 'react';
 import {
-  SafeAreaView,
   Text,
   StyleSheet,
   FlatList,
@@ -20,8 +20,13 @@ import {
   Pressable,
   TextInput,
   InteractionManager,
+  StatusBar, // ✅
 } from 'react-native';
-import { useNavigation, useFocusEffect, useIsFocused } from '@react-navigation/native';
+import {
+  useNavigation,
+  useFocusEffect,
+  useIsFocused,
+} from '@react-navigation/native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import LottieView from 'lottie-react-native';
@@ -29,7 +34,13 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import ModalBook from '../../components/Modal/index.js';
 import { API_BASE_URL } from '../../config/api.js';
 
-// ✅ importe o ThemeContext
+// ✅ Safe Area (resolve problema do topo em alguns aparelhos)
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+
+// ✅ ThemeContext
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
 // ---------- Subcomponentes ----------
@@ -39,7 +50,14 @@ const Rating = memo(({ rating, color }) => {
   const half = rating % 1 >= 0.5;
   const empty = 5 - full - (half ? 1 : 0);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 6 }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 2,
+        marginTop: 6,
+      }}
+    >
       {Array.from({ length: full }).map((_, i) => (
         <Ionicons key={`f-${i}`} name="star" size={14} color={color} />
       ))}
@@ -51,61 +69,79 @@ const Rating = memo(({ rating, color }) => {
   );
 });
 
-const Progress = memo(({ currentPage, pageCount, barColor, trackColor, textColor }) => {
-  const cur = Number(currentPage);
-  const total = Number(pageCount);
-  if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(cur) || cur < 0) return null;
+const Progress = memo(
+  ({ currentPage, pageCount, barColor, trackColor, textColor }) => {
+    const cur = Number(currentPage);
+    const total = Number(pageCount);
+    if (
+      !Number.isFinite(total) ||
+      total <= 0 ||
+      !Number.isFinite(cur) ||
+      cur < 0
+    )
+      return null;
 
-  const pct = Math.min(cur / total, 1);
-  const widthPct = Math.max(pct * 100, 2);
+    const pct = Math.min(cur / total, 1);
+    const widthPct = Math.max(pct * 100, 2);
 
-  return (
-    <View style={[{ marginTop: 10, height: 8, borderRadius: 999, overflow: 'hidden', position: 'relative', width: '100%', backgroundColor: trackColor }]} accessibilityLabel={`Progresso de leitura ${Math.round(pct * 100)}%`}>
-      <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${widthPct}%`, backgroundColor: barColor }} />
-      <Text style={{ position: 'absolute', right: 8, top: -18, fontSize: 11, color: textColor }}>
-        {Math.round(pct * 100)}%
-      </Text>
-    </View>
-  );
-});
-
-const BookCard = memo(({ item, onPress, styles, textColorMuted, starColor, barColor, trackColor }) => {
-  const src =
-    item.coverUrl && item.coverUrl.trim() !== ''
-      ? { uri: item.coverUrl }
-      : require('../../../assets/noImageAvailable.jpg');
-
-  return (
-    <Pressable style={styles.card} onPress={() => onPress(item)}>
-      <Image source={src} style={styles.cover} />
-      <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
-      <Text style={[styles.cardAuthor, { color: textColorMuted }]} numberOfLines={1}>{item.author}</Text>
-      <Rating rating={item.rating} color={starColor} />
-      {item.status === 'lendo' && (
-        <Progress
-          currentPage={item.currentPage}
-          pageCount={item.page_count}
-          barColor={barColor}
-          trackColor={trackColor}
-          textColor={textColorMuted}
+    return (
+      <View
+        style={[
+          {
+            marginTop: 10,
+            height: 8,
+            borderRadius: 999,
+            overflow: 'hidden',
+            position: 'relative',
+            width: '100%',
+            backgroundColor: trackColor,
+          },
+        ]}
+        accessibilityLabel={`Progresso de leitura ${Math.round(pct * 100)}%`}
+      >
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: `${widthPct}%`,
+            backgroundColor: barColor,
+          }}
         />
-      )}
-    </Pressable>
-  );
-});
+        <Text
+          style={{
+            position: 'absolute',
+            right: 8,
+            top: -18,
+            fontSize: 11,
+            color: textColor,
+          }}
+        >
+          {Math.round(pct * 100)}%
+        </Text>
+      </View>
+    );
+  }
+);
 
-const BookRow = memo(({ item, onPress, styles, textColorMuted, starColor, barColor, trackColor, chevronColor }) => {
-  const src =
-    item.coverUrl && item.coverUrl.trim() !== ''
-      ? { uri: item.coverUrl }
-      : require('../../../assets/noImageAvailable.jpg');
 
-  return (
-    <Pressable style={styles.row} onPress={() => onPress(item)}>
-      <Image source={src} style={styles.rowCover} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
-        <Text style={[styles.rowAuthor, { color: textColorMuted }]} numberOfLines={1}>{item.author}</Text>
+const BookCard = memo(
+  ({ item, onPress, styles, textColorMuted, starColor, barColor, trackColor }) => {
+    const src =
+      item.coverUrl && item.coverUrl.trim() !== ''
+        ? { uri: item.coverUrl }
+        : require('../../../assets/noImageAvailable.jpg');
+
+    return (
+      <Pressable style={styles.card} onPress={() => onPress(item)}>
+        <Image source={src} style={styles.cover} />
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+        <Text style={[styles.cardAuthor, { color: textColorMuted }]} numberOfLines={1}>
+          {item.author}
+        </Text>
         <Rating rating={item.rating} color={starColor} />
         {item.status === 'lendo' && (
           <Progress
@@ -116,38 +152,84 @@ const BookRow = memo(({ item, onPress, styles, textColorMuted, starColor, barCol
             textColor={textColorMuted}
           />
         )}
-      </View>
-      <Ionicons name="chevron-forward" size={18} color={chevronColor} />
-    </Pressable>
-  );
-});
+      </Pressable>
+    );
+  }
+);
+
+const BookRow = memo(
+  ({
+    item,
+    onPress,
+    styles,
+    textColorMuted,
+    starColor,
+    barColor,
+    trackColor,
+    chevronColor,
+  }) => {
+    const src =
+      item.coverUrl && item.coverUrl.trim() !== ''
+        ? { uri: item.coverUrl }
+        : require('../../../assets/noImageAvailable.jpg');
+
+    return (
+      <Pressable style={styles.row} onPress={() => onPress(item)}>
+        <Image source={src} style={styles.rowCover} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.rowTitle} numberOfLines={2}>
+            {item.title}
+          </Text>
+          <Text style={[styles.rowAuthor, { color: textColorMuted }]} numberOfLines={1}>
+            {item.author}
+          </Text>
+          <Rating rating={item.rating} color={starColor} />
+          {item.status === 'lendo' && (
+            <Progress
+              currentPage={item.currentPage}
+              pageCount={item.page_count}
+              barColor={barColor}
+              trackColor={trackColor}
+              textColor={textColorMuted}
+            />
+          )}
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={chevronColor} />
+      </Pressable>
+    );
+  }
+);
 
 // ---------- Helpers ----------
 const normalizeTxt = (s = '') =>
   s.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const toArray = (v) =>
-  Array.isArray(v) ? v
-    : Array.isArray(v?.books) ? v.books
-      : Array.isArray(v?.data) ? v.data
+  Array.isArray(v)
+    ? v
+    : Array.isArray(v?.books)
+      ? v.books
+      : Array.isArray(v?.data)
+        ? v.data
         : [];
 
 // ---------- Tela ----------
 export default function MainScreen() {
   const navigation = useNavigation();
-  const { nome_completo, primeiro_nome, foto_perfil, userMongoId } = useContext(AuthContext);
+  const { nome_completo, primeiro_nome, foto_perfil, userMongoId } =
+    useContext(AuthContext);
 
-  // ✅ tema atual
   const { theme } = useContext(ThemeContext);
 
-  // altíssimo contraste em cima do amarelo (primary)
+  // ✅ Safe area insets (resolve topo inacessível)
+  const insets = useSafeAreaInsets();
+
+  // alto contraste em cima do amarelo (primary)
   const onPrimary = '#111827';
 
   const styles = useMemo(() => mkStyles(theme, onPrimary), [theme]);
 
   const textMuted = theme.textSecondary;
-  const border = theme.border;
-  const card = theme.card;
 
   const [sections, setSections] = useState([]);
   const [allSections, setAllSections] = useState([]);
@@ -181,53 +263,52 @@ export default function MainScreen() {
   }, [searchQuery]);
 
   // ---------- Dados ----------
-  const categorizeBooksByGenre = useCallback((data) => {
+  const categorizeBooksByShelf = useCallback((data) => {
     const list = toArray(data);
     if (list.length === 0) return [];
+
+    const getShelf = (book) => {
+      const shelf = book?.prateleira ?? '';
+      const s = String(shelf).trim();
+      return s.length ? s : 'Sem prateleira';
+    };
+
+    const mapBook = (book) => ({
+      id: book._id,
+      title: book.title,
+      author: book.author,
+      coverUrl: book.image_url,
+      description: book.description,
+      visibility: book.visibility,
+      status: book.status,
+      rating: book.rating,
+      currentPage: book.currentPage,
+      page_count: book.page_count,
+      loans: book.loans,
+      prateleira: getShelf(book),
+    });
 
     const readingBooks = list.filter((b) => b.status === 'lendo');
     const readingSection = {
       title: 'Lendo',
-      books: readingBooks.map((book) => ({
-        id: book._id,
-        title: book.title,
-        author: book.author,
-        coverUrl: book.image_url,
-        description: book.description,
-        visibility: book.visibility,
-        status: book.status,
-        rating: book.rating,
-        currentPage: book.currentPage,
-        page_count: book.page_count,
-        loans: book.loans,
-      })),
+      books: readingBooks.map(mapBook),
     };
 
-    const categories = {};
+    const shelves = {};
     list.forEach((book) => {
       if (book.status === 'lendo') return;
-      const genre = book.genre || 'Outros';
-      if (!categories[genre]) categories[genre] = { title: genre, books: [] };
-      categories[genre].books.push({
-        id: book._id,
-        title: book.title,
-        author: book.author,
-        coverUrl: book.image_url,
-        description: book.description,
-        visibility: book.visibility,
-        status: book.status,
-        rating: book.rating,
-        currentPage: book.currentPage,
-        page_count: book.page_count,
-        loans: book.loans,
-      });
+
+      const shelf = getShelf(book);
+      if (!shelves[shelf]) shelves[shelf] = { title: shelf, books: [] };
+      shelves[shelf].books.push(mapBook(book));
     });
 
-    const sorted = Object.values(categories).sort((a, b) => a.title.localeCompare(b.title));
+    const sorted = Object.values(shelves).sort((a, b) =>
+      a.title.localeCompare(b.title)
+    );
     return readingSection.books.length ? [readingSection, ...sorted] : sorted;
   }, []);
 
-  // Filtros + Busca
   const applyFilters = useCallback(
     (data, query = '') => {
       const q = normalizeTxt(query);
@@ -254,10 +335,11 @@ export default function MainScreen() {
           const searched = sectionMatches
             ? baseFiltered
             : baseFiltered.filter((b) => {
-                const t = normalizeTxt(b.title || '');
-                const a = normalizeTxt(b.author || '');
-                return t.includes(q) || a.includes(q);
-              });
+              const t = normalizeTxt(b.title || '');
+              const a = normalizeTxt(b.author || '');
+              const p = normalizeTxt(b.prateleira || '');
+              return t.includes(q) || a.includes(q) || p.includes(q);
+            });
 
           return { ...section, books: searched };
         })
@@ -299,13 +381,17 @@ export default function MainScreen() {
       InteractionManager.runAfterInteractions(() => {
         if (!mounted.current) return;
 
-        const formatted = categorizeBooksByGenre(list);
+        const formatted = categorizeBooksByShelf(list);
         setAllSections(formatted);
         setSections(applyFilters(formatted, debouncedQuery));
 
         setHasPrivateBooks(list.some((b) => b?.visibility === 'private'));
         setHasLoanedBooks(
-          list.some((b) => Array.isArray(b?.loans) && b.loans.some((l) => l?.status === 'Pendente'))
+          list.some(
+            (b) =>
+              Array.isArray(b?.loans) &&
+              b.loans.some((l) => l?.status === 'Pendente')
+          )
         );
       });
     } catch (e) {
@@ -320,7 +406,7 @@ export default function MainScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [userMongoId, applyFilters, categorizeBooksByGenre, refreshing, debouncedQuery]);
+  }, [userMongoId, applyFilters, categorizeBooksByShelf, refreshing, debouncedQuery]);
 
   useFocusEffect(
     useCallback(() => {
@@ -384,7 +470,6 @@ export default function MainScreen() {
     setShowLoanedBooks(true);
   }, []);
 
-  // Contadores
   const counts = useMemo(() => {
     const sectionsSafe = Array.isArray(allSections) ? allSections : [];
     const total = sectionsSafe.reduce((acc, s) => acc + (s.books?.length || 0), 0);
@@ -403,7 +488,6 @@ export default function MainScreen() {
     return { total, priv, loan };
   }, [allSections]);
 
-  // Renderers
   const renderBookItem = useCallback(
     ({ item }) =>
       isGridView ? (
@@ -447,7 +531,9 @@ export default function MainScreen() {
           initialNumToRender={6}
           windowSize={10}
           getItemLayout={
-            isGridView ? (_, idx) => ({ length: 168, offset: 168 * idx, index: idx }) : undefined
+            isGridView
+              ? (_, idx) => ({ length: 168, offset: 168 * idx, index: idx })
+              : undefined
           }
           extraData={{ isGridView, showAllBooks, showPrivateBooks, showLoanedBooks, debouncedQuery }}
         />
@@ -459,7 +545,7 @@ export default function MainScreen() {
   // ---------- Estados de erro ----------
   if (error) {
     return (
-      <SafeAreaView style={[styles.container, { justifyContent: 'center' }]}>
+      <SafeAreaView style={[styles.container, { justifyContent: 'center' }]} edges={['left','right','bottom']}>
         <Text style={styles.errorText}>{error}</Text>
         <TouchableOpacity style={styles.retryBtn} onPress={fetchBooks}>
           <Ionicons name="refresh" size={18} color={onPrimary} />
@@ -471,14 +557,22 @@ export default function MainScreen() {
 
   const hasBooks = sections.length > 0;
 
+  // ✅ barStyle mais robusto (caso seu theme tenha flags)
+  const isDark = !!theme?.dark || theme?.mode === 'dark';
+  const barStyle = isDark ? 'light-content' : 'dark-content';
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
+      {/* ✅ StatusBar translúcida + header com paddingTop via insets */}
+      <StatusBar translucent backgroundColor="transparent" barStyle={barStyle} />
+
       {/* Top bar */}
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={() => navigation.openDrawer()}
           accessibilityLabel="Abrir menu"
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <MaterialIcons name="menu" size={26} color={onPrimary} />
         </TouchableOpacity>
@@ -487,7 +581,11 @@ export default function MainScreen() {
           Olá, <Text style={{ fontWeight: '800', color: onPrimary }}>{primeiro_nome}</Text>
         </Text>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Profile')} accessibilityLabel="Abrir perfil">
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Profile')}
+          accessibilityLabel="Abrir perfil"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
           <Image
             source={
               foto_perfil && foto_perfil.trim() !== ''
@@ -604,7 +702,11 @@ export default function MainScreen() {
         contentContainerStyle={styles.listContent}
         scrollIndicatorInsets={{ right: 1 }}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={theme.primary}
+          />
         }
         extraData={{ isGridView, showAllBooks, showPrivateBooks, showLoanedBooks, debouncedQuery }}
       />
@@ -654,15 +756,17 @@ export default function MainScreen() {
 // ---------- Estilos dinâmicos por tema ----------
 function mkStyles(t, onPrimary) {
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: t.bg, paddingBlockEnd:50 },
+    // ⚠️ troquei paddingBlockEnd por paddingBottom (mais compatível)
+    container: { flex: 1, backgroundColor: t.bg, paddingBottom: 50 },
 
     topBar: {
       backgroundColor: t.primary,
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingBottom: 10, // ✅ (paddingTop vem do insets no JSX)
       gap: 12,
+      minHeight: 56, // ✅ garante “altura de header”
     },
     iconBtn: { padding: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.05)' },
     hello: { flex: 1, textAlign: 'center', fontSize: 20, color: onPrimary, fontWeight: '600' },
@@ -726,7 +830,7 @@ function mkStyles(t, onPrimary) {
     },
     chipActive: { backgroundColor: t.primary, borderColor: t.primary },
     chipTxt: { color: t.text, fontWeight: '600' },
-    chipTxtActive: { color: '#111827' }, // mantém alto contraste sobre o amarelo
+    chipTxtActive: { color: '#111827' },
 
     badge: {
       minWidth: 22,
@@ -737,7 +841,7 @@ function mkStyles(t, onPrimary) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeActive: { backgroundColor: '#111827' }, // mantém contraste independente do tema
+    badgeActive: { backgroundColor: '#111827' },
     badgeTxt: { color: '#fff', fontSize: 12, fontWeight: '700' },
 
     listContent: { paddingBottom: 24 },

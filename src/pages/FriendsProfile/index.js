@@ -53,14 +53,84 @@ export default function FriendsProfile({ route }) {
   // friendId apenas uma vez
   const { friendId } = route.params ?? {};
 
-  // ---------- Helpers para capa ----------
+  // ---------- Helpers ----------
   const pick = (...vals) => vals.find(v => typeof v === 'string' && v.trim().length > 0);
+
+  const normalizeVisibility = (v) => {
+    if (v == null) return 'public'; // fallback: se não vier, deixa ver (evita “sumir”)
+    const s = String(v).trim().toLowerCase();
+
+    if (['public', 'publico', 'público', 'pblico'].includes(s)) return 'public';
+    if (['private', 'privado', 'privada'].includes(s)) return 'private';
+    if (['friends', 'amigos', 'friend', 'mutuos', 'mútuos'].includes(s)) return 'friends';
+
+    return 'public';
+  };
+
+  const isBookPublic = (book) => {
+    // tenta vários campos comuns
+    const v =
+      book?.visibility ??
+      book?.visibilidade ??
+      book?.visibilidade_livro ??
+      book?.visibilidadeLivro ??
+      book?.publico ??
+      book?.isPublic;
+
+    // boolean true => público
+    if (typeof v === 'boolean') return v;
+
+    const vis = normalizeVisibility(v);
+    return vis === 'public';
+  };
+
+  const normalizeBook = (b = {}) => {
+    const title = pick(b?.title, b?.titulo, b?.nome, b?.name) || '';
+    const author = pick(b?.author, b?.autor, b?.writer) || '';
+    const genre = pick(b?.genre, b?.genero, b?.categoria) || 'Outros';
+
+    return {
+      ...b,
+      title,
+      author,
+      genre,
+      // mantenho visibility original, mas garanto "visibilityNormalized"
+      visibilityNormalized: normalizeVisibility(b?.visibility ?? b?.visibilidade ?? b?.visibilidade_livro),
+    };
+  };
+
+  const normalizeFriend = (u = {}) => {
+    const name = pick(u?.name, u?.nome_completo, u?.nome) || 'Amigo';
+    const bio = pick(u?.bio, u?.sobre, u?.descricao) || 'Sem informações.';
+    const photo = pick(
+      u?.foto_perfil,
+      u?.photoURL,
+      u?.photoUrl,
+      u?.photo_url,
+      u?.avatar,
+      u?.avatarUrl,
+      u?.avatarURL,
+      u?.imagem,
+      u?.imageUrl
+    );
+
+    const visibility = normalizeVisibility(
+      u?.visibility ??
+      u?.visibilidade_biblioteca ??
+      u?.visibilidadeBiblioteca ??
+      u?.libraryVisibility
+    );
+
+    return { ...u, name, bio, foto_perfil: photo, visibility };
+  };
+
   const joinUrl = (base, path) => {
     if (!base) return path;
     const b = String(base).replace(/\/+$/, '');
     const p = String(path).replace(/^\/+/, '');
     return `${b}/${p}`;
   };
+
   const resolveCoverUri = (book) => {
     const raw =
       pick(
@@ -75,31 +145,81 @@ export default function FriendsProfile({ route }) {
         book?.coverImageUrl
       ) || '';
     if (!raw) return null;
+
     const trimmed = raw.trim();
     if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
-    if (trimmed.startsWith('/')) return joinUrl(API_BASE_URL, trimmed);
+
+    // se vier relativo, aponta pro API_BASE_URL
     return joinUrl(API_BASE_URL, trimmed);
+  };
+
+  const parseJsonSafe = async (response) => {
+    const raw = await response.text();
+
+    // logs que matam “diferença local x servidor”
+    console.log('[FriendsProfile] status:', response.status);
+    console.log('[FriendsProfile] rawLength:', raw?.length ?? 0);
+
+    try {
+      return { ok: response.ok, status: response.status, data: JSON.parse(raw), raw };
+    } catch (e) {
+      console.log('[FriendsProfile] JSON parse error:', e);
+      console.log('[FriendsProfile] RAW:', raw);
+      return { ok: false, status: response.status, data: null, raw };
+    }
+  };
+
+  const normalizeFriendsPayload = (data) => {
+    // aceita vários formatos:
+    // 1) { user, books, friends }
+    // 2) { data: { user, books, friends } }
+    // 3) { books: [...] }
+    // 4) [...] (array puro)
+    const root = data?.data ?? data ?? {};
+    const user = root?.user ?? root?.usuario ?? root?.profile ?? null;
+
+    const booksCandidate =
+      root?.books ??
+      root?.livros ??
+      root?.data?.books ??
+      root?.data?.livros ??
+      root;
+
+    const booksArray = Array.isArray(booksCandidate)
+      ? booksCandidate
+      : Array.isArray(booksCandidate?.books)
+        ? booksCandidate.books
+        : Array.isArray(booksCandidate?.data)
+          ? booksCandidate.data
+          : [];
+
+    return { user, books: booksArray };
   };
   // ---------------------------------------
 
   const categorizeBooksByGenre = useCallback((data = []) => {
     const categories = {};
-    const publicBooks = data.filter((book) => book.visibility === 'public');
-    publicBooks.forEach((book) => {
+
+    const normalized = (Array.isArray(data) ? data : [])
+      .map(normalizeBook)
+      .filter(isBookPublic);
+
+    normalized.forEach((book) => {
       const genre = book.genre || 'Outros';
       if (!categories[genre]) categories[genre] = { title: genre, books: [] };
-      categories[genre].books.push({ ...book });
+      categories[genre].books.push(book);
     });
+
     return Object.values(categories);
   }, []);
 
   const fetchFollowStatus = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/connections/${userMongoId}/follow-status/${friendId}`);
-      const data = await res.json();
+      const { data } = await parseJsonSafe(res);
       if (data) {
-        setIsFollowing(data.isFollowing);
-        setIsFollowedBack(data.isFollowedBack);
+        setIsFollowing(!!data.isFollowing);
+        setIsFollowedBack(!!data.isFollowedBack);
       }
     } catch (err) {
       console.error('Erro ao buscar follow status:', err);
@@ -107,17 +227,36 @@ export default function FriendsProfile({ route }) {
   }, [userMongoId, friendId]);
 
   const fetchFriendData = useCallback(async () => {
+    if (!friendId) return;
+
     try {
       setLoading(true);
       setError(null);
-      const response = await fetch(`${API_BASE_URL}/users/${friendId}/friends`);
-      const data = await response.json();
 
-      setFriendData(data.user);
-      setSections(categorizeBooksByGenre(data.books || []));
+      const response = await fetch(`${API_BASE_URL}/users/id/${friendId}/friends`);
+      const parsed = await parseJsonSafe(response);
 
-      // follow status em paralelo
-      await fetchFollowStatus();
+      if (!parsed.ok || !parsed.data) {
+        setError('Erro ao carregar informações.');
+        setLoading(false);
+        return;
+      }
+
+      const { user, books } = normalizeFriendsPayload(parsed.data);
+
+      const normalizedUser = user ? normalizeFriend(user) : null;
+      const normalizedBooks = (books || []).map(normalizeBook);
+
+      console.log('[FriendsProfile] friend:', normalizedUser?.name);
+      console.log('[FriendsProfile] booksReceived:', books?.length ?? 0);
+      console.log('[FriendsProfile] booksNormalized:', normalizedBooks.length);
+      console.log('[FriendsProfile] sampleBook:', normalizedBooks[0]);
+
+      setFriendData(normalizedUser);
+      setSections(categorizeBooksByGenre(normalizedBooks));
+
+      // follow status em paralelo (não trava UI)
+      fetchFollowStatus();
 
       setTimeStamp(new Date());
       setLoading(false);
@@ -128,60 +267,61 @@ export default function FriendsProfile({ route }) {
     }
   }, [friendId, categorizeBooksByGenre, fetchFollowStatus, setTimeStamp]);
 
-  const handleAdicionarAmizade = useCallback(
-    async (followerId, followingId) => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/connections`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ follower: followerId, following: followingId }),
-        });
-        if (response.ok) setIsFollowing(true);
-        else alert('Erro ao seguir usuário');
-      } catch (error) {
-        console.error('Erro ao seguir usuário:', error);
-      }
-    },
-    []
-  );
+  const handleAdicionarAmizade = useCallback(async (followerId, followingId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/connections`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ follower: followerId, following: followingId }),
+      });
+      if (response.ok) setIsFollowing(true);
+      else alert('Erro ao seguir usuário');
+    } catch (error) {
+      console.error('Erro ao seguir usuário:', error);
+    }
+  }, []);
 
-  const handleDeixarDeSeguir = useCallback(
-    async (followerId, followingId) => {
-      try {
-        const response = await fetch(`${API_BASE_URL}/connections/${followerId}/${followingId}`, {
-          method: 'DELETE',
-        });
-        if (response.ok) setIsFollowing(false);
-        else alert('Erro ao deixar de seguir');
-      } catch (error) {
-        console.error('Erro ao deixar de seguir:', error);
-      }
-    },
-    []
-  );
+  const handleDeixarDeSeguir = useCallback(async (followerId, followingId) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/connections/${followerId}/${followingId}`, {
+        method: 'DELETE',
+      });
+      if (response.ok) setIsFollowing(false);
+      else alert('Erro ao deixar de seguir');
+    } catch (error) {
+      console.error('Erro ao deixar de seguir:', error);
+    }
+  }, []);
 
   const toggleFollow = useCallback(async () => {
     setTimeStamp(new Date());
     if (isFollowing) await handleDeixarDeSeguir(userMongoId, friendId);
     else await handleAdicionarAmizade(userMongoId, friendId);
     await fetchFollowStatus();
-  }, [isFollowing, userMongoId, friendId, handleAdicionarAmizade, handleDeixarDeSeguir, fetchFollowStatus, setTimeStamp]);
+  }, [
+    isFollowing,
+    userMongoId,
+    friendId,
+    handleAdicionarAmizade,
+    handleDeixarDeSeguir,
+    fetchFollowStatus,
+    setTimeStamp
+  ]);
 
   useEffect(() => {
     if (!friendId) return;
+
     // limpa estado ao trocar de amigo
     setFriendData(null);
     setSections([]);
     setSearchText('');
     setLoading(true);
+
     fetchFriendData();
   }, [friendId, fetchFriendData]);
 
   useEffect(() => {
-    if (isFocused && friendId) {
-      // ao voltar para a tela, garante dados atualizados
-      fetchFriendData();
-    }
+    if (isFocused && friendId) fetchFriendData();
   }, [isFocused, friendId, fetchFriendData]);
 
   // ===== Busca local (título/autor) =====
@@ -189,7 +329,7 @@ export default function FriendsProfile({ route }) {
     const q = searchText.trim().toLowerCase();
     if (!q) return sections;
 
-    const next = sections
+    return sections
       .map((section) => {
         const books = section.books.filter((b) => {
           const t = (b.title || '').toLowerCase();
@@ -199,8 +339,6 @@ export default function FriendsProfile({ route }) {
         return { ...section, books };
       })
       .filter((s) => s.books.length > 0);
-
-    return next;
   }, [sections, searchText]);
 
   // === UI ===
@@ -211,23 +349,26 @@ export default function FriendsProfile({ route }) {
     });
   };
 
-  const renderBookItem = ({ item }) => {
-    if (item.visibility !== 'public') return null;
+  const renderBookItem = ({ item, index }) => {
+    // aqui NÃO filtra de novo; já filtramos em categorizeBooksByGenre
     const uri = resolveCoverUri(item);
     const imageSource = uri ? { uri } : require('../../../assets/noImageAvailable.jpg');
+
+    const title = item?.title || 'Sem título';
+    const author = item?.author || '';
 
     return isGridView ? (
       <TouchableOpacity style={styles.card} onPress={() => handleBookPress(item)} activeOpacity={0.9}>
         <Image source={imageSource} style={styles.coverImage} />
-        <Text style={styles.bookTitle} numberOfLines={2}>{item.title}</Text>
-        <Text style={styles.bookAuthor} numberOfLines={1}>{item.author}</Text>
+        <Text style={styles.bookTitle} numberOfLines={2}>{title}</Text>
+        <Text style={styles.bookAuthor} numberOfLines={1}>{author}</Text>
       </TouchableOpacity>
     ) : (
       <TouchableOpacity style={styles.bookListItem} onPress={() => handleBookPress(item)} activeOpacity={0.9}>
         <Image source={imageSource} style={styles.bookCover} />
         <View style={styles.bookDetails}>
-          <Text style={styles.bookTitle} numberOfLines={1}>{item.title}</Text>
-          <Text style={styles.bookAuthor} numberOfLines={1}>{item.author}</Text>
+          <Text style={styles.bookTitle} numberOfLines={1}>{title}</Text>
+          <Text style={styles.bookAuthor} numberOfLines={1}>{author}</Text>
         </View>
       </TouchableOpacity>
     );
@@ -236,12 +377,14 @@ export default function FriendsProfile({ route }) {
   const renderSection = ({ item }) => (
     <View style={styles.sectionContainer}>
       <Text style={styles.sectionTitle}>{item.title}</Text>
+
       <FlatList
         data={item.books}
         renderItem={renderBookItem}
-        keyExtractor={(book) => String(book.id || book._id || `${book.title}-${book.author}`)}
+        keyExtractor={(book, idx) => String(book?._id ?? book?.id ?? `${book?.title ?? 'book'}-${book?.author ?? 'na'}-${idx}`)}
         horizontal={isGridView}
         showsHorizontalScrollIndicator={false}
+        nestedScrollEnabled
       />
     </View>
   );
@@ -277,6 +420,12 @@ export default function FriendsProfile({ route }) {
       </View>
     );
   }
+
+  const friendVisibility = friendData?.visibility ?? 'public';
+
+  const canSeeBooks =
+    friendVisibility === 'public' ||
+    (friendVisibility === 'friends' && isFollowing && isFollowedBack);
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
@@ -320,8 +469,8 @@ export default function FriendsProfile({ route }) {
         <View style={styles.profileContainer}>
           <Image
             source={
-              friendData?.photos
-                ? { uri: friendData.photos }
+              friendData?.foto_perfil
+                ? { uri: friendData.foto_perfil }
                 : require('../../../assets/perfilLendo.png')
             }
             style={styles.profileImageLarge}
@@ -335,23 +484,30 @@ export default function FriendsProfile({ route }) {
             activeOpacity={0.9}
           >
             <Text style={styles.followButtonText}>
-              {isFollowing ? 'Seguindo' : !isFollowing && !isFollowedBack ? 'Seguir' : 'Seguir de volta'}
+              {isFollowing ? 'Seguindo' : (!isFollowing && !isFollowedBack ? 'Seguir' : 'Seguir de volta')}
             </Text>
           </TouchableOpacity>
         </View>
 
         {/* Conteúdo conforme visibilidade */}
-        {friendData?.visibility === 'public' && (
+        {canSeeBooks && (
           <FlatList
             data={filteredSections}
             renderItem={renderSection}
-            keyExtractor={(section) => section.title}
+            keyExtractor={(section, idx) => String(section.title ?? idx)}
             contentContainerStyle={[styles.list, { paddingBottom: 20 }]}
             scrollIndicatorInsets={{ right: 1 }}
+            ListEmptyComponent={
+              <View style={{ padding: 16 }}>
+                <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>
+                  Nenhum livro público encontrado.
+                </Text>
+              </View>
+            }
           />
         )}
 
-        {friendData?.visibility === 'private' && (
+        {!canSeeBooks && friendVisibility === 'private' && (
           <View style={styles.privateProfileMessage}>
             <Text style={styles.privateProfileText}>
               Este perfil é privado. Não é possível visualizar os livros.
@@ -359,17 +515,7 @@ export default function FriendsProfile({ route }) {
           </View>
         )}
 
-        {friendData?.visibility === 'friends' && isFollowing && isFollowedBack && (
-          <FlatList
-            data={filteredSections}
-            renderItem={renderSection}
-            keyExtractor={(section) => section.title}
-            contentContainerStyle={[styles.list, { paddingBottom: 20 }]}
-            scrollIndicatorInsets={{ right: 1 }}
-          />
-        )}
-
-        {friendData?.visibility === 'friends' && (!isFollowing || !isFollowedBack) && (
+        {!canSeeBooks && friendVisibility === 'friends' && (
           <View style={styles.privateProfileMessage}>
             <Text style={styles.privateProfileText}>
               Este perfil é visível apenas para amigos mútuos.

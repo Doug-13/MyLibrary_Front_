@@ -79,7 +79,7 @@ export default function SettingsScreen() {
     if (!signed) { log('skip patch: not signed'); return { ok: false, error: 'not signed' }; }
     if (!firebaseId) { log('skip patch: missing firebaseId'); return { ok: false, error: 'missing firebaseId' }; }
 
-    const url = `${API_BASE_URL}/users/${firebaseId}/prefs`;
+    const url = `${API_BASE_URL}/users/firebase/${firebaseId}/prefs`;
     log('PATCH →', url, 'payload=', patch);
 
     try {
@@ -310,7 +310,7 @@ export default function SettingsScreen() {
                         onPress: async () => {
                           try {
                             // esta rota espera o _id do Mongo
-                            const url = `${API_BASE_URL}/users/${userId}`;
+                            const url = `${API_BASE_URL}/users/id/${userId}`;
                             log('DELETE →', url);
                             const res = await fetch(url, { method: 'DELETE' });
                             const raw = await res.text();

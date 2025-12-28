@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext } from 'react';
+import React, { useEffect, useState, useContext, useRef } from 'react';
 import {
   StatusBar,
   ActivityIndicator,
@@ -13,8 +13,9 @@ import {
   ScrollView,
   RefreshControl,
   SafeAreaView,
+  Alert, // ✅ add
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native'; // ✅ add useRoute
 import { AuthContext } from '../../../context/AuthContext.js';
 import Feather from 'react-native-vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -24,12 +25,40 @@ import auth from '@react-native-firebase/auth';
 
 export default function Login() {
   const navigation = useNavigation();
+  const route = useRoute(); // ✅ add
   const { signIn, loading } = useContext(AuthContext);
+
   const [userMail, setUserMail] = useState('');
   const [userPass, setUserPass] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // ✅ evita mostrar o alert mais de uma vez
+  const didShowRegisterMsg = useRef(false);
+
+  // ✅ Mostra a mensagem que veio do Register (Opção A-1) e preenche o e-mail
+  useEffect(() => {
+    const p = route?.params;
+
+    if (p?.justRegistered && !didShowRegisterMsg.current) {
+      didShowRegisterMsg.current = true;
+
+      const firstName = (p?.firstName || 'Tudo certo').trim();
+      const email = (p?.email || '').trim();
+
+      if (email) setUserMail(email);
+
+      Alert.alert(
+        `Tudo certo, ${firstName}! ✅`,
+        `Conta criada com sucesso.\n\nAgora é só entrar com:\n${email}`,
+        [{ text: 'OK' }]
+      );
+
+      // limpa o param para não repetir se voltar/abrir novamente
+      navigation.setParams({ justRegistered: false });
+    }
+  }, [route?.params, navigation]);
 
   useEffect(() => {
     GoogleSignin.configure({
@@ -46,7 +75,6 @@ export default function Login() {
     }
 
     try {
-      // ❗️Não passe navigation aqui. O AuthContext deve apenas logar; o Routes troca a pilha.
       await signIn(userMail, userPass);
       setErrorMessage('');
     } catch (error) {
@@ -77,7 +105,7 @@ export default function Login() {
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
 
-      await GoogleSignin.signIn(); // seletor de contas Google
+      await GoogleSignin.signIn();
       const { idToken } = await GoogleSignin.getTokens();
       if (!idToken) throw new Error('Sem idToken do Google');
 
@@ -85,8 +113,6 @@ export default function Login() {
       const userCredential = await auth().signInWithCredential(googleCredential);
       const user = userCredential.user;
 
-      // ❗️Não navegue manualmente. O listener onAuthStateChanged ajusta 'signed' e o Routes troca para AppRoutes.
-      // navigation.replace('HomeScreen');
       console.log('=> Google sign-in OK', user.uid, user.email);
       setErrorMessage('');
     } catch (error) {
@@ -210,24 +236,6 @@ export default function Login() {
                   <Text style={styles.primaryBtnText}>Acessar</Text>
                 </>
               )}
-            </TouchableOpacity>
-
-            <View style={styles.dividerRow}>
-              <View className="divider" style={styles.divider} />
-              <Text style={styles.dividerText}>ou</Text>
-              <View className="divider" style={styles.divider} />
-            </View>
-
-            <TouchableOpacity
-              style={styles.googleBtn}
-              onPress={googleSignIn}
-              accessibilityRole="button"
-              accessibilityLabel="Entrar com Google"
-            >
-              <View style={styles.googleMonogram}>
-                <Text style={styles.googleMonogramText}>G</Text>
-              </View>
-              <Text style={styles.googleBtnText}>Entrar com Google</Text>
             </TouchableOpacity>
 
             {/* Links */}

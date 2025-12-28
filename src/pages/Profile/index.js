@@ -1,4 +1,3 @@
-
 import React, { useState, useContext, useEffect, useRef, useCallback, memo, useMemo } from 'react';
 import {
   View,
@@ -10,6 +9,8 @@ import {
   InteractionManager,
   SafeAreaView,
   Platform,
+  useWindowDimensions,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { TextInput, Button } from 'react-native-paper';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -27,6 +28,42 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 // ✅ tema
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
+// ---------- Helpers (DATA pt-BR + parse seguro) ----------
+const normalizeDateOnlyUTCNoon = (value) => {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return new Date(Date.UTC(2000, 0, 1, 12, 0, 0));
+  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0));
+};
+
+const formatDatePTBR = (value) => {
+  if (!value) return '';
+  const safe = normalizeDateOnlyUTCNoon(value);
+  return safe.toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+};
+
+// "YYYY-MM-DD" OU ISO -> Date seguro (UTC noon)
+const parseBirthDate = (value) => {
+  if (!value) return normalizeDateOnlyUTCNoon(new Date());
+
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, day] = value.split('-').map((n) => parseInt(n, 10));
+    return new Date(Date.UTC(y, m - 1, day, 12, 0, 0));
+  }
+
+  return normalizeDateOnlyUTCNoon(value);
+};
+
+// ISO seguro para salvar (mantém o dia correto em qualquer fuso)
+const birthDateToISO = (d) => {
+  if (!(d instanceof Date) || Number.isNaN(d.getTime())) return null;
+  return normalizeDateOnlyUTCNoon(d).toISOString();
+};
+
 // ---------- Subcomponentes ----------
 const Chip = memo(({ label, selected, onPress, icon, iconColor, selectedIconColor, styles }) => (
   <TouchableOpacity onPress={onPress} style={[styles.chip, selected && styles.chipActive]} activeOpacity={0.9}>
@@ -38,26 +75,42 @@ const Chip = memo(({ label, selected, onPress, icon, iconColor, selectedIconColo
         style={{ marginRight: 6 }}
       />
     ) : null}
-    <Text style={[styles.chipTxt, selected && styles.chipTxtActive]}>{label}</Text>
+    <Text style={[styles.chipTxt, selected && styles.chipTxtActive]} numberOfLines={1}>
+      {label}
+    </Text>
   </TouchableOpacity>
 ));
 
 const Section = ({ title, children, right, styles }) => (
   <View style={styles.section}>
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {right}
-    </View>
+    {(title || right) ? (
+      <View style={styles.sectionHeader}>
+        {!!title && <Text style={styles.sectionTitle}>{title}</Text>}
+        {right}
+      </View>
+    ) : null}
     {children}
   </View>
 );
 
 export default function ProfileEditScreen() {
   const navigation = useNavigation();
-  const { userId, user, updateUser, setTimeStamp } = useContext(AuthContext);
+  const { userMongoId, user, updateUser, setTimeStamp } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
-  const onPrimary = '#111827'; // alto contraste sobre o amarelo
-  const styles = useMemo(() => mkStyles(theme, onPrimary), [theme]);
+
+  // ✅ responsividade
+  const { width, height } = useWindowDimensions();
+  const isSmall = width < 360;
+  const isTablet = width >= 768;
+
+  const onPrimary = '#111827';
+  const styles = useMemo(() => mkStyles(theme, onPrimary, { width, height, isSmall, isTablet }), [
+    theme,
+    width,
+    height,
+    isSmall,
+    isTablet,
+  ]);
 
   const { control, handleSubmit, setValue, formState: { errors } } = useForm({
     defaultValues: { name: '', phone: '' },
@@ -69,7 +122,7 @@ export default function ProfileEditScreen() {
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [dateOfBirth, setDateOfBirth] = useState(new Date());
+  const [dateOfBirth, setDateOfBirth] = useState(() => normalizeDateOnlyUTCNoon(new Date()));
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   const [aboutMe, setAboutMe] = useState('');
@@ -86,14 +139,16 @@ export default function ProfileEditScreen() {
     mounted.current = true;
     const task = InteractionManager.runAfterInteractions(async () => {
       try {
-        const response = await axios.get(`${API_BASE_URL}/users/${userId}`);
+        const response = await axios.get(`${API_BASE_URL}/users/id/${userMongoId}`);
         const userData = response.data;
 
         setValue('name', userData.nome_completo || '');
         setValue('phone', userData.telefone || '');
         setAboutMe(userData.sobremim || '');
         setPreferredGenres(userData.generos_favoritos || []);
-        setDateOfBirth(new Date(userData.data_nascimento || Date.now()));
+
+        setDateOfBirth(parseBirthDate(userData.data_nascimento || Date.now()));
+
         setfoto_perfil(userData.foto_perfil || null);
         setVisibility(userData.visibilidade_biblioteca || 'public');
 
@@ -110,7 +165,7 @@ export default function ProfileEditScreen() {
       mounted.current = false;
       task.cancel?.();
     };
-  }, [userId, setValue]);
+  }, [userMongoId, setValue]);
 
   // ----------- Handlers -----------
   const handleImagePick = useCallback(() => {
@@ -143,7 +198,7 @@ export default function ProfileEditScreen() {
     if (newLocalPath && newLocalPath !== oldUrl) {
       try {
         await storage().refFromURL(oldUrl).delete();
-      } catch {}
+      } catch { }
     }
   }, []);
 
@@ -167,20 +222,20 @@ export default function ProfileEditScreen() {
     setIsSaving(true);
     try {
       await deleteOldPhotoIfNeeded(user?.foto_perfil, foto_perfil);
-      const image_url = await uploadNewPhotoIfNeeded(foto_perfil, userId);
+      const image_url = await uploadNewPhotoIfNeeded(foto_perfil, userMongoId);
 
       const userData = {
         nome_completo: (data.name || '').trim(),
         telefone: (data.phone || '').trim(),
         foto_perfil: image_url ?? user?.foto_perfil ?? null,
-        data_nascimento: dateOfBirth.toISOString(),
+        data_nascimento: birthDateToISO(dateOfBirth),
         sobremim: (aboutMe || '').trim(),
         generos_favoritos: preferredGenres,
         role: { isReader, isWriter },
         visibilidade_biblioteca: visibility,
       };
 
-      await axios.patch(`${API_BASE_URL}/users/${userId}`, userData);
+      await axios.patch(`${API_BASE_URL}/users/id/${userMongoId}`, userData);
 
       updateUser(userData);
       setTimeStamp?.(new Date());
@@ -201,7 +256,7 @@ export default function ProfileEditScreen() {
     isWriter,
     visibility,
     user?.foto_perfil,
-    userId,
+    userMongoId,
     updateUser,
     navigation,
     setTimeStamp,
@@ -232,7 +287,7 @@ export default function ProfileEditScreen() {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Voltar">
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={styles.topTitle}>Editar Perfil</Text>
+        <Text style={styles.topTitle} numberOfLines={1}>Editar Perfil</Text>
         <TouchableOpacity
           onPress={handleSubmit(onSubmit)}
           style={[styles.iconBtn, styles.saveBtn]}
@@ -242,195 +297,221 @@ export default function ProfileEditScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.container}>
-        {/* Avatar + editar */}
-        <View style={styles.avatarWrap}>
-          <TouchableOpacity activeOpacity={0.9} onPress={handleImagePick} style={styles.avatarBtn}>
-            <FastImage
-              source={
-                foto_perfil
-                  ? { uri: foto_perfil, priority: FastImage.priority.normal }
-                  : require('../../../assets/perfilLendo.png')
-              }
-              style={styles.avatar}
-              resizeMode={FastImage.resizeMode.cover}
-            />
-            <View style={styles.editBadge}>
-              <Ionicons name="camera" size={14} color={onPrimary} />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+      >
+        <ScrollView
+          contentContainerStyle={styles.container}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* ✅ “coluna” centralizada para tablet */}
+          <View style={styles.containerInner}>
+            {/* Avatar + editar */}
+            <View style={styles.avatarWrap}>
+              <TouchableOpacity activeOpacity={0.9} onPress={handleImagePick} style={styles.avatarBtn}>
+                <FastImage
+                  source={
+                    foto_perfil
+                      ? { uri: foto_perfil, priority: FastImage.priority.normal }
+                      : require('../../../assets/perfilLendo.png')
+                  }
+                  style={styles.avatar}
+                  resizeMode={FastImage.resizeMode.cover}
+                />
+                <View style={styles.editBadge}>
+                  <Ionicons name="camera" size={14} color={onPrimary} />
+                </View>
+              </TouchableOpacity>
+              <Text style={styles.changePhotoText}>Alterar foto</Text>
             </View>
-          </TouchableOpacity>
-          <Text style={styles.changePhotoText}>Alterar foto</Text>
-        </View>
 
-        {/* Dados básicos */}
-        <Section title="Informações básicas" styles={styles}>
-          <Controller
-            control={control}
-            name="name"
-            rules={{ required: 'Informe seu nome completo' }}
-            render={({ field: { onChange, value } }) => (
+            {/* Dados básicos */}
+            <Section title="Informações básicas" styles={styles}>
+              <Controller
+                control={control}
+                name="name"
+                rules={{ required: 'Informe seu nome completo' }}
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    label="Nome completo"
+                    mode="outlined"
+                    value={value}
+                    onChangeText={onChange}
+                    style={styles.input}
+                    error={!!errors.name}
+                  />
+                )}
+              />
+            </Section>
+            {errors.name && <Text style={styles.errorTxt}>{errors.name.message}</Text>}
+
+            <Section title="" styles={styles}>
+              <Controller
+                control={control}
+                name="phone"
+                rules={{ minLength: { value: 8, message: 'Telefone inválido' } }}
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    label="Telefone"
+                    mode="outlined"
+                    keyboardType="phone-pad"
+                    value={value}
+                    onChangeText={onChange}
+                    style={styles.input}
+                    error={!!errors.phone}
+                  />
+                )}
+              />
+              {errors.phone && <Text style={styles.errorTxt}>{errors.phone.message}</Text>}
+
+              {/* Data de nascimento */}
+              <TouchableOpacity onPress={() => setShowDatePicker(true)} style={styles.dateBtn} activeOpacity={0.9}>
+                <Ionicons name="calendar" size={16} color={theme.textSecondary} />
+                <Text style={styles.dateTxt} numberOfLines={1}>{formatDatePTBR(dateOfBirth)}</Text>
+              </TouchableOpacity>
+
+              {showDatePicker && (
+                <DateTimePicker
+                  value={dateOfBirth}
+                  mode="date"
+                  display="default"
+                  locale="pt-BR"
+                  onChange={(event, selectedDate) => {
+                    if (Platform.OS === 'android') setShowDatePicker(false);
+                    if (event?.type === 'dismissed') return;
+                    if (selectedDate) setDateOfBirth(normalizeDateOnlyUTCNoon(selectedDate));
+                  }}
+                />
+              )}
+            </Section>
+
+            {/* Sobre mim */}
+            <Section title="Sobre mim" styles={styles}>
               <TextInput
-                label="Nome completo"
-                mode="outlined"
-                value={value}
-                onChangeText={onChange}
+                label="Escreva um pouco sobre você"
+                value={aboutMe}
+                onChangeText={setAboutMe}
                 style={styles.input}
-                error={!!errors.name}
-              />
-            )}
-          />
-        </Section>
-        {errors.name && <Text style={styles.errorTxt}>{errors.name.message}</Text>}
-
-        <Section title="" styles={styles}>
-          <Controller
-            control={control}
-            name="phone"
-            rules={{ minLength: { value: 8, message: 'Telefone inválido' } }}
-            render={({ field: { onChange, value } }) => (
-              <TextInput
-                label="Telefone"
                 mode="outlined"
-                keyboardType="phone-pad"
-                value={value}
-                onChangeText={onChange}
-                style={styles.input}
-                error={!!errors.phone}
+                multiline
+                numberOfLines={4}
               />
-            )}
-          />
-          {errors.phone && <Text style={styles.errorTxt}>{errors.phone.message}</Text>}
+            </Section>
 
-          {/* Data de nascimento */}
-          <TouchableOpacity onPress={() => setShowDatePicker(true)} style={styles.dateBtn} activeOpacity={0.9}>
-            <Ionicons name="calendar" size={16} color={theme.textSecondary} />
-            <Text style={styles.dateTxt}>{dateOfBirth.toLocaleDateString()}</Text>
-          </TouchableOpacity>
+            {/* Gêneros favoritos */}
+            <Section
+              title="Gêneros favoritos"
+              right={<Text style={styles.helpTxt}>Toque para selecionar</Text>}
+              styles={styles}
+            >
+              <View style={styles.chipsWrap}>
+                {genres.map((g) => (
+                  <Chip
+                    key={g}
+                    styles={styles}
+                    label={g}
+                    selected={preferredGenres.includes(g)}
+                    onPress={() => toggleGenre(g)}
+                    icon="pricetag"
+                    iconColor={theme.textSecondary}
+                    selectedIconColor={onPrimary}
+                  />
+                ))}
+              </View>
+            </Section>
 
-          {showDatePicker && (
-            <DateTimePicker
-              value={dateOfBirth}
-              mode="date"
-              display="default"
-              onChange={(event, selectedDate) => {
-                setShowDatePicker(false);
-                if (selectedDate) setDateOfBirth(selectedDate);
-              }}
-            />
-          )}
-        </Section>
+            {/* Tipo de perfil */}
+            <Section title="Tipo de perfil" styles={styles}>
+              <View style={styles.chipsWrap}>
+                <Chip
+                  styles={styles}
+                  label="Leitor"
+                  selected={isReader}
+                  onPress={() => setIsReader((v) => !v)}
+                  icon="book"
+                  iconColor={theme.textSecondary}
+                  selectedIconColor={onPrimary}
+                />
+                <Chip
+                  styles={styles}
+                  label="Escritor"
+                  selected={isWriter}
+                  onPress={() => setIsWriter((v) => !v)}
+                  icon="pencil"
+                  iconColor={theme.textSecondary}
+                  selectedIconColor={onPrimary}
+                />
+              </View>
+              <Text style={styles.helpTxt}>Você pode ser os dois 😉</Text>
+            </Section>
 
-        {/* Sobre mim */}
-        <Section title="Sobre mim" styles={styles}>
-          <TextInput
-            label="Escreva um pouco sobre você"
-            value={aboutMe}
-            onChangeText={setAboutMe}
-            style={styles.input}
-            mode="outlined"
-            multiline
-            numberOfLines={4}
-          />
-        </Section>
+            {/* Visibilidade da biblioteca */}
+            <Section title="Visibilidade da biblioteca" styles={styles}>
+              <View style={styles.chipsWrap}>
+                <Chip
+                  styles={styles}
+                  label="Pública"
+                  selected={visibility === 'public'}
+                  onPress={() => setVisibility('public')}
+                  icon="earth"
+                  iconColor={theme.textSecondary}
+                  selectedIconColor={onPrimary}
+                />
+                <Chip
+                  styles={styles}
+                  label="Somente amigos"
+                  selected={visibility === 'friends'}
+                  onPress={() => setVisibility('friends')}
+                  icon="people"
+                  iconColor={theme.textSecondary}
+                  selectedIconColor={onPrimary}
+                />
+                <Chip
+                  styles={styles}
+                  label="Privada"
+                  selected={visibility === 'private'}
+                  onPress={() => setVisibility('private')}
+                  icon="lock-closed"
+                  iconColor={theme.textSecondary}
+                  selectedIconColor={onPrimary}
+                />
+              </View>
+            </Section>
 
-        {/* Gêneros favoritos */}
-        <Section
-          title="Gêneros favoritos"
-          right={<Text style={styles.helpTxt}>Toque para selecionar</Text>}
-          styles={styles}
-        >
-          <View style={styles.chipsWrap}>
-            {genres.map((g) => (
-              <Chip
-                key={g}
-                styles={styles}
-                label={g}
-                selected={preferredGenres.includes(g)}
-                onPress={() => toggleGenre(g)}
-                icon="pricetag"
-                iconColor={theme.textSecondary}
-                selectedIconColor={onPrimary}
-              />
-            ))}
+            <Button
+              mode="contained"
+              style={styles.saveButton}
+              buttonColor={theme.primary}
+              textColor={onPrimary}
+              onPress={handleSubmit(onSubmit)}
+              loading={isSaving}
+              disabled={isSaving}
+            >
+              {isSaving ? 'Salvando...' : 'Salvar alterações'}
+            </Button>
           </View>
-        </Section>
-
-        {/* Tipo de perfil */}
-        <Section title="Tipo de perfil" styles={styles}>
-          <View style={styles.chipsWrap}>
-            <Chip
-              styles={styles}
-              label="Leitor"
-              selected={isReader}
-              onPress={() => setIsReader((v) => !v)}
-              icon="book"
-              iconColor={theme.textSecondary}
-              selectedIconColor={onPrimary}
-            />
-            <Chip
-              styles={styles}
-              label="Escritor"
-              selected={isWriter}
-              onPress={() => setIsWriter((v) => !v)}
-              icon="pencil"
-              iconColor={theme.textSecondary}
-              selectedIconColor={onPrimary}
-            />
-          </View>
-          <Text style={styles.helpTxt}>Você pode ser os dois 😉</Text>
-        </Section>
-
-        {/* Visibilidade da biblioteca */}
-        <Section title="Visibilidade da biblioteca" styles={styles}>
-          <View style={styles.chipsWrap}>
-            <Chip
-              styles={styles}
-              label="Pública"
-              selected={visibility === 'public'}
-              onPress={() => setVisibility('public')}
-              icon="earth"
-              iconColor={theme.textSecondary}
-              selectedIconColor={onPrimary}
-            />
-            <Chip
-              styles={styles}
-              label="Somente amigos"
-              selected={visibility === 'friends'}
-              onPress={() => setVisibility('friends')}
-              icon="people"
-              iconColor={theme.textSecondary}
-              selectedIconColor={onPrimary}
-            />
-            <Chip
-              styles={styles}
-              label="Privada"
-              selected={visibility === 'private'}
-              onPress={() => setVisibility('private')}
-              icon="lock-closed"
-              iconColor={theme.textSecondary}
-              selectedIconColor={onPrimary}
-            />
-          </View>
-        </Section>
-
-        <Button
-          mode="contained"
-          style={styles.saveButton}
-          buttonColor={theme.primary}
-          textColor={onPrimary}
-          onPress={handleSubmit(onSubmit)}
-          loading={isSaving}
-          disabled={isSaving}
-        >
-          {isSaving ? 'Salvando...' : 'Salvar alterações'}
-        </Button>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 // ---------- Estilos dinâmicos ----------
-function mkStyles(t, onPrimary) {
+function mkStyles(t, onPrimary, ctx) {
+  const { width, isSmall, isTablet } = ctx;
+
+  // ✅ “largura máxima” para tablet
+  const maxWidth = isTablet ? 560 : 9999;
+
+  // ✅ avatar responsivo
+  const avatarSize = isSmall ? 104 : isTablet ? 140 : 120;
+
+  // ✅ paddings responsivos
+  const pagePadding = isSmall ? 12 : 16;
+
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.bg },
 
@@ -438,29 +519,39 @@ function mkStyles(t, onPrimary) {
       backgroundColor: t.primary,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingHorizontal: pagePadding,
+      paddingVertical: isSmall ? 8 : 10,
       gap: 12,
     },
     iconBtn: {
-      width: 44,
-      height: 44,
+      width: isSmall ? 40 : 44,
+      height: isSmall ? 40 : 44,
       borderRadius: 12,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: 'rgba(0,0,0,0.05)',
     },
-    saveBtn: { backgroundColor: '#FDE68A' }, // realce leve; pode ficar assim em ambos os temas
-    topTitle: { flex: 1, textAlign: 'center', fontSize: 18, color: onPrimary, fontWeight: '800' },
+    saveBtn: { backgroundColor: '#FDE68A' },
+    topTitle: { flex: 1, textAlign: 'center', fontSize: isSmall ? 16 : 18, color: onPrimary, fontWeight: '800' },
 
-    container: { padding: 16, paddingBottom: 28 },
+    container: {
+      padding: pagePadding,
+      paddingBottom: 28,
+    },
+
+    // ✅ centraliza no tablet e mantém confortável no mobile
+    containerInner: {
+      width: '100%',
+      maxWidth,
+      alignSelf: 'center',
+    },
 
     avatarWrap: { alignItems: 'center', marginBottom: 12 },
     avatarBtn: { position: 'relative' },
     avatar: {
-      width: 120,
-      height: 120,
-      borderRadius: 60,
+      width: avatarSize,
+      height: avatarSize,
+      borderRadius: avatarSize / 2,
       backgroundColor: '#EEE',
       borderWidth: 2,
       borderColor: '#fff',
@@ -470,9 +561,9 @@ function mkStyles(t, onPrimary) {
       right: 4,
       bottom: 4,
       backgroundColor: t.primary,
-      width: 30,
-      height: 30,
-      borderRadius: 15,
+      width: isSmall ? 28 : 30,
+      height: isSmall ? 28 : 30,
+      borderRadius: 999,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
@@ -483,7 +574,7 @@ function mkStyles(t, onPrimary) {
     section: {
       backgroundColor: t.card,
       borderRadius: 16,
-      padding: 12,
+      padding: isSmall ? 10 : 12,
       borderWidth: 1,
       borderColor: t.border,
       marginBottom: 12,
@@ -493,8 +584,9 @@ function mkStyles(t, onPrimary) {
       alignItems: 'center',
       justifyContent: 'space-between',
       marginBottom: 6,
+      gap: 10,
     },
-    sectionTitle: { fontSize: 14, fontWeight: '800', color: t.text },
+    sectionTitle: { fontSize: 14, fontWeight: '800', color: t.text, flexShrink: 1 },
     helpTxt: { color: t.textSecondary, fontSize: 12 },
 
     input: { marginTop: 8, backgroundColor: t.card },
@@ -511,8 +603,9 @@ function mkStyles(t, onPrimary) {
       paddingHorizontal: 12,
       paddingVertical: 12,
     },
-    dateTxt: { color: t.text, fontWeight: '600' },
+    dateTxt: { color: t.text, fontWeight: '600', flexShrink: 1 },
 
+    // ✅ chips mais “elásticos” e bons em telas pequenas
     chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
     chip: {
       flexDirection: 'row',
@@ -523,9 +616,12 @@ function mkStyles(t, onPrimary) {
       borderWidth: 1,
       borderColor: t.border,
       backgroundColor: t.card,
+
+      // ajuda a não esmagar / quebrar feio
+      maxWidth: width < 360 ? '100%' : 'auto',
     },
     chipActive: { backgroundColor: t.primary, borderColor: t.primary },
-    chipTxt: { color: t.text, fontWeight: '700' },
+    chipTxt: { color: t.text, fontWeight: '700', flexShrink: 1 },
     chipTxtActive: { color: onPrimary },
 
     saveButton: {
@@ -548,6 +644,7 @@ function mkStyles(t, onPrimary) {
       color: t.text,
       textAlign: 'center',
       fontWeight: '600',
+      paddingHorizontal: 20,
     },
   });
 }

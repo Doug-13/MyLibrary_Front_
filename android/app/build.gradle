@@ -1,3 +1,5 @@
+// android/app/build.gradle
+
 // ----- TUDO no topo, sem 'apply plugin' solto -----
 plugins {
   id "com.android.application"
@@ -27,8 +29,8 @@ android {
     applicationId "com.doug.MyLibrary"
     minSdkVersion rootProject.ext.minSdkVersion
     targetSdkVersion 35
-    versionCode 2
-    versionName "2.0"
+    versionCode 3
+    versionName "3"
   }
 
   signingConfigs {
@@ -70,7 +72,7 @@ dependencies {
   // ⚠️ Se usar Firebase BOM, remova a linha abaixo para evitar conflito.
   implementation 'com.google.android.gms:play-services-auth:20.7.0'
 
-  // Suas libs extras:
+  // Se você linkou manualmente (caso contrário, remova e deixe o autolinking cuidar)
   implementation project(':react-native-image-crop-picker')
 
   if ((project.findProperty("hermesEnabled") ?: "true").toBoolean()) {
@@ -82,3 +84,22 @@ dependencies {
 
 // fontes do vector-icons
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"
+
+// --- FIX New Architecture: garante que codegen rode antes do CMake ---
+gradle.projectsEvaluated {
+  def codegenTasks = []
+
+  // Encontra tasks de codegen em subprojetos (libs)
+  rootProject.subprojects.each { p ->
+    def t = p.tasks.findByName("generateCodegenArtifactsFromSchema")
+    if (t != null) codegenTasks << t
+  }
+
+  // Garante ordem: autolinking new-arch + codegen -> antes do configureCMake...
+  tasks.matching { it.name.startsWith("configureCMake") }.configureEach { cmakeTask ->
+    def auto = tasks.findByName("generateAutolinkingNewArchitectureFiles")
+    if (auto != null) cmakeTask.dependsOn(auto)
+
+    codegenTasks.each { cmakeTask.dependsOn(it) }
+  }
+}

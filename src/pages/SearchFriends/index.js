@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useContext, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -18,40 +18,110 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
-// ✅ novo componente reutilizável
+// componente externo de seguir
 import FollowButton from '../../components/FolowButton.js';
 
-// Constantes visuais neutras
+// Constantes visuais
 const RADIUS = 12;
 const ELEV = 2;
 const AVATAR = 56;
 
+// Componente principal
 const SearchFriends = ({ navigation }) => {
-  const { userMongoId, setTimeStamp } = useContext(AuthContext);
+  // authToken opcional (descomente no AuthContext se existir)
+  const { userMongoId, setTimeStamp, authToken } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
   const styles = useMemo(() => mkStyles(theme), [theme]);
-  const onPrimary = '#111827'; // alto contraste sobre o amarelo
+  const onPrimary = '#111827';
 
-  const [usuarios, setUsuarios] = useState([]);
+  // estados
+  const [baseUsuarios, setBaseUsuarios] = useState([]); // primeiros 30 (lista base)
+  const [searchResults, setSearchResults] = useState(null); // null = sem busca ativa; [] = busca ativa sem resultados
   const [textoBusca, setTextoBusca] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loadingBase, setLoadingBase] = useState(true); // carregamento inicial da base
+  const [searching, setSearching] = useState(false); // busca server-side em andamento
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
 
-  // ===== Carregamento principal (sem N+1) =====
+  // controller para cancelar requisições de busca
+  const searchControllerRef = useRef(null);
+
+  // ===== fetch da lista base (first30-with-follow-status) =====
   const fetchBaseList = useCallback(async () => {
-    const res = await fetch(`${API_BASE_URL}/users/${userMongoId}/first30-with-follow-status`);
-    const data = await res.json();
-    return (Array.isArray(data) ? data : []).filter(u => u._id !== userMongoId);
-  }, [userMongoId]);
+    const url = `${API_BASE_URL}/users/id/${userMongoId}/first30-with-follow-status`;
+    try {
+      const opts = {};
+      // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
+      const res = await fetch(url /*, opts */);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const arr = Array.isArray(data) ? data : [];
+      return arr.filter(u => u._id !== userMongoId);
+    } catch (e) {
+      console.warn('fetchBaseList erro', e, url);
+      return [];
+    }
+  }, [userMongoId /*, authToken */]);
 
+  // ===== busca server-side com cancelamento =====
+  const fetchSearchList = useCallback(async (q) => {
+    // cancela requisição anterior (se houver)
+    if (searchControllerRef.current) {
+      try { searchControllerRef.current.abort(); } catch (e) {}
+      searchControllerRef.current = null;
+    }
+
+    if (!q) return [];
+
+    const controller = new AbortController();
+    searchControllerRef.current = controller;
+
+    const url = `${API_BASE_URL}/users/search?q=${encodeURIComponent(q)}&limit=50`;
+    try {
+      setSearching(true);
+      const opts = { signal: controller.signal };
+      // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
+
+      // console.log('fetchSearchList ->', url);
+      const res = await fetch(url /*, opts*/);
+      if (!res.ok) {
+        // se 404/204 ou outro código, tratamos como vazio
+        console.warn('fetchSearchList HTTP', res.status, url);
+        return [];
+      }
+      const data = await res.json();
+      const arr = Array.isArray(data) ? data : [];
+      return arr.filter(u => u._id !== userMongoId);
+    } catch (e) {
+      if (e.name === 'AbortError') {
+        // requisição abortada: apenas propaga vazio silenciosamente
+        // console.log('Busca abortada');
+        return [];
+      }
+      console.warn('fetchSearchList erro', e, url);
+      return []; // fallback vazio
+    } finally {
+      setSearching(false);
+      // limpa controller se for o mesmo
+      if (searchControllerRef.current === controller) searchControllerRef.current = null;
+    }
+  }, [userMongoId /*, authToken */]);
+
+  // ===== maybePatchFollowStatus (mantém otimização) =====
   const maybePatchFollowStatus = useCallback(async (arr) => {
+    if (!Array.isArray(arr) || arr.length === 0) return [];
+
+    // se já tem status, retorna
     if (arr.every(u => 'isFollowing' in u || 'isFollowedByMe' in u || 'isFollowedBack' in u)) {
       return arr;
     }
+
+    // patch paralelo (pode limitar concorrência se necessário)
     const patched = await Promise.all(
       arr.map(async (u) => {
         try {
           const r = await fetch(`${API_BASE_URL}/connections/${userMongoId}/follow-status/${u._id}`);
+          if (!r.ok) return u;
           const s = await r.json();
           return { ...u, ...s };
         } catch {
@@ -62,45 +132,100 @@ const SearchFriends = ({ navigation }) => {
     return patched;
   }, [userMongoId]);
 
-  const atualizarUsuarios = useCallback(async () => {
+  // ===== carregar base inicialmente =====
+  const carregarBase = useCallback(async () => {
     try {
-      setLoading(true);
+      setLoadingBase(true);
+      setError(null);
       const base = await fetchBaseList();
       const withStatus = await maybePatchFollowStatus(base);
-      setUsuarios(withStatus);
+      setBaseUsuarios(withStatus);
     } catch (e) {
-      console.error('Erro ao atualizar usuários:', e);
-      setUsuarios([]);
+      console.error('carregarBase erro', e);
+      setBaseUsuarios([]);
+      setError('Não foi possível carregar a lista inicial.');
     } finally {
-      setLoading(false);
+      setLoadingBase(false);
       setRefreshing(false);
-      setTimeStamp(new Date());
+      try { setTimeStamp(new Date()); } catch {}
     }
   }, [fetchBaseList, maybePatchFollowStatus, setTimeStamp]);
 
   useEffect(() => {
-    atualizarUsuarios();
-  }, [userMongoId, atualizarUsuarios]);
+    carregarBase();
+    // limpar controller ao desmontar
+    return () => {
+      if (searchControllerRef.current) {
+        try { searchControllerRef.current.abort(); } catch (e) {}
+      }
+    };
+  }, [carregarBase]);
 
-  // ===== Debounce da busca =====
+  // ===== debounce do texto de busca (preserva case original) =====
   const [debouncedText, setDebouncedText] = useState('');
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedText(textoBusca.trim().toLowerCase()), 220);
+    const t = setTimeout(() => setDebouncedText(textoBusca.trim()), 220);
     return () => clearTimeout(t);
   }, [textoBusca]);
 
-  // ===== Lista filtrada (derivada) =====
-  const usuariosFiltrados = useMemo(() => {
-    if (!debouncedText) return usuarios;
-    return usuarios.filter((u) =>
-      (u.nome_completo || '').toLowerCase().includes(debouncedText)
-    );
-  }, [usuarios, debouncedText]);
+  // ===== quando debounced muda: faz a busca server-side (não bloqueante) =====
+  useEffect(() => {
+    let mounted = true;
+    const doSearch = async () => {
+      if (!debouncedText) {
+        // limpa searchResults para voltar a mostrar baseUsuarios
+        if (mounted) setSearchResults(null);
+        return;
+      }
 
-  // ===== Item da lista (memo) =====
+      // dispara busca server-side
+      if (mounted) {
+        setSearching(true);
+        setError(null);
+      }
+
+      const results = await fetchSearchList(debouncedText);
+
+      // se backend retornou nada, tenta fallback local (filtra base)
+      let finalResults = results;
+      if ((!results || results.length === 0) && baseUsuarios && baseUsuarios.length > 0) {
+        finalResults = baseUsuarios.filter(u =>
+          (u.nome_completo || '').toLowerCase().includes(debouncedText.toLowerCase())
+        );
+      }
+
+      // aplica follow-status se necessário
+      const withStatus = await maybePatchFollowStatus(finalResults);
+
+      if (mounted) {
+        setSearchResults(withStatus); // pode ser [] se nada encontrado
+        setSearching(false);
+      }
+    };
+
+    doSearch();
+
+    return () => {
+      mounted = false;
+      // note: fetchSearchList cancelará a requisição via controller
+    };
+  }, [debouncedText, fetchSearchList, baseUsuarios, maybePatchFollowStatus]);
+
+  // ===== escolher dados a exibir: se searchResults !== null, usar ele; senão baseUsuarios =====
+  const usuariosExibir = useMemo(() => {
+    return searchResults !== null ? searchResults : baseUsuarios;
+  }, [searchResults, baseUsuarios]);
+
+  // ===== atualiza follow estado localmente (optimista) =====
+  const handleFollowChangeLocal = useCallback((userId, isNowFollowing) => {
+    // atualiza baseUsuarios e searchResults se existirem
+    setBaseUsuarios(prev => prev.map(u => u._id === userId ? { ...u, isFollowing: isNowFollowing } : u));
+    setSearchResults(prev => Array.isArray(prev) ? prev.map(u => u._id === userId ? { ...u, isFollowing: isNowFollowing } : u) : prev);
+  }, []);
+
+  // ===== render item =====
   const FriendRow = React.memo(({ item }) => {
     const isFollowing = !!item.isFollowing;
-
     return (
       <TouchableOpacity
         style={styles.userItem}
@@ -118,19 +243,17 @@ const SearchFriends = ({ navigation }) => {
           <Text style={styles.userName} numberOfLines={1}>{item.nome_completo}</Text>
 
           <View style={styles.actionsRow}>
-            {/* ✅ Botão reutilizável de seguir/seguindo */}
             <FollowButton
               targetUserId={item._id}
               value={isFollowing}
               onChange={(isNowFollowing) => {
-                // Atualiza somente o item afetado (UX otimista)
-                setUsuarios((prev) =>
-                  prev.map((u) =>
-                    u._id === item._id ? { ...u, isFollowing: isNowFollowing } : u
-                  )
-                );
+                handleFollowChangeLocal(item._id, isNowFollowing);
               }}
-              onAfterChange={atualizarUsuarios} // opcional: revalidar a lista
+              onAfterChange={async () => {
+                // opcional: revalida um pouco depois
+                // não bloqueia a tela
+                try { await maybePatchFollowStatus([item]); } catch {}
+              }}
               size="md"
             />
           </View>
@@ -141,7 +264,7 @@ const SearchFriends = ({ navigation }) => {
     );
   });
 
-  // ===== Header com voltar + busca =====
+  // ===== Header com campo de busca e spinner inline =====
   const Header = (
     <View style={styles.hero}>
       <View style={styles.heroRow}>
@@ -162,8 +285,10 @@ const SearchFriends = ({ navigation }) => {
           onChangeText={setTextoBusca}
           returnKeyType="search"
         />
+        {/* spinner pequeno indicando busca ativa */}
+        {searching ? <ActivityIndicator size="small" color={theme.primary} style={{ marginRight: 8 }} /> : null}
         {!!textoBusca && (
-          <TouchableOpacity onPress={() => setTextoBusca('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity onPress={() => { setTextoBusca(''); setSearchResults(null); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Icon name="close" size={18} color={theme.textSecondary} />
           </TouchableOpacity>
         )}
@@ -171,49 +296,62 @@ const SearchFriends = ({ navigation }) => {
     </View>
   );
 
-  // ===== Render =====
-  if (loading && !refreshing) {
-    return (
-      <SafeAreaView style={styles.loadingWrap}>
-        <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={{ color: theme.textSecondary, marginTop: 8 }}>Carregando amigos…</Text>
-      </SafeAreaView>
-    );
-  }
-
+  // ===== UI principal =====
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
       <SafeAreaView style={styles.root}>
         {Header}
 
-        <FlatList
-          data={usuariosFiltrados}
-          keyExtractor={(item) => String(item._id)}
-          renderItem={({ item }) => <FriendRow item={item} />}
-          contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24 }}
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-          ListEmptyComponent={
-            <View style={styles.emptyWrap}>
-              <Text style={styles.emptyText}>Nenhum usuário encontrado.</Text>
-            </View>
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                atualizarUsuarios();
-              }}
-              tintColor={theme.primary}
-              colors={[theme.primary]}
-            />
-          }
-          initialNumToRender={10}
-          windowSize={7}
-          maxToRenderPerBatch={10}
-          updateCellsBatchingPeriod={40}
-          removeClippedSubviews
-        />
+        {/* Mostra loading inicial da base sem esconder a tela completamente:
+            mostramos um indicador central se baseUsuarios vazia e carregando */}
+        {loadingBase && baseUsuarios.length === 0 ? (
+          <View style={styles.loadingWrap}>
+            <ActivityIndicator size="large" color={theme.primary} />
+            <Text style={{ color: theme.textSecondary, marginTop: 8 }}>Carregando amigos…</Text>
+          </View>
+        ) : (
+          <FlatList
+            data={usuariosExibir}
+            keyExtractor={(item) => String(item._id)}
+            renderItem={({ item }) => <FriendRow item={item} />}
+            contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24, paddingTop: 12 }}
+            ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+            ListEmptyComponent={
+              <View style={styles.emptyWrap}>
+                <Text style={styles.emptyText}>
+                  {searchResults !== null
+                    ? (searching ? 'Buscando...' : 'Nenhum usuário encontrado para sua pesquisa.')
+                    : 'Nenhum usuário disponível.'}
+                </Text>
+              </View>
+            }
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={async () => {
+                  setRefreshing(true);
+                  // se houver pesquisa ativa, reexecuta a busca; senão recarrega base
+                  if (debouncedText) {
+                    // re-run search
+                    const results = await fetchSearchList(debouncedText);
+                    const fallback = (results && results.length) ? results : baseUsuarios.filter(u => (u.nome_completo || '').toLowerCase().includes(debouncedText.toLowerCase()));
+                    setSearchResults(await maybePatchFollowStatus(fallback));
+                    setRefreshing(false);
+                  } else {
+                    await carregarBase();
+                  }
+                }}
+                tintColor={theme.primary}
+                colors={[theme.primary]}
+              />
+            }
+            initialNumToRender={10}
+            windowSize={7}
+            maxToRenderPerBatch={10}
+            updateCellsBatchingPeriod={40}
+            removeClippedSubviews
+          />
+        )}
       </SafeAreaView>
     </TouchableWithoutFeedback>
   );
@@ -290,9 +428,6 @@ function mkStyles(t) {
     userName: { fontSize: 16, fontWeight: '800', color: t.text },
 
     actionsRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
-
-    // (removidos) estilos antigos de botão seguir local:
-    // followBtn, unfollowBtn, followBtnText
 
     // Empty / Loading
     emptyWrap: { alignItems: 'center', marginTop: 40 },
