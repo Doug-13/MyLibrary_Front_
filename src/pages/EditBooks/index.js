@@ -20,10 +20,9 @@ import { RadioButton } from 'react-native-paper';
 import { Picker } from '@react-native-picker/picker';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-// import * as ImagePicker from 'expo-image-picker';
 
-import { storage } from '../../firebase/firebase.config.js';
-import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import ImagePicker from 'react-native-image-crop-picker';
+import storage from '@react-native-firebase/storage';
 
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
@@ -67,7 +66,6 @@ const toArray = (v) =>
       : Array.isArray(v?.data) ? v.data
         : [];
 
-// (Opcional) se você ainda receber categorias da API e quiser inferir tipo
 const mapApiCategoryToType = (cats = []) => {
   const txt = String(cats?.[0] || '').toLowerCase();
 
@@ -110,7 +108,7 @@ const TypeChip = ({ label, active, onPress, theme }) => (
       },
     ]}
   >
-    <Text style={[styles.typeChipTxt, { color: active ? theme.text : theme.textSecondary }]}>
+    <Text style={[styles.typeChipTxt, { color: active ? '#111827' : theme.textSecondary }]}>
       {label}
     </Text>
   </TouchableOpacity>
@@ -129,19 +127,20 @@ const EditBooks = ({ route }) => {
   const [isPublic, setIsPublic] = useState(true);
   const [isLearn, setIsLearn] = useState('não lido');
 
+  // ✅ imagem (pode ser URL remota OU path local)
   const [image, setImage] = useState(null);
-  const [isImageFromAPI, setIsImageFromAPI] = useState(false);
+
+  // ✅ mantém a URL original do livro (pra deletar se trocar)
+  const [originalImageUrl, setOriginalImageUrl] = useState(null);
 
   const [bookDetails, setBookDetails] = useState(null);
 
-  // Gênero por chips + outro
   const [selectedGenre, setSelectedGenre] = useState('');
   const [customGenre, setCustomGenre] = useState('');
   const [isOtherGenre, setIsOtherGenre] = useState(false);
 
-  // Prateleira (select/criar)
   const [shelves, setShelves] = useState([]);
-  const [shelfMode, setShelfMode] = useState('select'); // 'select' | 'create'
+  const [shelfMode, setShelfMode] = useState('select');
   const [selectedShelf, setSelectedShelf] = useState('');
   const [newShelfName, setNewShelfName] = useState('');
 
@@ -153,15 +152,14 @@ const EditBooks = ({ route }) => {
 
   const initializeForm = useCallback(() => {
     reset();
-    setImage(null);
-    setIsImageFromAPI(false);
 
-    // gênero
+    setImage(null);
+    setOriginalImageUrl(null);
+
     setSelectedGenre('');
     setCustomGenre('');
     setIsOtherGenre(false);
 
-    // prateleira (não limpa shelves carregadas)
     setShelfMode('select');
     setSelectedShelf('');
     setNewShelfName('');
@@ -207,7 +205,6 @@ const EditBooks = ({ route }) => {
         setCustomGenre('');
         setValue('genre', v);
       } else {
-        // custom
         setSelectedGenre('Outro');
         setIsOtherGenre(true);
         setCustomGenre(v);
@@ -217,7 +214,58 @@ const EditBooks = ({ route }) => {
     [setValue]
   );
 
-  // Carrega prateleiras (para escolher) a partir dos livros do usuário
+  // ✅ GALERIA (mesma lógica do Perfil)
+  const handleImagePick = useCallback(() => {
+    ImagePicker.openPicker({
+      width: 600,
+      height: 900,
+      cropping: true,
+      compressImageQuality: 0.85,
+      mediaType: 'photo',
+      includeBase64: false,
+      cropperToolbarTitle: 'Cortar capa',
+    })
+      .then((img) => {
+        setImage(img.path); // path local
+      })
+      .catch((error) => {
+        if (error?.code !== 'E_PICKER_CANCELLED') {
+          Alert.alert('Erro', 'Não foi possível selecionar a imagem');
+        }
+      });
+  }, []);
+
+  // ✅ helpers iguais ao perfil: deletar antigo e subir novo se necessário
+  const deleteOldPhotoIfNeeded = useCallback(async (oldUrl, newLocalPath) => {
+    if (!oldUrl) return;
+    // se o usuário escolheu uma nova (local) diferente
+    if (newLocalPath && !/^https?:\/\//i.test(newLocalPath) && newLocalPath !== oldUrl) {
+      try {
+        await storage().refFromURL(oldUrl).delete();
+      } catch {
+        // ignora (às vezes URL não é do Firebase)
+      }
+    }
+  }, []);
+
+  const uploadNewPhotoIfNeeded = useCallback(async (localOrRemote, uid) => {
+    if (!localOrRemote) return null;
+
+    // se já é URL, mantém
+    if (/^https?:\/\//i.test(localOrRemote)) return localOrRemote;
+
+    let uploadUri = localOrRemote;
+    if (Platform.OS === 'ios' && uploadUri.startsWith('file://')) {
+      uploadUri = uploadUri.replace('file://', '');
+    }
+
+    const fileName = `${uid}-${Date.now()}.jpg`;
+    const ref = storage().ref(`images/books/${uid}/${fileName}`);
+    await ref.putFile(uploadUri);
+    return await ref.getDownloadURL();
+  }, []);
+
+  // Carrega prateleiras
   useEffect(() => {
     let alive = true;
 
@@ -265,7 +313,7 @@ const EditBooks = ({ route }) => {
       setValue('status', data.status || 'não lido');
       setValue('currentPage', data.currentPage || '');
 
-      // ✅ prateleira
+      // prateleira
       const shelf = String(data.prateleira || '').trim();
       setValue('prateleira', shelf);
       setSelectedShelf(shelf);
@@ -273,12 +321,14 @@ const EditBooks = ({ route }) => {
       setNewShelfName('');
       if (shelf) setShelves((prev) => uniqSorted([...(prev || []), shelf]));
 
-      // ✅ gênero (chips)
+      // gênero
       const initialGenre = String(data.genre || mapApiCategoryToType(data.categories) || '').trim();
       syncGenreFromValue(initialGenre);
 
-      setImage(data.image_url || null);
-      setIsImageFromAPI(!!data.image_url);
+      // ✅ imagem: salva a original e mostra na UI
+      const url = data.image_url || null;
+      setOriginalImageUrl(url);
+      setImage(url);
 
       setIsPublic((data.visibility || 'public') === 'public');
       setIsLearn(data.status || 'não lido');
@@ -299,19 +349,6 @@ const EditBooks = ({ route }) => {
     }, [fetchBookDetails])
   );
 
-  const handleImagePicker = async () => {
-    Alert.alert(
-      'Selecione da galeria!',
-      // 'Você quer tirar uma foto ou escolher da galeria?',
-      [
-        // { text: 'Tirar Foto', onPress: () => Alert.alert('Dica', 'Ative o ImagePicker para usar a câmera.') },
-        { text: 'Escolher da Galeria', onPress: () => Alert.alert('Dica', 'Ative o ImagePicker para usar a galeria.') },
-        { text: 'Cancelar', style: 'cancel' },
-      ],
-      { cancelable: true }
-    );
-  };
-
   const handleCreateShelfAndSelect = useCallback(() => {
     const name = String(newShelfName || '').trim();
     if (!name) {
@@ -330,17 +367,11 @@ const EditBooks = ({ route }) => {
     async (data) => {
       setIsLoading(true);
       try {
-        let image_url = '';
+        // ✅ se trocou capa: deleta antiga (se era do Firebase)
+        await deleteOldPhotoIfNeeded(originalImageUrl, image);
 
-        if (image && !isImageFromAPI) {
-          const response = await fetch(image);
-          const blob = await response.blob();
-          const imageRef = ref(storage, `images/books/${Date.now()}`);
-          const snapshot = await uploadBytes(imageRef, blob);
-          image_url = await getDownloadURL(snapshot.ref);
-        } else if (isImageFromAPI) {
-          image_url = image;
-        }
+        // ✅ sobe nova se for local, ou mantém se já for URL
+        const image_url = (await uploadNewPhotoIfNeeded(image, userMongoId)) ?? originalImageUrl ?? '';
 
         const payload = {
           title: data.title,
@@ -353,10 +384,7 @@ const EditBooks = ({ route }) => {
           image_url,
           owner_id: userMongoId,
 
-          // gênero (chips)
           genre: isOtherGenre ? customGenre : (selectedGenre || data.genre || ''),
-
-          // prateleira (select/criar)
           prateleira: (data.prateleira || '').trim(),
 
           status: isLearn,
@@ -389,7 +417,7 @@ const EditBooks = ({ route }) => {
     [
       bookId,
       image,
-      isImageFromAPI,
+      originalImageUrl,
       isPublic,
       isOtherGenre,
       customGenre,
@@ -399,6 +427,8 @@ const EditBooks = ({ route }) => {
       rating,
       userMongoId,
       navigation,
+      deleteOldPhotoIfNeeded,
+      uploadNewPhotoIfNeeded,
     ]
   );
 
@@ -415,14 +445,15 @@ const EditBooks = ({ route }) => {
           onPress: async () => {
             try {
               setIsLoading(true);
-              if (image) {
+
+              // ✅ tenta deletar imagem se for URL do Firebase
+              const urlToDelete = originalImageUrl || image;
+              if (urlToDelete && /^https?:\/\//i.test(urlToDelete)) {
                 try {
-                  const imageRef = ref(storage, decodeURIComponent(image.split('/').slice(-1)[0]));
-                  await deleteObject(imageRef);
-                } catch (err) {
-                  console.warn('Falha ao deletar imagem do Firebase:', err?.message);
-                }
+                  await storage().refFromURL(urlToDelete).delete();
+                } catch {}
               }
+
               const resp = await fetch(`${API_BASE_URL}/books/${bookId}`, { method: 'DELETE' });
               if (!resp.ok) throw new Error('Não foi possível deletar o livro.');
               Alert.alert('Sucesso', 'Livro deletado com sucesso!');
@@ -437,7 +468,7 @@ const EditBooks = ({ route }) => {
       ],
       { cancelable: true }
     );
-  }, [bookId, image, navigation]);
+  }, [bookId, originalImageUrl, image, navigation]);
 
   const renderRating = () => (
     <View style={styles.ratingContainer}>
@@ -489,11 +520,13 @@ const EditBooks = ({ route }) => {
                 </View>
               )}
 
+              {/* ✅ agora abre a galeria de verdade (igual perfil) */}
               <TouchableOpacity
-                onPress={handleImagePicker}
+                onPress={handleImagePick}
                 style={[styles.imagePicker, { backgroundColor: theme.primary, borderColor: '#E9CC16' }]}
+                activeOpacity={0.9}
               >
-                <Icon name="photo-camera" size={20} color={theme.text} />
+                <Icon name="photo-library" size={20} color={theme.text} />
                 <Text style={[styles.imageText, { color: theme.text }]}> Nova Capa</Text>
               </TouchableOpacity>
             </View>
@@ -568,7 +601,7 @@ const EditBooks = ({ route }) => {
               )}
             />
 
-            {/* Gênero (BOOK_TYPES + Outro) */}
+            {/* Gênero */}
             <Text style={[styles.label, { color: theme.textSecondary }]}>Gênero</Text>
 
             <View style={styles.rowBetween}>
@@ -589,7 +622,6 @@ const EditBooks = ({ route }) => {
                     if (t === 'Outro') {
                       setSelectedGenre('Outro');
                       setIsOtherGenre(true);
-                      // não limpa o que já existe no custom
                       setValue('genre', customGenre || '');
                       return;
                     }
@@ -619,12 +651,12 @@ const EditBooks = ({ route }) => {
               />
             )}
 
-            {/* Prateleira (Escolher / Criar) */}
+            {/* Prateleira */}
             <Text style={[styles.label, { color: theme.textSecondary }]}>Prateleira</Text>
 
             <View style={styles.rowBetween}>
               <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>Onde este livro vai ficar?</Text>
-              <TouchableOpacity onPress={() => Alert.alert('Prateleira', 'Ex.: Favoritos, 2025, Cristão, Para emprestar...')}>
+              <TouchableOpacity onPress={() => Alert.alert('Prateleira', 'Ex.: Favoritos, 2025, Para emprestar...')}>
                 <Icon name="help-outline" size={20} color={theme.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -639,8 +671,8 @@ const EditBooks = ({ route }) => {
                 onPress={() => setShelfMode('select')}
                 activeOpacity={0.85}
               >
-                <Icon name="library-books" size={18} color={shelfMode === 'select' ? theme.text : theme.textSecondary} />
-                <Text style={[styles.segTxt, { color: shelfMode === 'select' ? theme.text : theme.textSecondary }]}>
+                <Icon name="library-books" size={18} color={shelfMode === 'select' ? '#111827' : theme.textSecondary} />
+                <Text style={[styles.segTxt, { color: shelfMode === 'select' ? '#111827' : theme.textSecondary }]}>
                   Escolher
                 </Text>
               </TouchableOpacity>
@@ -654,8 +686,8 @@ const EditBooks = ({ route }) => {
                 onPress={() => setShelfMode('create')}
                 activeOpacity={0.85}
               >
-                <Icon name="add-circle-outline" size={18} color={shelfMode === 'create' ? theme.text : theme.textSecondary} />
-                <Text style={[styles.segTxt, { color: shelfMode === 'create' ? theme.text : theme.textSecondary }]}>
+                <Icon name="add-circle-outline" size={18} color={shelfMode === 'create' ? '#111827' : theme.textSecondary} />
+                <Text style={[styles.segTxt, { color: shelfMode === 'create' ? '#111827' : theme.textSecondary }]}>
                   Criar
                 </Text>
               </TouchableOpacity>
@@ -693,7 +725,7 @@ const EditBooks = ({ route }) => {
                         value={newShelfName}
                         onChangeText={(txt) => {
                           setNewShelfName(txt);
-                          onChange(txt); // permite salvar mesmo sem clicar "Criar e selecionar"
+                          onChange(txt);
                         }}
                       />
 
@@ -708,7 +740,6 @@ const EditBooks = ({ route }) => {
                     </View>
                   )}
 
-                  {/* Preview simples do valor atual */}
                   {!!String(value || '').trim() && (
                     <Text style={[styles.smallMuted, { color: theme.textSecondary, marginTop: 8 }]}>
                       Selecionado: <Text style={{ fontWeight: '800', color: theme.text }}>{String(value).trim()}</Text>
@@ -843,11 +874,10 @@ const EditBooks = ({ route }) => {
 
 export default EditBooks;
 
-/* ===================== STYLES (deixe no fim) ===================== */
+/* ===================== STYLES ===================== */
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
-  // HERO
   hero: {
     paddingHorizontal: 16,
     paddingTop: 12,
@@ -859,7 +889,6 @@ const styles = StyleSheet.create({
 
   scroll: { padding: 16 },
 
-  // Cards
   card: {
     borderRadius: RADIUS,
     borderWidth: 1,
@@ -872,7 +901,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
 
-  // Imagem
   bookImage: {
     width: 140,
     height: 210,
@@ -898,7 +926,6 @@ const styles = StyleSheet.create({
   },
   imageText: { fontWeight: '800' },
 
-  // Form
   sectionTitle: { fontSize: 14, fontWeight: '800', marginBottom: 8 },
   label: { fontSize: 12, fontWeight: '800', marginTop: 8, marginBottom: 6 },
   input: {
@@ -924,7 +951,6 @@ const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   smallMuted: { fontSize: 12, marginBottom: 6 },
 
-  // Chips de tipo
   pillsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   typeChip: {
     paddingVertical: 8,
@@ -934,7 +960,6 @@ const styles = StyleSheet.create({
   },
   typeChipTxt: { fontSize: 12, fontWeight: '800' },
 
-  // Prateleira (segmentado)
   segmented: { flexDirection: 'row', gap: 10, marginTop: 10 },
   segBtn: {
     flex: 1,
@@ -958,19 +983,15 @@ const styles = StyleSheet.create({
   },
   inlineBtnTxt: { marginLeft: 8, fontWeight: '800' },
 
-  // Radios
   radioGroup: { flexDirection: 'row', alignItems: 'center', marginTop: 6, flexWrap: 'wrap' },
   radioItem: { flexDirection: 'row', alignItems: 'center', marginRight: 16, marginBottom: 4 },
   radioLabel: { fontSize: 13 },
 
-  // Rating
   ratingContainer: { marginTop: 14 },
   stars: { flexDirection: 'row', marginTop: 6 },
 
-  // Página atual
   pageInputContainer: { marginTop: 8 },
 
-  // Ações
   actionsRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
   btn: {
     flex: 1,
@@ -989,7 +1010,6 @@ const styles = StyleSheet.create({
   btnText: { color: '#fff', fontWeight: '800' },
   btnTextLight: { color: '#fff', fontWeight: '800' },
 
-  // Loading Overlay
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',

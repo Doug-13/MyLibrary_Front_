@@ -267,14 +267,14 @@ export default function AboutScreen() {
             <Icon name="open-in-new" size={18} color={theme.textSecondary} />
           </TouchableOpacity>
 
-          {/* Website */}
+          {/* Website 
           <TouchableOpacity style={styles.contactRow} onPress={openSite} activeOpacity={0.85}>
             <View style={styles.contactIconWrap}>
               <Icon name="public" size={18} color={theme.text} />
             </View>
             <Text style={[styles.contactText, styles.link]}>www.bibliotech.com</Text>
             <Icon name="open-in-new" size={18} color={theme.textSecondary} />
-          </TouchableOpacity>
+          </TouchableOpacity>*/}
 
           {/* Redes sociais */}
           <View style={styles.socialRow}>
