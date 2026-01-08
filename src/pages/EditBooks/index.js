@@ -1,7 +1,6 @@
 // EditBooks.js
-import React, { useState, useEffect, useContext, useCallback } from 'react';
+import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
 import {
-  SafeAreaView,
   Text,
   TextInput,
   StyleSheet,
@@ -13,6 +12,8 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useForm, Controller } from 'react-hook-form';
@@ -27,6 +28,9 @@ import storage from '@react-native-firebase/storage';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+
+// ✅ SafeArea correto (pinta área do status bar)
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -61,9 +65,12 @@ const uniqSorted = (arr = []) =>
   );
 
 const toArray = (v) =>
-  Array.isArray(v) ? v
-    : Array.isArray(v?.books) ? v.books
-      : Array.isArray(v?.data) ? v.data
+  Array.isArray(v)
+    ? v
+    : Array.isArray(v?.books)
+      ? v.books
+      : Array.isArray(v?.data)
+        ? v.data
         : [];
 
 const mapApiCategoryToType = (cats = []) => {
@@ -122,15 +129,25 @@ const EditBooks = ({ route }) => {
   const { theme, navTheme } = useContext(ThemeContext);
   const isDark = navTheme.dark;
 
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
+  // ✅ responsividade
+  const isNarrow = width < 360;
+  const cardMaxWidth = 720;
+
+  // capa responsiva (proporção ~ 2:3)
+  const coverW = Math.min(190, Math.max(120, Math.round(width * 0.42)));
+  const coverH = Math.round(coverW * 1.5);
+
+  const starSize = isNarrow ? 24 : 28;
+
   const { control, handleSubmit, setValue, reset } = useForm();
 
   const [isPublic, setIsPublic] = useState(true);
   const [isLearn, setIsLearn] = useState('não lido');
 
-  // ✅ imagem (pode ser URL remota OU path local)
   const [image, setImage] = useState(null);
-
-  // ✅ mantém a URL original do livro (pra deletar se trocar)
   const [originalImageUrl, setOriginalImageUrl] = useState(null);
 
   const [bookDetails, setBookDetails] = useState(null);
@@ -214,7 +231,7 @@ const EditBooks = ({ route }) => {
     [setValue]
   );
 
-  // ✅ GALERIA (mesma lógica do Perfil)
+  // ✅ GALERIA
   const handleImagePick = useCallback(() => {
     ImagePicker.openPicker({
       width: 600,
@@ -226,7 +243,7 @@ const EditBooks = ({ route }) => {
       cropperToolbarTitle: 'Cortar capa',
     })
       .then((img) => {
-        setImage(img.path); // path local
+        setImage(img.path);
       })
       .catch((error) => {
         if (error?.code !== 'E_PICKER_CANCELLED') {
@@ -235,23 +252,18 @@ const EditBooks = ({ route }) => {
       });
   }, []);
 
-  // ✅ helpers iguais ao perfil: deletar antigo e subir novo se necessário
   const deleteOldPhotoIfNeeded = useCallback(async (oldUrl, newLocalPath) => {
     if (!oldUrl) return;
-    // se o usuário escolheu uma nova (local) diferente
     if (newLocalPath && !/^https?:\/\//i.test(newLocalPath) && newLocalPath !== oldUrl) {
       try {
         await storage().refFromURL(oldUrl).delete();
-      } catch {
-        // ignora (às vezes URL não é do Firebase)
-      }
+      } catch {}
     }
   }, []);
 
   const uploadNewPhotoIfNeeded = useCallback(async (localOrRemote, uid) => {
     if (!localOrRemote) return null;
 
-    // se já é URL, mantém
     if (/^https?:\/\//i.test(localOrRemote)) return localOrRemote;
 
     let uploadUri = localOrRemote;
@@ -313,7 +325,6 @@ const EditBooks = ({ route }) => {
       setValue('status', data.status || 'não lido');
       setValue('currentPage', data.currentPage || '');
 
-      // prateleira
       const shelf = String(data.prateleira || '').trim();
       setValue('prateleira', shelf);
       setSelectedShelf(shelf);
@@ -321,11 +332,9 @@ const EditBooks = ({ route }) => {
       setNewShelfName('');
       if (shelf) setShelves((prev) => uniqSorted([...(prev || []), shelf]));
 
-      // gênero
       const initialGenre = String(data.genre || mapApiCategoryToType(data.categories) || '').trim();
       syncGenreFromValue(initialGenre);
 
-      // ✅ imagem: salva a original e mostra na UI
       const url = data.image_url || null;
       setOriginalImageUrl(url);
       setImage(url);
@@ -367,10 +376,7 @@ const EditBooks = ({ route }) => {
     async (data) => {
       setIsLoading(true);
       try {
-        // ✅ se trocou capa: deleta antiga (se era do Firebase)
         await deleteOldPhotoIfNeeded(originalImageUrl, image);
-
-        // ✅ sobe nova se for local, ou mantém se já for URL
         const image_url = (await uploadNewPhotoIfNeeded(image, userMongoId)) ?? originalImageUrl ?? '';
 
         const payload = {
@@ -384,7 +390,7 @@ const EditBooks = ({ route }) => {
           image_url,
           owner_id: userMongoId,
 
-          genre: isOtherGenre ? customGenre : (selectedGenre || data.genre || ''),
+          genre: isOtherGenre ? customGenre : selectedGenre || data.genre || '',
           prateleira: (data.prateleira || '').trim(),
 
           status: isLearn,
@@ -446,7 +452,6 @@ const EditBooks = ({ route }) => {
             try {
               setIsLoading(true);
 
-              // ✅ tenta deletar imagem se for URL do Firebase
               const urlToDelete = originalImageUrl || image;
               if (urlToDelete && /^https?:\/\//i.test(urlToDelete)) {
                 try {
@@ -475,10 +480,10 @@ const EditBooks = ({ route }) => {
       <Text style={[styles.label, { color: theme.textSecondary }]}>Avaliação do Livro</Text>
       <View style={styles.stars}>
         {[1, 2, 3, 4, 5].map((star) => (
-          <TouchableOpacity key={star} onPress={() => setRating(star)}>
+          <TouchableOpacity key={star} onPress={() => setRating(star)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
             <Icon
               name={star <= rating ? 'star' : 'star-border'}
-              size={28}
+              size={starSize}
               color="#fdd835"
               style={{ marginRight: 4 }}
             />
@@ -491,383 +496,516 @@ const EditBooks = ({ route }) => {
   const tile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
-      {/* HERO */}
-      <View style={[styles.hero, { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' }]}>
-        <View style={styles.heroRow}>
-          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Icon name="arrow-back" size={26} color={theme.text} />
-          </TouchableOpacity>
+    // ✅ pinta statusbar e safe top com amarelo
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary }} edges={['top']}>
+      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
 
-          <Text style={[styles.heroTitle, { color: theme.text }]}>{bookId ? 'Editar Livro' : 'Novo Livro'}</Text>
-
-          <TouchableOpacity onPress={handleSubmit(handleSaveChanges)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Icon name="save" size={24} color={theme.text} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          {/* Capa */}
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <View style={{ alignItems: 'center' }}>
-              {image ? (
-                <Image source={{ uri: image }} style={[styles.bookImage, { backgroundColor: tile }]} />
-              ) : (
-                <View style={[styles.placeholder, { backgroundColor: tile, borderColor: theme.border }]}>
-                  <Text style={{ color: theme.textSecondary }}>Imagem não disponível</Text>
-                </View>
-              )}
-
-              {/* ✅ agora abre a galeria de verdade (igual perfil) */}
-              <TouchableOpacity
-                onPress={handleImagePick}
-                style={[styles.imagePicker, { backgroundColor: theme.primary, borderColor: '#E9CC16' }]}
-                activeOpacity={0.9}
-              >
-                <Icon name="photo-library" size={20} color={theme.text} />
-                <Text style={[styles.imageText, { color: theme.text }]}> Nova Capa</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Form */}
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Informações</Text>
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Título</Text>
-            <Controller
-              control={control}
-              name="title"
-              defaultValue=""
-              render={({ field: { onChange, value } }) => (
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                  placeholder="Digite o título do livro"
-                  placeholderTextColor={theme.label}
-                  value={value}
-                  onChangeText={onChange}
-                />
-              )}
-            />
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Autor</Text>
-            <Controller
-              control={control}
-              name="author"
-              defaultValue=""
-              render={({ field: { onChange, value } }) => (
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                  placeholder="Digite o autor do livro"
-                  placeholderTextColor={theme.label}
-                  value={value}
-                  onChangeText={onChange}
-                />
-              )}
-            />
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Editora</Text>
-            <Controller
-              control={control}
-              name="publisher"
-              defaultValue=""
-              render={({ field: { onChange, value } }) => (
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                  placeholder="Digite a editora"
-                  placeholderTextColor={theme.label}
-                  value={value}
-                  onChangeText={onChange}
-                />
-              )}
-            />
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Número de páginas</Text>
-            <Controller
-              control={control}
-              name="page_count"
-              defaultValue=""
-              render={({ field: { onChange, value } }) => (
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                  placeholder="Quantidade de páginas"
-                  placeholderTextColor={theme.label}
-                  keyboardType="numeric"
-                  value={value ? String(value) : ''}
-                  onChangeText={onChange}
-                />
-              )}
-            />
-
-            {/* Gênero */}
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Gênero</Text>
-
-            <View style={styles.rowBetween}>
-              <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>Toque para selecionar</Text>
-              <TouchableOpacity onPress={() => Alert.alert('Gênero', 'Escolha um tipo ou use "Outro" para digitar.')}>
-                <Icon name="help-outline" size={20} color={theme.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.pillsWrap}>
-              {BOOK_TYPES.map((t) => (
-                <TypeChip
-                  key={t}
-                  label={t}
-                  active={selectedGenre === t}
-                  theme={theme}
-                  onPress={() => {
-                    if (t === 'Outro') {
-                      setSelectedGenre('Outro');
-                      setIsOtherGenre(true);
-                      setValue('genre', customGenre || '');
-                      return;
-                    }
-
-                    setSelectedGenre(t);
-                    setIsOtherGenre(false);
-                    setCustomGenre('');
-                    setValue('genre', t);
-                  }}
-                />
-              ))}
-            </View>
-
-            {isOtherGenre && (
-              <TextInput
-                style={[
-                  styles.input,
-                  { marginTop: 10, backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
-                ]}
-                placeholder="Digite o gênero (ex.: Distopia)"
-                placeholderTextColor={theme.label}
-                value={customGenre}
-                onChangeText={(txt) => {
-                  setCustomGenre(txt);
-                  setValue('genre', txt);
-                }}
-              />
-            )}
-
-            {/* Prateleira */}
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Prateleira</Text>
-
-            <View style={styles.rowBetween}>
-              <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>Onde este livro vai ficar?</Text>
-              <TouchableOpacity onPress={() => Alert.alert('Prateleira', 'Ex.: Favoritos, 2025, Para emprestar...')}>
-                <Icon name="help-outline" size={20} color={theme.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.segmented}>
-              <TouchableOpacity
-                style={[
-                  styles.segBtn,
-                  { borderColor: theme.border, backgroundColor: theme.card },
-                  shelfMode === 'select' && { borderColor: theme.primary, backgroundColor: theme.primary },
-                ]}
-                onPress={() => setShelfMode('select')}
-                activeOpacity={0.85}
-              >
-                <Icon name="library-books" size={18} color={shelfMode === 'select' ? '#111827' : theme.textSecondary} />
-                <Text style={[styles.segTxt, { color: shelfMode === 'select' ? '#111827' : theme.textSecondary }]}>
-                  Escolher
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.segBtn,
-                  { borderColor: theme.border, backgroundColor: theme.card },
-                  shelfMode === 'create' && { borderColor: theme.primary, backgroundColor: theme.primary },
-                ]}
-                onPress={() => setShelfMode('create')}
-                activeOpacity={0.85}
-              >
-                <Icon name="add-circle-outline" size={18} color={shelfMode === 'create' ? '#111827' : theme.textSecondary} />
-                <Text style={[styles.segTxt, { color: shelfMode === 'create' ? '#111827' : theme.textSecondary }]}>
-                  Criar
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <Controller
-              control={control}
-              name="prateleira"
-              defaultValue=""
-              render={({ field: { onChange, value } }) => (
-                <>
-                  {shelfMode === 'select' ? (
-                    <View style={[styles.pickerWrap, { borderColor: theme.border, backgroundColor: theme.card, marginTop: 10 }]}>
-                      <Picker
-                        selectedValue={selectedShelf}
-                        onValueChange={(val) => {
-                          setSelectedShelf(val);
-                          onChange(val);
-                        }}
-                        dropdownIconColor={theme.textSecondary}
-                        mode="dropdown"
-                      >
-                        <Picker.Item label="Selecione uma prateleira" value="" />
-                        {shelves.map((s) => (
-                          <Picker.Item key={s} label={s} value={s} />
-                        ))}
-                      </Picker>
-                    </View>
-                  ) : (
-                    <View style={{ marginTop: 10 }}>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                        placeholder="Nome da nova prateleira (ex.: Favoritos)"
-                        placeholderTextColor={theme.label}
-                        value={newShelfName}
-                        onChangeText={(txt) => {
-                          setNewShelfName(txt);
-                          onChange(txt);
-                        }}
-                      />
-
-                      <TouchableOpacity
-                        style={[styles.inlineBtn, { borderColor: theme.border, backgroundColor: theme.card }]}
-                        onPress={handleCreateShelfAndSelect}
-                        activeOpacity={0.85}
-                      >
-                        <Icon name="add" size={18} color={theme.text} />
-                        <Text style={[styles.inlineBtnTxt, { color: theme.text }]}>Criar e selecionar</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {!!String(value || '').trim() && (
-                    <Text style={[styles.smallMuted, { color: theme.textSecondary, marginTop: 8 }]}>
-                      Selecionado: <Text style={{ fontWeight: '800', color: theme.text }}>{String(value).trim()}</Text>
-                    </Text>
-                  )}
-                </>
-              )}
-            />
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Data de publicação</Text>
-            <Controller
-              control={control}
-              name="publishedDate"
-              defaultValue=""
-              render={({ field: { value } }) => (
-                <TouchableOpacity onPress={showDatePicker} activeOpacity={0.8}>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                    placeholder="Data de publicação"
-                    placeholderTextColor={theme.label}
-                    value={value}
-                    editable={false}
-                  />
-                </TouchableOpacity>
-              )}
-            />
-            <DateTimePickerModal isVisible={isDatePickerVisible} mode="date" onConfirm={handleConfirm} onCancel={hideDatePicker} />
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Descrição</Text>
-            <Controller
-              control={control}
-              name="description"
-              defaultValue=""
-              render={({ field: { onChange, value } }) => (
-                <TextInput
-                  style={[styles.textArea, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                  placeholder="Descrição"
-                  placeholderTextColor={theme.label}
-                  value={value}
-                  onChangeText={onChange}
-                  multiline
-                  numberOfLines={8}
-                />
-              )}
-            />
-          </View>
-
-          {/* Opções */}
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Opções</Text>
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Visibilidade</Text>
-            <View style={styles.radioGroup}>
-              <View style={styles.radioItem}>
-                <RadioButton value="public" status={isPublic ? 'checked' : 'unchecked'} onPress={() => setIsPublic(true)} />
-                <Text style={[styles.radioLabel, { color: theme.text }]}>Público</Text>
-              </View>
-              <View style={styles.radioItem}>
-                <RadioButton value="private" status={!isPublic ? 'checked' : 'unchecked'} onPress={() => setIsPublic(false)} />
-                <Text style={[styles.radioLabel, { color: theme.text }]}>Privado</Text>
-              </View>
-            </View>
-
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Status de leitura</Text>
-            <View style={styles.radioGroup}>
-              {['lido', 'lendo', 'não lido'].map((opt) => (
-                <View key={opt} style={styles.radioItem}>
-                  <RadioButton value={opt} status={isLearn === opt ? 'checked' : 'unchecked'} onPress={() => setIsLearn(opt)} />
-                  <Text style={[styles.radioLabel, { color: theme.text }]}>{opt[0].toUpperCase() + opt.slice(1)}</Text>
-                </View>
-              ))}
-            </View>
-
-            {isLearn === 'lendo' && (
-              <View style={styles.pageInputContainer}>
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
-                  placeholder="Página atual"
-                  placeholderTextColor={theme.label}
-                  keyboardType="numeric"
-                  value={currentPage}
-                  onChangeText={setCurrentPage}
-                />
-              </View>
-            )}
-
-            {renderRating()}
-          </View>
-
-          {/* Ações */}
-          <View style={styles.actionsRow}>
+      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]} edges={['left', 'right', 'bottom']}>
+        {/* HERO */}
+        <View style={[styles.hero, { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' }]}>
+          <View style={styles.heroRow}>
             <TouchableOpacity
-              style={[styles.btn, styles.primaryBtn, { backgroundColor: theme.secondary, borderColor: '#3B79E6' }]}
-              onPress={handleSubmit(handleSaveChanges)}
-              activeOpacity={0.9}
+              onPress={() => navigation.goBack()}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Text style={styles.btnText}>{bookId ? 'Salvar alterações' : 'Criar livro'}</Text>
+              <Icon name="arrow-back" size={26} color="#111827" />
             </TouchableOpacity>
 
-            {!!bookId && (
-              <TouchableOpacity
-                style={[
-                  styles.btn,
-                  styles.dangerBtn,
-                  { backgroundColor: theme.error, borderColor: isDark ? '#8A1621' : '#B51F2D' },
-                ]}
-                onPress={handleDeleteBook}
-                activeOpacity={0.9}
-              >
-                <Text style={styles.btnTextLight}>Deletar livro</Text>
-              </TouchableOpacity>
-            )}
+            <Text style={[styles.heroTitle, { color: '#111827' }]} numberOfLines={1}>
+              {bookId ? 'Editar Livro' : 'Novo Livro'}
+            </Text>
+
+            <TouchableOpacity
+              onPress={handleSubmit(handleSaveChanges)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
+              <Icon name="save" size={24} color="#111827" />
+            </TouchableOpacity>
           </View>
-
-          <View style={{ height: 24 }} />
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      {isLoading && (
-        <View
-          style={[
-            styles.loadingOverlay,
-            { backgroundColor: isDark ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.6)' },
-          ]}
-        >
-          <ActivityIndicator size="large" color={theme.secondary} />
         </View>
-      )}
+
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        >
+          <ScrollView
+            contentContainerStyle={[
+              styles.scroll,
+              { paddingBottom: 24 + insets.bottom, alignItems: 'center' }, // ✅ centraliza cards (maxWidth)
+            ]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {/* Capa */}
+            <View
+              style={[
+                styles.card,
+                styles.cardLimit,
+                { backgroundColor: theme.card, borderColor: theme.border, maxWidth: cardMaxWidth },
+              ]}
+            >
+              <View style={{ alignItems: 'center' }}>
+                {image ? (
+                  <Image
+                    source={{ uri: image }}
+                    style={[
+                      styles.bookImage,
+                      { width: coverW, height: coverH, backgroundColor: tile },
+                    ]}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      styles.placeholder,
+                      { width: coverW, height: coverH, backgroundColor: tile, borderColor: theme.border },
+                    ]}
+                  >
+                    <Text style={{ color: theme.textSecondary }}>Imagem não disponível</Text>
+                  </View>
+                )}
+
+                <TouchableOpacity
+                  onPress={handleImagePick}
+                  style={[styles.imagePicker, { backgroundColor: theme.primary, borderColor: '#E9CC16' }]}
+                  activeOpacity={0.9}
+                >
+                  <Icon name="photo-library" size={20} color="#111827" />
+                  <Text style={[styles.imageText, { color: '#111827' }]}> Nova Capa</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Form */}
+            <View
+              style={[
+                styles.card,
+                styles.cardLimit,
+                { backgroundColor: theme.card, borderColor: theme.border, maxWidth: cardMaxWidth },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Informações</Text>
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Título</Text>
+              <Controller
+                control={control}
+                name="title"
+                defaultValue=""
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    placeholder="Digite o título do livro"
+                    placeholderTextColor={theme.label}
+                    value={value}
+                    onChangeText={onChange}
+                  />
+                )}
+              />
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Autor</Text>
+              <Controller
+                control={control}
+                name="author"
+                defaultValue=""
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    placeholder="Digite o autor do livro"
+                    placeholderTextColor={theme.label}
+                    value={value}
+                    onChangeText={onChange}
+                  />
+                )}
+              />
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Editora</Text>
+              <Controller
+                control={control}
+                name="publisher"
+                defaultValue=""
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    placeholder="Digite a editora"
+                    placeholderTextColor={theme.label}
+                    value={value}
+                    onChangeText={onChange}
+                  />
+                )}
+              />
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Número de páginas</Text>
+              <Controller
+                control={control}
+                name="page_count"
+                defaultValue=""
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    placeholder="Quantidade de páginas"
+                    placeholderTextColor={theme.label}
+                    keyboardType="numeric"
+                    value={value ? String(value) : ''}
+                    onChangeText={onChange}
+                  />
+                )}
+              />
+
+              {/* Gênero */}
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Gênero</Text>
+
+              <View style={styles.rowBetween}>
+                <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>Toque para selecionar</Text>
+                <TouchableOpacity
+                  onPress={() => Alert.alert('Gênero', 'Escolha um tipo ou use "Outro" para digitar.')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Icon name="help-outline" size={20} color={theme.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.pillsWrap}>
+                {BOOK_TYPES.map((t) => (
+                  <TypeChip
+                    key={t}
+                    label={t}
+                    active={selectedGenre === t}
+                    theme={theme}
+                    onPress={() => {
+                      if (t === 'Outro') {
+                        setSelectedGenre('Outro');
+                        setIsOtherGenre(true);
+                        setValue('genre', customGenre || '');
+                        return;
+                      }
+
+                      setSelectedGenre(t);
+                      setIsOtherGenre(false);
+                      setCustomGenre('');
+                      setValue('genre', t);
+                    }}
+                  />
+                ))}
+              </View>
+
+              {isOtherGenre && (
+                <TextInput
+                  style={[
+                    styles.input,
+                    { marginTop: 10, backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                  ]}
+                  placeholder="Digite o gênero (ex.: Distopia)"
+                  placeholderTextColor={theme.label}
+                  value={customGenre}
+                  onChangeText={(txt) => {
+                    setCustomGenre(txt);
+                    setValue('genre', txt);
+                  }}
+                />
+              )}
+
+              {/* Prateleira */}
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Prateleira</Text>
+
+              <View style={styles.rowBetween}>
+                <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>Onde este livro vai ficar?</Text>
+                <TouchableOpacity
+                  onPress={() => Alert.alert('Prateleira', 'Ex.: Favoritos, 2025, Para emprestar...')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Icon name="help-outline" size={20} color={theme.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={[styles.segmented, isNarrow && { flexDirection: 'column' }]}>
+                <TouchableOpacity
+                  style={[
+                    styles.segBtn,
+                    { borderColor: theme.border, backgroundColor: theme.card },
+                    shelfMode === 'select' && { borderColor: theme.primary, backgroundColor: theme.primary },
+                    isNarrow && { width: '100%' },
+                  ]}
+                  onPress={() => setShelfMode('select')}
+                  activeOpacity={0.85}
+                >
+                  <Icon
+                    name="library-books"
+                    size={18}
+                    color={shelfMode === 'select' ? '#111827' : theme.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.segTxt,
+                      { color: shelfMode === 'select' ? '#111827' : theme.textSecondary },
+                    ]}
+                  >
+                    Escolher
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.segBtn,
+                    { borderColor: theme.border, backgroundColor: theme.card },
+                    shelfMode === 'create' && { borderColor: theme.primary, backgroundColor: theme.primary },
+                    isNarrow && { width: '100%' },
+                  ]}
+                  onPress={() => setShelfMode('create')}
+                  activeOpacity={0.85}
+                >
+                  <Icon
+                    name="add-circle-outline"
+                    size={18}
+                    color={shelfMode === 'create' ? '#111827' : theme.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.segTxt,
+                      { color: shelfMode === 'create' ? '#111827' : theme.textSecondary },
+                    ]}
+                  >
+                    Criar
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Controller
+                control={control}
+                name="prateleira"
+                defaultValue=""
+                render={({ field: { onChange, value } }) => (
+                  <>
+                    {shelfMode === 'select' ? (
+                      <View
+                        style={[
+                          styles.pickerWrap,
+                          { borderColor: theme.border, backgroundColor: theme.card, marginTop: 10 },
+                        ]}
+                      >
+                        <Picker
+                          selectedValue={selectedShelf}
+                          onValueChange={(val) => {
+                            setSelectedShelf(val);
+                            onChange(val);
+                          }}
+                          dropdownIconColor={theme.textSecondary}
+                          mode="dropdown"
+                        >
+                          <Picker.Item label="Selecione uma prateleira" value="" />
+                          {shelves.map((s) => (
+                            <Picker.Item key={s} label={s} value={s} />
+                          ))}
+                        </Picker>
+                      </View>
+                    ) : (
+                      <View style={{ marginTop: 10 }}>
+                        <TextInput
+                          style={[
+                            styles.input,
+                            { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                          ]}
+                          placeholder="Nome da nova prateleira (ex.: Favoritos)"
+                          placeholderTextColor={theme.label}
+                          value={newShelfName}
+                          onChangeText={(txt) => {
+                            setNewShelfName(txt);
+                            onChange(txt);
+                          }}
+                        />
+
+                        <TouchableOpacity
+                          style={[styles.inlineBtn, { borderColor: theme.border, backgroundColor: theme.card }]}
+                          onPress={handleCreateShelfAndSelect}
+                          activeOpacity={0.85}
+                        >
+                          <Icon name="add" size={18} color={theme.text} />
+                          <Text style={[styles.inlineBtnTxt, { color: theme.text }]}>Criar e selecionar</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+
+                    {!!String(value || '').trim() && (
+                      <Text style={[styles.smallMuted, { color: theme.textSecondary, marginTop: 8 }]}>
+                        Selecionado:{' '}
+                        <Text style={{ fontWeight: '800', color: theme.text }}>
+                          {String(value).trim()}
+                        </Text>
+                      </Text>
+                    )}
+                  </>
+                )}
+              />
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Data de publicação</Text>
+              <Controller
+                control={control}
+                name="publishedDate"
+                defaultValue=""
+                render={({ field: { value } }) => (
+                  <TouchableOpacity onPress={showDatePicker} activeOpacity={0.8}>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                      ]}
+                      placeholder="Data de publicação"
+                      placeholderTextColor={theme.label}
+                      value={value}
+                      editable={false}
+                    />
+                  </TouchableOpacity>
+                )}
+              />
+              <DateTimePickerModal
+                isVisible={isDatePickerVisible}
+                mode="date"
+                onConfirm={handleConfirm}
+                onCancel={hideDatePicker}
+              />
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Descrição</Text>
+              <Controller
+                control={control}
+                name="description"
+                defaultValue=""
+                render={({ field: { onChange, value } }) => (
+                  <TextInput
+                    style={[
+                      styles.textArea,
+                      { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                    ]}
+                    placeholder="Descrição"
+                    placeholderTextColor={theme.label}
+                    value={value}
+                    onChangeText={onChange}
+                    multiline
+                    numberOfLines={8}
+                  />
+                )}
+              />
+            </View>
+
+            {/* Opções */}
+            <View
+              style={[
+                styles.card,
+                styles.cardLimit,
+                { backgroundColor: theme.card, borderColor: theme.border, maxWidth: cardMaxWidth },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Opções</Text>
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Visibilidade</Text>
+              <View style={styles.radioGroup}>
+                <View style={styles.radioItem}>
+                  <RadioButton
+                    value="public"
+                    status={isPublic ? 'checked' : 'unchecked'}
+                    onPress={() => setIsPublic(true)}
+                    color={theme.primary}
+                    uncheckedColor={theme.label}
+                  />
+                  <Text style={[styles.radioLabel, { color: theme.text }]}>Público</Text>
+                </View>
+                <View style={styles.radioItem}>
+                  <RadioButton
+                    value="private"
+                    status={!isPublic ? 'checked' : 'unchecked'}
+                    onPress={() => setIsPublic(false)}
+                    color={theme.primary}
+                    uncheckedColor={theme.label}
+                  />
+                  <Text style={[styles.radioLabel, { color: theme.text }]}>Privado</Text>
+                </View>
+              </View>
+
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Status de leitura</Text>
+              <View style={styles.radioGroup}>
+                {['lido', 'lendo', 'não lido'].map((opt) => (
+                  <View key={opt} style={styles.radioItem}>
+                    <RadioButton
+                      value={opt}
+                      status={isLearn === opt ? 'checked' : 'unchecked'}
+                      onPress={() => setIsLearn(opt)}
+                      color={theme.primary}
+                      uncheckedColor={theme.label}
+                    />
+                    <Text style={[styles.radioLabel, { color: theme.text }]}>
+                      {opt[0].toUpperCase() + opt.slice(1)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              {isLearn === 'lendo' && (
+                <View style={styles.pageInputContainer}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                    ]}
+                    placeholder="Página atual"
+                    placeholderTextColor={theme.label}
+                    keyboardType="numeric"
+                    value={currentPage}
+                    onChangeText={setCurrentPage}
+                  />
+                </View>
+              )}
+
+              {renderRating()}
+            </View>
+
+            {/* Ações */}
+            <View
+              style={[
+                styles.actionsWrap,
+                { maxWidth: cardMaxWidth },
+              ]}
+            >
+              <View style={[styles.actionsRow, isNarrow && { flexDirection: 'column' }]}>
+                <TouchableOpacity
+                  style={[
+                    styles.btn,
+                    { backgroundColor: theme.secondary, borderColor: '#3B79E6' },
+                    isNarrow && { width: '100%' },
+                  ]}
+                  onPress={handleSubmit(handleSaveChanges)}
+                  activeOpacity={0.9}
+                >
+                  <Text style={styles.btnText}>{bookId ? 'Salvar alterações' : 'Criar livro'}</Text>
+                </TouchableOpacity>
+
+                {!!bookId && (
+                  <TouchableOpacity
+                    style={[
+                      styles.btn,
+                      { backgroundColor: theme.error, borderColor: isDark ? '#8A1621' : '#B51F2D' },
+                      isNarrow && { width: '100%' },
+                    ]}
+                    onPress={handleDeleteBook}
+                    activeOpacity={0.9}
+                  >
+                    <Text style={styles.btnText}>Deletar livro</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+
+            <View style={{ height: 24 }} />
+          </ScrollView>
+        </KeyboardAvoidingView>
+
+        {isLoading && (
+          <View
+            style={[
+              styles.loadingOverlay,
+              { backgroundColor: isDark ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.6)' },
+            ]}
+          >
+            <ActivityIndicator size="large" color={theme.secondary} />
+          </View>
+        )}
+      </SafeAreaView>
     </SafeAreaView>
   );
 };
@@ -880,14 +1018,19 @@ const styles = StyleSheet.create({
 
   hero: {
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: 12,
     borderBottomWidth: 1,
   },
-  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroTitle: { fontSize: 18, fontWeight: '800' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  heroTitle: { fontSize: 18, fontWeight: '800', flex: 1, textAlign: 'center' },
 
-  scroll: { padding: 16 },
+  scroll: { padding: 16, width: '100%' },
+
+  cardLimit: {
+    width: '100%',
+    alignSelf: 'center',
+  },
 
   card: {
     borderRadius: RADIUS,
@@ -902,14 +1045,11 @@ const styles = StyleSheet.create({
   },
 
   bookImage: {
-    width: 140,
-    height: 210,
     borderRadius: 10,
     marginBottom: 10,
+    resizeMode: 'cover',
   },
   placeholder: {
-    width: 140,
-    height: 210,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -933,6 +1073,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
+    width: '100%',
   },
   textArea: {
     height: 120,
@@ -941,26 +1082,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     textAlignVertical: 'top',
+    width: '100%',
   },
   pickerWrap: {
     borderWidth: 1,
     borderRadius: 10,
     overflow: 'hidden',
+    width: '100%',
   },
 
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   smallMuted: { fontSize: 12, marginBottom: 6 },
 
-  pillsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  pillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 6,
+  },
   typeChip: {
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 999,
     borderWidth: 1,
+    marginRight: 8,
+    marginBottom: 8,
   },
   typeChipTxt: { fontSize: 12, fontWeight: '800' },
 
-  segmented: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  segmented: { flexDirection: 'row', marginTop: 10, gap: 10 },
   segBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -988,11 +1137,18 @@ const styles = StyleSheet.create({
   radioLabel: { fontSize: 13 },
 
   ratingContainer: { marginTop: 14 },
-  stars: { flexDirection: 'row', marginTop: 6 },
+  stars: { flexDirection: 'row', marginTop: 6, flexWrap: 'wrap' },
 
   pageInputContainer: { marginTop: 8 },
 
-  actionsRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  actionsWrap: {
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: 0,
+    marginTop: 4,
+  },
+  actionsRow: { flexDirection: 'row', gap: 10 },
+
   btn: {
     flex: 1,
     paddingVertical: 12,
@@ -1005,10 +1161,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     borderWidth: 1,
   },
-  primaryBtn: {},
-  dangerBtn: {},
   btnText: { color: '#fff', fontWeight: '800' },
-  btnTextLight: { color: '#fff', fontWeight: '800' },
 
   loadingOverlay: {
     ...StyleSheet.absoluteFillObject,

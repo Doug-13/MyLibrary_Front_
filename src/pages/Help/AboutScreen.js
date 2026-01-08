@@ -70,7 +70,7 @@ export default function AboutScreen() {
             </Text>
           </Row>
           <Row icon="info">
-            <Text style={styles.p}>Versão 1.0 — feito com ❤️ para leitores.</Text>
+            <Text style={styles.p}>Versão 2026.04.01.8 — feito com ❤️ para leitores.</Text>
           </Row>
         </Card>
       </ScrollView>

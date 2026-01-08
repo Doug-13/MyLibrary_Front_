@@ -1,6 +1,6 @@
+// FriendsProfile.js
 import React, { useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import {
-  SafeAreaView,
   Text,
   StyleSheet,
   FlatList,
@@ -12,6 +12,8 @@ import {
   Keyboard,
   TouchableWithoutFeedback,
   StatusBar,
+  useWindowDimensions,
+  Platform,
 } from 'react-native';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
@@ -22,8 +24,20 @@ import ModalBook from '../../components/Modal/index.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+
 const RADIUS = 12;
 const ELEV = 2;
+
+// Hook “seguro” (não quebra se a tela não estiver dentro de BottomTabs)
+function useMaybeTabBarHeight() {
+  try {
+    return useBottomTabBarHeight();
+  } catch {
+    return 0;
+  }
+}
 
 export default function FriendsProfile({ route }) {
   const navigation = useNavigation();
@@ -31,7 +45,39 @@ export default function FriendsProfile({ route }) {
   const { userMongoId, setTimeStamp } = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
   const barStyle = navTheme.dark ? 'light-content' : 'dark-content';
-  const styles = useMemo(() => createStyles(theme), [theme]);
+
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = useMaybeTabBarHeight();
+
+  const isSmall = width < 360;
+  const isTablet = width >= 768;
+
+  // ✅ padding inferior “seguro” (BottomTab quando existir; senão safe-area)
+  const baseBottom = tabBarHeight > 0 ? tabBarHeight : insets.bottom;
+  const safeBottomPad = baseBottom + 16;
+
+  // ✅ tamanhos responsivos
+  const AVATAR_SIZE = isSmall ? 88 : isTablet ? 120 : 96;
+
+  // cards (grid horizontal) responsivo
+  const H_PADDING = 12;
+  const CARD_GAP = 10;
+  const GRID_CARD_W = isTablet ? 160 : isSmall ? 124 : 140;
+  const GRID_COVER_H = isTablet ? 190 : isSmall ? 148 : 160;
+
+  const styles = useMemo(
+    () =>
+      createStyles(theme, {
+        isSmall,
+        isTablet,
+        AVATAR_SIZE,
+        GRID_CARD_W,
+        GRID_COVER_H,
+        safeBottomPad,
+      }),
+    [theme, isSmall, isTablet, AVATAR_SIZE, GRID_CARD_W, GRID_COVER_H, safeBottomPad]
+  );
 
   const [friendData, setFriendData] = useState(null);
   const [sections, setSections] = useState([]);
@@ -54,10 +100,10 @@ export default function FriendsProfile({ route }) {
   const { friendId } = route.params ?? {};
 
   // ---------- Helpers ----------
-  const pick = (...vals) => vals.find(v => typeof v === 'string' && v.trim().length > 0);
+  const pick = (...vals) => vals.find((v) => typeof v === 'string' && v.trim().length > 0);
 
   const normalizeVisibility = (v) => {
-    if (v == null) return 'public'; // fallback: se não vier, deixa ver (evita “sumir”)
+    if (v == null) return 'public';
     const s = String(v).trim().toLowerCase();
 
     if (['public', 'publico', 'público', 'pblico'].includes(s)) return 'public';
@@ -68,7 +114,6 @@ export default function FriendsProfile({ route }) {
   };
 
   const isBookPublic = (book) => {
-    // tenta vários campos comuns
     const v =
       book?.visibility ??
       book?.visibilidade ??
@@ -77,7 +122,6 @@ export default function FriendsProfile({ route }) {
       book?.publico ??
       book?.isPublic;
 
-    // boolean true => público
     if (typeof v === 'boolean') return v;
 
     const vis = normalizeVisibility(v);
@@ -94,7 +138,6 @@ export default function FriendsProfile({ route }) {
       title,
       author,
       genre,
-      // mantenho visibility original, mas garanto "visibilityNormalized"
       visibilityNormalized: normalizeVisibility(b?.visibility ?? b?.visibilidade ?? b?.visibilidade_livro),
     };
   };
@@ -149,14 +192,12 @@ export default function FriendsProfile({ route }) {
     const trimmed = raw.trim();
     if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
 
-    // se vier relativo, aponta pro API_BASE_URL
     return joinUrl(API_BASE_URL, trimmed);
   };
 
   const parseJsonSafe = async (response) => {
     const raw = await response.text();
 
-    // logs que matam “diferença local x servidor”
     console.log('[FriendsProfile] status:', response.status);
     console.log('[FriendsProfile] rawLength:', raw?.length ?? 0);
 
@@ -170,11 +211,6 @@ export default function FriendsProfile({ route }) {
   };
 
   const normalizeFriendsPayload = (data) => {
-    // aceita vários formatos:
-    // 1) { user, books, friends }
-    // 2) { data: { user, books, friends } }
-    // 3) { books: [...] }
-    // 4) [...] (array puro)
     const root = data?.data ?? data ?? {};
     const user = root?.user ?? root?.usuario ?? root?.profile ?? null;
 
@@ -255,7 +291,6 @@ export default function FriendsProfile({ route }) {
       setFriendData(normalizedUser);
       setSections(categorizeBooksByGenre(normalizedBooks));
 
-      // follow status em paralelo (não trava UI)
       fetchFollowStatus();
 
       setTimeStamp(new Date());
@@ -305,13 +340,12 @@ export default function FriendsProfile({ route }) {
     handleAdicionarAmizade,
     handleDeixarDeSeguir,
     fetchFollowStatus,
-    setTimeStamp
+    setTimeStamp,
   ]);
 
   useEffect(() => {
     if (!friendId) return;
 
-    // limpa estado ao trocar de amigo
     setFriendData(null);
     setSections([]);
     setSearchText('');
@@ -349,8 +383,7 @@ export default function FriendsProfile({ route }) {
     });
   };
 
-  const renderBookItem = ({ item, index }) => {
-    // aqui NÃO filtra de novo; já filtramos em categorizeBooksByGenre
+  const renderBookItem = ({ item }) => {
     const uri = resolveCoverUri(item);
     const imageSource = uri ? { uri } : require('../../../assets/noImageAvailable.jpg');
 
@@ -358,17 +391,33 @@ export default function FriendsProfile({ route }) {
     const author = item?.author || '';
 
     return isGridView ? (
-      <TouchableOpacity style={styles.card} onPress={() => handleBookPress(item)} activeOpacity={0.9}>
-        <Image source={imageSource} style={styles.coverImage} />
-        <Text style={styles.bookTitle} numberOfLines={2}>{title}</Text>
-        <Text style={styles.bookAuthor} numberOfLines={1}>{author}</Text>
+      <TouchableOpacity
+        style={styles.card}
+        onPress={() => handleBookPress(item)}
+        activeOpacity={0.9}
+      >
+        <Image source={imageSource} style={styles.coverImage} resizeMode="cover" />
+        <Text style={styles.bookTitleGrid} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={styles.bookAuthorGrid} numberOfLines={1}>
+          {author}
+        </Text>
       </TouchableOpacity>
     ) : (
-      <TouchableOpacity style={styles.bookListItem} onPress={() => handleBookPress(item)} activeOpacity={0.9}>
-        <Image source={imageSource} style={styles.bookCover} />
+      <TouchableOpacity
+        style={styles.bookListItem}
+        onPress={() => handleBookPress(item)}
+        activeOpacity={0.9}
+      >
+        <Image source={imageSource} style={styles.bookCover} resizeMode="cover" />
         <View style={styles.bookDetails}>
-          <Text style={styles.bookTitle} numberOfLines={1}>{title}</Text>
-          <Text style={styles.bookAuthor} numberOfLines={1}>{author}</Text>
+          <Text style={styles.bookTitleList} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={styles.bookAuthorList} numberOfLines={1}>
+            {author}
+          </Text>
         </View>
       </TouchableOpacity>
     );
@@ -376,15 +425,20 @@ export default function FriendsProfile({ route }) {
 
   const renderSection = ({ item }) => (
     <View style={styles.sectionContainer}>
-      <Text style={styles.sectionTitle}>{item.title}</Text>
+      <Text style={styles.sectionTitle} numberOfLines={1}>
+        {item.title}
+      </Text>
 
       <FlatList
         data={item.books}
         renderItem={renderBookItem}
-        keyExtractor={(book, idx) => String(book?._id ?? book?.id ?? `${book?.title ?? 'book'}-${book?.author ?? 'na'}-${idx}`)}
+        keyExtractor={(book, idx) =>
+          String(book?._id ?? book?.id ?? `${book?.title ?? 'book'}-${book?.author ?? 'na'}-${idx}`)
+        }
         horizontal={isGridView}
         showsHorizontalScrollIndicator={false}
         nestedScrollEnabled
+        contentContainerStyle={isGridView ? styles.gridRowContent : null}
       />
     </View>
   );
@@ -398,7 +452,12 @@ export default function FriendsProfile({ route }) {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <LottieView source={require('../../../assets/animation3.json')} autoPlay loop style={{ width: 200, height: 200 }} />
+        <LottieView
+          source={require('../../../assets/animation3.json')}
+          autoPlay
+          loop
+          style={{ width: 200, height: 200 }}
+        />
         <Text style={styles.loadingText}>Carregando estatísticas, aguarde...</Text>
       </View>
     );
@@ -406,7 +465,7 @@ export default function FriendsProfile({ route }) {
 
   if (error) {
     return (
-      <SafeAreaView style={styles.root}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <Text style={{ color: theme.error, textAlign: 'center' }}>{error}</Text>
       </SafeAreaView>
     );
@@ -428,22 +487,35 @@ export default function FriendsProfile({ route }) {
     (friendVisibility === 'friends' && isFollowing && isFollowedBack);
 
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-      <SafeAreaView style={styles.root}>
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
 
         {/* HERO com Voltar + Buscar */}
         <View style={styles.hero}>
           <View style={styles.heroRow}>
-            <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <TouchableOpacity
+              onPress={() => navigation.goBack()}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Icon name="arrow-back" size={26} color={theme.newText} />
             </TouchableOpacity>
-            <Text style={styles.heroTitle} numberOfLines={1}>Perfil do Amigo</Text>
-            <TouchableOpacity onPress={() => setShowSearch((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+
+            <Text style={styles.heroTitle} numberOfLines={1}>
+              Perfil do Amigo
+            </Text>
+
+            <TouchableOpacity
+              onPress={() => setShowSearch((s) => !s)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            >
               <Icon name={showSearch ? 'close' : 'search'} size={24} color={theme.newText} />
             </TouchableOpacity>
           </View>
-          <Text style={styles.heroSubtitle}>Veja os livros públicos deste usuário</Text>
+
+          <Text style={styles.heroSubtitle} numberOfLines={2}>
+            Veja os livros públicos deste usuário
+          </Text>
 
           {showSearch && (
             <View style={styles.searchWrap}>
@@ -457,7 +529,10 @@ export default function FriendsProfile({ route }) {
                 returnKeyType="search"
               />
               {!!searchText && (
-                <TouchableOpacity onPress={() => setSearchText('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <TouchableOpacity
+                  onPress={() => setSearchText('')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
                   <Icon name="close" size={18} color={theme.textSecondary} />
                 </TouchableOpacity>
               )}
@@ -475,8 +550,12 @@ export default function FriendsProfile({ route }) {
             }
             style={styles.profileImageLarge}
           />
-          <Text style={styles.userName}>{friendData?.name || 'Amigo'}</Text>
-          <Text style={styles.userBio}>{friendData?.bio || 'Sem informações.'}</Text>
+          <Text style={styles.userName} numberOfLines={1}>
+            {friendData?.name || 'Amigo'}
+          </Text>
+          <Text style={styles.userBio} numberOfLines={3}>
+            {friendData?.bio || 'Sem informações.'}
+          </Text>
 
           <TouchableOpacity
             style={[styles.followButton, isFollowing && styles.unfollowButton]}
@@ -484,7 +563,7 @@ export default function FriendsProfile({ route }) {
             activeOpacity={0.9}
           >
             <Text style={styles.followButtonText}>
-              {isFollowing ? 'Seguindo' : (!isFollowing && !isFollowedBack ? 'Seguir' : 'Seguir de volta')}
+              {isFollowing ? 'Seguindo' : !isFollowing && !isFollowedBack ? 'Seguir' : 'Seguir de volta'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -495,8 +574,9 @@ export default function FriendsProfile({ route }) {
             data={filteredSections}
             renderItem={renderSection}
             keyExtractor={(section, idx) => String(section.title ?? idx)}
-            contentContainerStyle={[styles.list, { paddingBottom: 20 }]}
+            contentContainerStyle={styles.list}
             scrollIndicatorInsets={{ right: 1 }}
+            keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               <View style={{ padding: 16 }}>
                 <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>
@@ -530,24 +610,43 @@ export default function FriendsProfile({ route }) {
   );
 }
 
-/* =================== STYLES (deixe no fim) =================== */
-const createStyles = (theme) =>
-  StyleSheet.create({
+/* =================== STYLES =================== */
+const createStyles = (theme, opts) => {
+  const { isSmall, isTablet, AVATAR_SIZE, GRID_CARD_W, GRID_COVER_H, safeBottomPad } = opts;
+
+  const titleSize = isSmall ? 17 : isTablet ? 20 : 18;
+  const nameSize = isSmall ? 18 : isTablet ? 22 : 20;
+
+  return StyleSheet.create({
     root: { flex: 1, backgroundColor: theme.bg },
 
-    loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: theme.bg },
-    loadingText: { marginTop: 8, color: theme.textSecondary },
+    loadingContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+      backgroundColor: theme.bg,
+      paddingHorizontal: 16,
+    },
+    loadingText: { marginTop: 8, color: theme.textSecondary, textAlign: 'center' },
 
     // HERO
-    hero: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, backgroundColor: theme.primary, borderBottomWidth: 1, borderBottomColor: '#F6E68B' },
+    hero: {
+      paddingHorizontal: 16,
+      paddingTop: Platform.OS === 'android' ? 8 : 6,
+      paddingBottom: 12,
+      backgroundColor: theme.primary,
+      borderBottomWidth: 1,
+      borderBottomColor: '#F6E68B',
+    },
     heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    heroTitle: { fontSize: 18, fontWeight: '800', color: theme.newText },
-    heroSubtitle: { marginTop: 4, fontSize: 12, color: theme.newText, textAlign: 'center', },
+    heroTitle: { fontSize: titleSize, fontWeight: '800', color: theme.newText, flex: 1, textAlign: 'center' },
+    heroSubtitle: { marginTop: 6, fontSize: 12, color: theme.newText, textAlign: 'center' },
 
     searchWrap: {
       marginTop: 10,
       paddingHorizontal: 12,
-      paddingVertical: 10,
+      paddingVertical: isSmall ? 9 : 10,
       backgroundColor: theme.card,
       borderRadius: 999,
       borderWidth: 1,
@@ -556,41 +655,103 @@ const createStyles = (theme) =>
       alignItems: 'center',
       gap: 8,
       elevation: ELEV,
-      shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4, shadowOffset: { width: 0, height: 2 },
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 2 },
     },
-    searchInput: { flex: 1, color: theme.text, paddingVertical: 0, fontSize: 14 },
+    searchInput: { flex: 1, color: theme.text, paddingVertical: 0, fontSize: isSmall ? 13 : 14 },
 
     // Perfil
-    profileContainer: { alignItems: 'center', paddingVertical: 16, paddingHorizontal: 12, backgroundColor: theme.bg },
-    profileImageLarge: { width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderColor: theme.border, backgroundColor: '#F1F5F9' },
-    userName: { fontSize: 20, fontWeight: '700', marginTop: 8, color: theme.text },
+    profileContainer: {
+      alignItems: 'center',
+      paddingVertical: 16,
+      paddingHorizontal: 12,
+      backgroundColor: theme.bg,
+    },
+    profileImageLarge: {
+      width: AVATAR_SIZE,
+      height: AVATAR_SIZE,
+      borderRadius: AVATAR_SIZE / 2,
+      borderWidth: 2,
+      borderColor: theme.border,
+      backgroundColor: '#F1F5F9',
+    },
+    userName: { fontSize: nameSize, fontWeight: '800', marginTop: 8, color: theme.text },
     userBio: { color: theme.textSecondary, marginTop: 4, textAlign: 'center', paddingHorizontal: 16 },
-    followButton: { marginTop: 12, paddingVertical: 8, paddingHorizontal: 16, backgroundColor: theme.secondary, borderRadius: 20 },
-    unfollowButton: { backgroundColor: theme.error },
-    followButtonText: { color: '#fff', fontWeight: '700' },
 
-    list: { paddingHorizontal: 12 },
+    followButton: {
+      marginTop: 12,
+      paddingVertical: isSmall ? 8 : 9,
+      paddingHorizontal: 18,
+      backgroundColor: theme.secondary,
+      borderRadius: 999,
+    },
+    unfollowButton: { backgroundColor: theme.error },
+    followButtonText: { color: '#fff', fontWeight: '800' },
+
+    // Lista principal (✅ paddingBottom seguro)
+    list: {
+      paddingHorizontal: 12,
+      paddingBottom: safeBottomPad,
+    },
 
     sectionContainer: { marginBottom: 16 },
-    sectionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8, color: theme.text },
+    sectionTitle: { fontSize: isSmall ? 15 : 16, fontWeight: '800', marginBottom: 8, color: theme.text },
 
+    // GRID (horizontal)
+    gridRowContent: {
+      paddingRight: 12,
+    },
     card: {
-      width: 140,
+      width: GRID_CARD_W,
       marginRight: 10,
       borderRadius: 12,
       backgroundColor: theme.card,
       padding: 8,
-      borderWidth: 1, borderColor: theme.border,
-      elevation: ELEV, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+      borderWidth: 1,
+      borderColor: theme.border,
+      elevation: ELEV,
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
     },
-    coverImage: { width: '100%', height: 160, borderRadius: 8, marginBottom: 6, backgroundColor: '#F1F5F9' },
-    bookTitle: { fontSize: 14, fontWeight: '700', color: theme.text },
-    bookAuthor: { fontSize: 12, color: theme.textSecondary },
+    coverImage: {
+      width: '100%',
+      height: GRID_COVER_H,      // ✅ volta ao padrão 160 (ou menor em telas pequenas)
+      borderRadius: 8,
+      marginBottom: 6,
+      backgroundColor: '#F1F5F9',
+    },
 
-    bookListItem: { flexDirection: 'row', alignItems: 'center', backgroundColor: theme.card, borderRadius: 12, padding: 8, marginBottom: 8, marginRight: 10, borderWidth: 1, borderColor: theme.border },
-    bookCover: { width: 60, height: 90, borderRadius: 6, marginRight: 10, backgroundColor: '#F1F5F9' },
-    bookDetails: { flex: 1 },
+    bookTitleGrid: { fontSize: isSmall ? 13 : 14, fontWeight: '800', color: theme.text },
+    bookAuthorGrid: { fontSize: isSmall ? 11 : 12, color: theme.textSecondary },
+
+    // LIST (vertical)
+    bookListItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.card,
+      borderRadius: 12,
+      padding: 10,
+      marginBottom: 8,
+      borderWidth: 1,
+      borderColor: theme.border,
+      elevation: 1,
+    },
+    bookCover: {
+      width: isSmall ? 52 : 60,
+      aspectRatio: 2 / 3,
+      borderRadius: 6,
+      marginRight: 10,
+      backgroundColor: '#F1F5F9',
+    },
+    bookDetails: { flex: 1, minWidth: 0 },
+    bookTitleList: { fontSize: isSmall ? 14 : 15, fontWeight: '800', color: theme.text },
+    bookAuthorList: { fontSize: 12, color: theme.textSecondary, marginTop: 2 },
 
     privateProfileMessage: { padding: 16, alignItems: 'center' },
     privateProfileText: { textAlign: 'center', color: theme.textSecondary },
   });
+};

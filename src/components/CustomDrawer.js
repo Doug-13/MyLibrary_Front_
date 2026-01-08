@@ -183,7 +183,7 @@ const CustomDrawerContent = (props) => {
           <Text style={styles.logoutTxt}>Sair</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>Versão 2025.00.01</Text>
+        <Text style={styles.version}>Versão 2026.04.01.8</Text>
       </View>
     </SafeAreaView>
   );

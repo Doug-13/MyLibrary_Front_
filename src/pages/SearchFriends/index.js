@@ -11,8 +11,10 @@ import {
   RefreshControl,
   Keyboard,
   TouchableWithoutFeedback,
-  SafeAreaView,
+  Platform,
+  useWindowDimensions,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
@@ -24,115 +26,139 @@ import FollowButton from '../../components/FolowButton.js';
 // Constantes visuais
 const RADIUS = 12;
 const ELEV = 2;
-const AVATAR = 56;
 
 // Componente principal
 const SearchFriends = ({ navigation }) => {
-  // authToken opcional (descomente no AuthContext se existir)
   const { userMongoId, setTimeStamp, authToken } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
-  const styles = useMemo(() => mkStyles(theme), [theme]);
+
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
+  const isSmall = width < 360;
+  const isTablet = width >= 768;
+
+  const avatarSize = isSmall ? 48 : isTablet ? 64 : 56;
+  const horizontal = isSmall ? 12 : 16;
+  const titleSize = isSmall ? 16 : 18;
+  const rowPadding = isSmall ? 10 : 12;
+  const followSize = isSmall ? 'sm' : 'md';
+  const maxContentWidth = isTablet ? 720 : '100%';
+
+  const styles = useMemo(
+    () => mkStyles(theme, { avatarSize, horizontal, titleSize, rowPadding, maxContentWidth }),
+    [theme, avatarSize, horizontal, titleSize, rowPadding, maxContentWidth]
+  );
+
   const onPrimary = '#111827';
 
   // estados
-  const [baseUsuarios, setBaseUsuarios] = useState([]); // primeiros 30 (lista base)
-  const [searchResults, setSearchResults] = useState(null); // null = sem busca ativa; [] = busca ativa sem resultados
+  const [baseUsuarios, setBaseUsuarios] = useState([]);
+  const [searchResults, setSearchResults] = useState(null);
   const [textoBusca, setTextoBusca] = useState('');
-  const [loadingBase, setLoadingBase] = useState(true); // carregamento inicial da base
-  const [searching, setSearching] = useState(false); // busca server-side em andamento
+  const [loadingBase, setLoadingBase] = useState(true);
+  const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
   // controller para cancelar requisições de busca
   const searchControllerRef = useRef(null);
 
-  // ===== fetch da lista base (first30-with-follow-status) =====
+  const handleBack = useCallback(() => {
+    if (navigation?.canGoBack?.()) navigation.goBack();
+    else navigation.navigate('MainScreen');
+  }, [navigation]);
+
+  // ===== fetch da lista base =====
   const fetchBaseList = useCallback(async () => {
     const url = `${API_BASE_URL}/users/id/${userMongoId}/first30-with-follow-status`;
     try {
       const opts = {};
       // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
-      const res = await fetch(url /*, opts */);
+      const res = await fetch(url, opts);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const arr = Array.isArray(data) ? data : [];
-      return arr.filter(u => u._id !== userMongoId);
+      return arr.filter((u) => u._id !== userMongoId);
     } catch (e) {
       console.warn('fetchBaseList erro', e, url);
       return [];
     }
-  }, [userMongoId /*, authToken */]);
+  }, [userMongoId /*, authToken*/]);
 
   // ===== busca server-side com cancelamento =====
-  const fetchSearchList = useCallback(async (q) => {
-    // cancela requisição anterior (se houver)
-    if (searchControllerRef.current) {
-      try { searchControllerRef.current.abort(); } catch (e) {}
-      searchControllerRef.current = null;
-    }
-
-    if (!q) return [];
-
-    const controller = new AbortController();
-    searchControllerRef.current = controller;
-
-    const url = `${API_BASE_URL}/users/search?q=${encodeURIComponent(q)}&limit=50`;
-    try {
-      setSearching(true);
-      const opts = { signal: controller.signal };
-      // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
-
-      // console.log('fetchSearchList ->', url);
-      const res = await fetch(url /*, opts*/);
-      if (!res.ok) {
-        // se 404/204 ou outro código, tratamos como vazio
-        console.warn('fetchSearchList HTTP', res.status, url);
-        return [];
-      }
-      const data = await res.json();
-      const arr = Array.isArray(data) ? data : [];
-      return arr.filter(u => u._id !== userMongoId);
-    } catch (e) {
-      if (e.name === 'AbortError') {
-        // requisição abortada: apenas propaga vazio silenciosamente
-        // console.log('Busca abortada');
-        return [];
-      }
-      console.warn('fetchSearchList erro', e, url);
-      return []; // fallback vazio
-    } finally {
-      setSearching(false);
-      // limpa controller se for o mesmo
-      if (searchControllerRef.current === controller) searchControllerRef.current = null;
-    }
-  }, [userMongoId /*, authToken */]);
-
-  // ===== maybePatchFollowStatus (mantém otimização) =====
-  const maybePatchFollowStatus = useCallback(async (arr) => {
-    if (!Array.isArray(arr) || arr.length === 0) return [];
-
-    // se já tem status, retorna
-    if (arr.every(u => 'isFollowing' in u || 'isFollowedByMe' in u || 'isFollowedBack' in u)) {
-      return arr;
-    }
-
-    // patch paralelo (pode limitar concorrência se necessário)
-    const patched = await Promise.all(
-      arr.map(async (u) => {
+  const fetchSearchList = useCallback(
+    async (q) => {
+      // cancela requisição anterior
+      if (searchControllerRef.current) {
         try {
-          const r = await fetch(`${API_BASE_URL}/connections/${userMongoId}/follow-status/${u._id}`);
-          if (!r.ok) return u;
-          const s = await r.json();
-          return { ...u, ...s };
-        } catch {
-          return u;
-        }
-      })
-    );
-    return patched;
-  }, [userMongoId]);
+          searchControllerRef.current.abort();
+        } catch {}
+        searchControllerRef.current = null;
+      }
 
-  // ===== carregar base inicialmente =====
+      if (!q) return [];
+
+      const controller = new AbortController();
+      searchControllerRef.current = controller;
+
+      const url = `${API_BASE_URL}/users/search?q=${encodeURIComponent(q)}&limit=50`;
+
+      try {
+        setSearching(true);
+
+        const opts = { signal: controller.signal };
+        // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
+
+        const res = await fetch(url, opts);
+
+        if (!res.ok) {
+          console.warn('fetchSearchList HTTP', res.status, url);
+          return [];
+        }
+
+        const data = await res.json();
+        const arr = Array.isArray(data) ? data : [];
+        return arr.filter((u) => u._id !== userMongoId);
+      } catch (e) {
+        if (e?.name === 'AbortError') return [];
+        console.warn('fetchSearchList erro', e, url);
+        return [];
+      } finally {
+        setSearching(false);
+        if (searchControllerRef.current === controller) searchControllerRef.current = null;
+      }
+    },
+    [userMongoId /*, authToken*/]
+  );
+
+  // ===== patch follow status (se necessário) =====
+  const maybePatchFollowStatus = useCallback(
+    async (arr) => {
+      if (!Array.isArray(arr) || arr.length === 0) return [];
+
+      if (arr.every((u) => 'isFollowing' in u || 'isFollowedByMe' in u || 'isFollowedBack' in u)) {
+        return arr;
+      }
+
+      const patched = await Promise.all(
+        arr.map(async (u) => {
+          try {
+            const r = await fetch(`${API_BASE_URL}/connections/${userMongoId}/follow-status/${u._id}`);
+            if (!r.ok) return u;
+            const s = await r.json();
+            return { ...u, ...s };
+          } catch {
+            return u;
+          }
+        })
+      );
+      return patched;
+    },
+    [userMongoId]
+  );
+
+  // ===== carregar base =====
   const carregarBase = useCallback(async () => {
     try {
       setLoadingBase(true);
@@ -147,38 +173,40 @@ const SearchFriends = ({ navigation }) => {
     } finally {
       setLoadingBase(false);
       setRefreshing(false);
-      try { setTimeStamp(new Date()); } catch {}
+      try {
+        setTimeStamp(new Date());
+      } catch {}
     }
   }, [fetchBaseList, maybePatchFollowStatus, setTimeStamp]);
 
   useEffect(() => {
     carregarBase();
-    // limpar controller ao desmontar
     return () => {
       if (searchControllerRef.current) {
-        try { searchControllerRef.current.abort(); } catch (e) {}
+        try {
+          searchControllerRef.current.abort();
+        } catch {}
       }
     };
   }, [carregarBase]);
 
-  // ===== debounce do texto de busca (preserva case original) =====
+  // ===== debounce =====
   const [debouncedText, setDebouncedText] = useState('');
   useEffect(() => {
     const t = setTimeout(() => setDebouncedText(textoBusca.trim()), 220);
     return () => clearTimeout(t);
   }, [textoBusca]);
 
-  // ===== quando debounced muda: faz a busca server-side (não bloqueante) =====
+  // ===== executar busca =====
   useEffect(() => {
     let mounted = true;
+
     const doSearch = async () => {
       if (!debouncedText) {
-        // limpa searchResults para voltar a mostrar baseUsuarios
         if (mounted) setSearchResults(null);
         return;
       }
 
-      // dispara busca server-side
       if (mounted) {
         setSearching(true);
         setError(null);
@@ -186,19 +214,17 @@ const SearchFriends = ({ navigation }) => {
 
       const results = await fetchSearchList(debouncedText);
 
-      // se backend retornou nada, tenta fallback local (filtra base)
       let finalResults = results;
-      if ((!results || results.length === 0) && baseUsuarios && baseUsuarios.length > 0) {
-        finalResults = baseUsuarios.filter(u =>
+      if ((!results || results.length === 0) && baseUsuarios?.length) {
+        finalResults = baseUsuarios.filter((u) =>
           (u.nome_completo || '').toLowerCase().includes(debouncedText.toLowerCase())
         );
       }
 
-      // aplica follow-status se necessário
       const withStatus = await maybePatchFollowStatus(finalResults);
 
       if (mounted) {
-        setSearchResults(withStatus); // pode ser [] se nada encontrado
+        setSearchResults(withStatus);
         setSearching(false);
       }
     };
@@ -207,25 +233,25 @@ const SearchFriends = ({ navigation }) => {
 
     return () => {
       mounted = false;
-      // note: fetchSearchList cancelará a requisição via controller
     };
   }, [debouncedText, fetchSearchList, baseUsuarios, maybePatchFollowStatus]);
 
-  // ===== escolher dados a exibir: se searchResults !== null, usar ele; senão baseUsuarios =====
   const usuariosExibir = useMemo(() => {
     return searchResults !== null ? searchResults : baseUsuarios;
   }, [searchResults, baseUsuarios]);
 
-  // ===== atualiza follow estado localmente (optimista) =====
+  // ===== atualiza follow local =====
   const handleFollowChangeLocal = useCallback((userId, isNowFollowing) => {
-    // atualiza baseUsuarios e searchResults se existirem
-    setBaseUsuarios(prev => prev.map(u => u._id === userId ? { ...u, isFollowing: isNowFollowing } : u));
-    setSearchResults(prev => Array.isArray(prev) ? prev.map(u => u._id === userId ? { ...u, isFollowing: isNowFollowing } : u) : prev);
+    setBaseUsuarios((prev) => prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u)));
+    setSearchResults((prev) =>
+      Array.isArray(prev) ? prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u)) : prev
+    );
   }, []);
 
   // ===== render item =====
   const FriendRow = React.memo(({ item }) => {
     const isFollowing = !!item.isFollowing;
+
     return (
       <TouchableOpacity
         style={styles.userItem}
@@ -240,43 +266,50 @@ const SearchFriends = ({ navigation }) => {
         </View>
 
         <View style={styles.userInfo}>
-          <Text style={styles.userName} numberOfLines={1}>{item.nome_completo}</Text>
+          <Text style={styles.userName} numberOfLines={1}>
+            {item.nome_completo}
+          </Text>
 
           <View style={styles.actionsRow}>
             <FollowButton
               targetUserId={item._id}
               value={isFollowing}
-              onChange={(isNowFollowing) => {
-                handleFollowChangeLocal(item._id, isNowFollowing);
-              }}
+              onChange={(isNowFollowing) => handleFollowChangeLocal(item._id, isNowFollowing)}
               onAfterChange={async () => {
-                // opcional: revalida um pouco depois
-                // não bloqueia a tela
-                try { await maybePatchFollowStatus([item]); } catch {}
+                try {
+                  await maybePatchFollowStatus([item]);
+                } catch {}
               }}
-              size="md"
+              size={followSize}
             />
           </View>
         </View>
 
-        <Icon name="chevron-right" size={22} color={theme.label} />
+        <View style={styles.trailing}>
+          <Icon name="chevron-right" size={22} color={theme.label} />
+        </View>
       </TouchableOpacity>
     );
   });
 
-  // ===== Header com campo de busca e spinner inline =====
+  // ===== Header =====
   const Header = (
     <View style={styles.hero}>
       <View style={styles.heroRow}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <TouchableOpacity onPress={handleBack} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Icon name="arrow-back" size={26} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={styles.heroTitle}>Procurar Amigos</Text>
+
+        <Text style={styles.heroTitle} numberOfLines={1}>
+          Procurar Amigos
+        </Text>
+
         <View style={{ width: 26 }} />
       </View>
 
       <View style={styles.searchWrap}>
         <Icon name="search" size={18} color={theme.textSecondary} />
+
         <TextInput
           style={styles.searchInput}
           placeholder="Pesquise pelo nome..."
@@ -284,26 +317,36 @@ const SearchFriends = ({ navigation }) => {
           value={textoBusca}
           onChangeText={setTextoBusca}
           returnKeyType="search"
+          autoCorrect={false}
         />
-        {/* spinner pequeno indicando busca ativa */}
-        {searching ? <ActivityIndicator size="small" color={theme.primary} style={{ marginRight: 8 }} /> : null}
+
+        {searching ? (
+          <ActivityIndicator size="small" color={theme.primary} style={{ marginRight: 8 }} />
+        ) : null}
+
         {!!textoBusca && (
-          <TouchableOpacity onPress={() => { setTextoBusca(''); setSearchResults(null); }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <TouchableOpacity
+            onPress={() => {
+              setTextoBusca('');
+              setSearchResults(null);
+            }}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
             <Icon name="close" size={18} color={theme.textSecondary} />
           </TouchableOpacity>
         )}
       </View>
+
+      {!!error && <Text style={styles.errorTxt}>{error}</Text>}
     </View>
   );
 
   // ===== UI principal =====
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-      <SafeAreaView style={styles.root}>
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         {Header}
 
-        {/* Mostra loading inicial da base sem esconder a tela completamente:
-            mostramos um indicador central se baseUsuarios vazia e carregando */}
         {loadingBase && baseUsuarios.length === 0 ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator size="large" color={theme.primary} />
@@ -314,13 +357,19 @@ const SearchFriends = ({ navigation }) => {
             data={usuariosExibir}
             keyExtractor={(item) => String(item._id)}
             renderItem={({ item }) => <FriendRow item={item} />}
-            contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 24, paddingTop: 12 }}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={[
+              styles.listContent,
+              { paddingBottom: insets.bottom + 24 }, // ✅ evita ficar atrás da navegação do Android
+            ]}
             ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
             ListEmptyComponent={
               <View style={styles.emptyWrap}>
                 <Text style={styles.emptyText}>
                   {searchResults !== null
-                    ? (searching ? 'Buscando...' : 'Nenhum usuário encontrado para sua pesquisa.')
+                    ? searching
+                      ? 'Buscando...'
+                      : 'Nenhum usuário encontrado para sua pesquisa.'
                     : 'Nenhum usuário disponível.'}
                 </Text>
               </View>
@@ -330,11 +379,16 @@ const SearchFriends = ({ navigation }) => {
                 refreshing={refreshing}
                 onRefresh={async () => {
                   setRefreshing(true);
-                  // se houver pesquisa ativa, reexecuta a busca; senão recarrega base
+
                   if (debouncedText) {
-                    // re-run search
                     const results = await fetchSearchList(debouncedText);
-                    const fallback = (results && results.length) ? results : baseUsuarios.filter(u => (u.nome_completo || '').toLowerCase().includes(debouncedText.toLowerCase()));
+                    const fallback =
+                      results && results.length
+                        ? results
+                        : baseUsuarios.filter((u) =>
+                            (u.nome_completo || '').toLowerCase().includes(debouncedText.toLowerCase())
+                          );
+
                     setSearchResults(await maybePatchFollowStatus(fallback));
                     setRefreshing(false);
                   } else {
@@ -349,7 +403,7 @@ const SearchFriends = ({ navigation }) => {
             windowSize={7}
             maxToRenderPerBatch={10}
             updateCellsBatchingPeriod={40}
-            removeClippedSubviews
+            removeClippedSubviews={Platform.OS === 'android'}
           />
         )}
       </SafeAreaView>
@@ -357,15 +411,16 @@ const SearchFriends = ({ navigation }) => {
   );
 };
 
-function mkStyles(t) {
+function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContentWidth }) {
   const onPrimary = '#111827';
+
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: t.bg },
 
     // HERO
     hero: {
       backgroundColor: t.primary,
-      paddingHorizontal: 16,
+      paddingHorizontal: horizontal,
       paddingTop: 12,
       paddingBottom: 12,
       borderBottomWidth: 1,
@@ -375,8 +430,11 @@ function mkStyles(t) {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      gap: 10,
     },
-    heroTitle: { fontSize: 18, fontWeight: '800', color: onPrimary },
+    heroTitle: { flex: 1, textAlign: 'center', fontSize: titleSize, fontWeight: '800', color: onPrimary },
+
+    errorTxt: { marginTop: 8, color: '#DC2626', fontWeight: '700' },
 
     // Busca “pill”
     searchWrap: {
@@ -396,7 +454,15 @@ function mkStyles(t) {
       shadowRadius: 4,
       shadowOffset: { width: 0, height: 2 },
     },
-    searchInput: { flex: 1, color: t.text, paddingVertical: 0, fontSize: 14 },
+    searchInput: { flex: 1, color: t.text, paddingVertical: 0, fontSize: 14, minWidth: 0 },
+
+    listContent: {
+      paddingTop: 12,
+      paddingHorizontal: 12,
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: maxContentWidth, // ✅ tablet
+    },
 
     // Item da lista
     userItem: {
@@ -404,7 +470,7 @@ function mkStyles(t) {
       alignItems: 'center',
       backgroundColor: t.card,
       borderRadius: RADIUS,
-      padding: 12,
+      padding: rowPadding,
       borderWidth: 1,
       borderColor: t.border,
       elevation: ELEV,
@@ -414,9 +480,9 @@ function mkStyles(t) {
       shadowOffset: { width: 0, height: 2 },
     },
     avatarWrap: {
-      width: AVATAR,
-      height: AVATAR,
-      borderRadius: AVATAR / 2,
+      width: avatarSize,
+      height: avatarSize,
+      borderRadius: avatarSize / 2,
       borderWidth: 2,
       borderColor: t.border,
       backgroundColor: t.bg,
@@ -424,14 +490,17 @@ function mkStyles(t) {
       marginRight: 12,
     },
     avatar: { width: '100%', height: '100%' },
-    userInfo: { flex: 1 },
+
+    userInfo: { flex: 1, minWidth: 0 },
     userName: { fontSize: 16, fontWeight: '800', color: t.text },
 
-    actionsRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    actionsRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center' },
+
+    trailing: { marginLeft: 8, alignItems: 'flex-end', justifyContent: 'center' },
 
     // Empty / Loading
-    emptyWrap: { alignItems: 'center', marginTop: 40 },
-    emptyText: { color: t.textSecondary },
+    emptyWrap: { alignItems: 'center', marginTop: 40, paddingHorizontal: 24 },
+    emptyText: { color: t.textSecondary, textAlign: 'center' },
     loadingWrap: {
       flex: 1,
       backgroundColor: t.bg,

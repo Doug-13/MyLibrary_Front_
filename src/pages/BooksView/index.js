@@ -1,3 +1,4 @@
+// BooksView.js
 import React, { useEffect, useState, useContext, useCallback, useMemo } from 'react';
 import {
   View,
@@ -7,10 +8,9 @@ import {
   TextInput,
   TouchableOpacity,
   ScrollView,
-  ActivityIndicator,
   Modal,
-  Pressable,
-  SafeAreaView,
+  SafeAreaView as RNSafeAreaView, // (mantém só pra compat se você quiser usar em algum lugar)
+  StatusBar,
 } from 'react-native';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { RadioButton } from 'react-native-paper';
@@ -19,6 +19,9 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+
+// ✅ SafeArea "de verdade" (para pintar a área do StatusBar)
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -30,6 +33,8 @@ const BooksView = () => {
   const { theme, navTheme } = useContext(ThemeContext);
   const isDark = navTheme.dark;
 
+  const onPrimary = '#111827';
+
   const { bookId } = route.params;
 
   const [bookDetails, setBookDetails] = useState(null);
@@ -38,7 +43,7 @@ const BooksView = () => {
   const [error, setError] = useState(null);
 
   const [currentPage, setCurrentPage] = useState('');
-  const [isLearn, setIsLearn] = useState('não lido'); // string coerente com o resto
+  const [isLearn, setIsLearn] = useState('não lido');
   const [isModalVisible, setModalVisible] = useState(false);
   const [selectedLoanId, setSelectedLoanId] = useState(null);
   const [showFullDescription, setShowFullDescription] = useState(false);
@@ -74,13 +79,13 @@ const BooksView = () => {
     }
   }, [bookId]);
 
-  // Recarrega ao focar e quando timestamp muda
   useFocusEffect(
     React.useCallback(() => {
       fetchBookDetails();
       setShowFullDescription(false);
     }, [fetchBookDetails])
   );
+
   useEffect(() => {
     fetchBookDetails();
   }, [timeStamp, fetchBookDetails]);
@@ -94,6 +99,7 @@ const BooksView = () => {
 
     let statusToSave = isLearn;
     let pageToSave = 0;
+
     if (isLearn === 'Lido') {
       statusToSave = 'Lido';
       pageToSave = parsedPage > 0 ? parsedPage : 0;
@@ -124,6 +130,7 @@ const BooksView = () => {
 
   const handleLoanOrReturn = useCallback(() => {
     if (!bookDetails) return;
+
     if (isBookLoaned) {
       const firstPending = pendingLoans[0];
       if (firstPending) {
@@ -150,9 +157,7 @@ const BooksView = () => {
       if (!response.ok) throw new Error('Erro ao registrar devolução');
 
       setLoanDetails((prev) =>
-        prev.map((loan) =>
-          loan._id === selectedLoanId ? { ...loan, status: 'Devolvido' } : loan
-        )
+        prev.map((loan) => (loan._id === selectedLoanId ? { ...loan, status: 'Devolvido' } : loan))
       );
       setModalVisible(false);
     } catch (error) {
@@ -166,68 +171,92 @@ const BooksView = () => {
     navigation.navigate('EditBooks', { bookId: bookDetails._id });
   }, [bookDetails, navigation]);
 
-  if (loading) {
-    return (
-      <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
-        <LottieView
-          source={require('../../../assets/animation3.json')}
-          autoPlay
-          loop
-          style={{ width: 200, height: 200 }}
-        />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-          Carregando livro, aguarde…
-        </Text>
-      </View>
-    );
-  }
-
-  if (error) {
-    return (
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }]}>
-        <Text style={{ color: theme.error }}>{error}</Text>
-        <TouchableOpacity
-          style={[
-            styles.btn,
-            { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 },
-          ]}
-          onPress={fetchBookDetails}
-        >
-          <Text style={styles.btnText}>Tentar novamente</Text>
-        </TouchableOpacity>
-      </SafeAreaView>
-    );
-  }
-
-  if (!bookDetails) {
-    return (
-      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }]}>
-        <Text style={{ color: theme.textSecondary }}>Nenhum dado do livro.</Text>
-      </SafeAreaView>
-    );
-  }
+  const softTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
+  const coverBg = isDark ? '#1B1B1B' : '#F1F5F9';
 
   const descriptionPreview =
-    bookDetails.description
+    bookDetails?.description
       ? bookDetails.description.length > 300
         ? `${bookDetails.description.substring(0, 300)}…`
         : bookDetails.description
       : 'Sem descrição disponível.';
 
-  const softTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
-  const coverBg  = isDark ? '#1B1B1B' : '#F1F5F9';
+  // ✅ Wrapper padrão: StatusBar amarelo + safe-area top amarelo
+  const ScreenShell = ({ children }) => (
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary }} edges={['top']}>
+      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]} edges={['left', 'right', 'bottom']}>
+        {children}
+      </SafeAreaView>
+    </SafeAreaView>
+  );
+
+  if (loading) {
+    return (
+      <ScreenShell>
+        <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
+          <LottieView
+            source={require('../../../assets/animation3.json')}
+            autoPlay
+            loop
+            style={{ width: 200, height: 200 }}
+          />
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+            Carregando livro, aguarde…
+          </Text>
+        </View>
+      </ScreenShell>
+    );
+  }
+
+  if (error) {
+    return (
+      <ScreenShell>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
+          <Text style={{ color: theme.error }}>{error}</Text>
+          <TouchableOpacity
+            style={[
+              styles.btn,
+              { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 },
+            ]}
+            onPress={fetchBookDetails}
+          >
+            <Text style={styles.btnText}>Tentar novamente</Text>
+          </TouchableOpacity>
+        </View>
+      </ScreenShell>
+    );
+  }
+
+  if (!bookDetails) {
+    return (
+      <ScreenShell>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: theme.textSecondary }}>Nenhum dado do livro.</Text>
+        </View>
+      </ScreenShell>
+    );
+  }
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
+    <ScreenShell>
       {/* AppBar */}
       <View style={[styles.hero, { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' }]}>
         <View style={styles.heroRow}>
-          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Icon name="arrow-back" size={26} color={theme.newText} />
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Icon name="arrow-back" size={26} color={onPrimary} />
           </TouchableOpacity>
-          <Text style={[styles.heroTitle, { color: theme.newText }]}>Detalhes do Livro</Text>
-          <TouchableOpacity onPress={handleEditPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Icon name="edit" size={22} color={theme.newText} />
+
+          <Text style={[styles.heroTitle, { color: onPrimary }]}>Detalhes do Livro</Text>
+
+          <TouchableOpacity
+            onPress={handleEditPress}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Icon name="edit" size={22} color={onPrimary} />
           </TouchableOpacity>
         </View>
       </View>
@@ -246,11 +275,13 @@ const BooksView = () => {
           <Text style={[styles.bookTitle, { color: theme.text }]} numberOfLines={2}>
             {bookDetails.title}
           </Text>
+
           {!!bookDetails.author && (
             <Text style={[styles.bookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
               {bookDetails.author}
             </Text>
           )}
+
           <View style={styles.metaRow}>
             {!!bookDetails.genre && (
               <View style={[styles.chip, { backgroundColor: softTile, borderColor: theme.border }]}>
@@ -260,6 +291,7 @@ const BooksView = () => {
                 </Text>
               </View>
             )}
+
             {!!bookDetails.publisher && (
               <View style={[styles.chip, { backgroundColor: softTile, borderColor: theme.border }]}>
                 <Icon name="apartment" size={14} color={theme.text} />
@@ -277,6 +309,7 @@ const BooksView = () => {
           <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>
             {showFullDescription ? bookDetails.description : descriptionPreview}
           </Text>
+
           {bookDetails.description && bookDetails.description.length > 300 && (
             <TouchableOpacity onPress={() => setShowFullDescription(!showFullDescription)} style={styles.linkBtn}>
               <Text style={[styles.linkBtnText, { color: theme.secondary }]}>
@@ -290,6 +323,7 @@ const BooksView = () => {
         {isBookLoaned && (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Empréstimo (Pendente)</Text>
+
             {pendingLoans.map((loan) => (
               <View key={loan._id} style={styles.loanRow}>
                 <Icon name="person" size={16} color={theme.textSecondary} />
@@ -302,12 +336,20 @@ const BooksView = () => {
                 <Text style={[styles.loanText, { color: theme.textSecondary }]}>
                   Devolução: {new Date(loan.returnDate).toLocaleDateString()}
                 </Text>
+
                 <View style={styles.badgeWarn}>
                   <Text style={styles.badgeWarnTxt}>{loan.status}</Text>
                 </View>
+
                 <TouchableOpacity
-                  style={[styles.btn, { backgroundColor: '#FF9800', borderWidth: 1, borderColor: '#E58D00', marginTop: 8 }]}
-                  onPress={() => { setSelectedLoanId(loan._id); setModalVisible(true); }}
+                  style={[
+                    styles.btn,
+                    { backgroundColor: '#FF9800', borderWidth: 1, borderColor: '#E58D00', marginTop: 8 },
+                  ]}
+                  onPress={() => {
+                    setSelectedLoanId(loan._id);
+                    setModalVisible(true);
+                  }}
                 >
                   <Text style={styles.btnText}>Registrar devolução</Text>
                 </TouchableOpacity>
@@ -319,6 +361,7 @@ const BooksView = () => {
         {/* Card: status de leitura */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Status de leitura</Text>
+
           <View style={styles.radioGroup}>
             {['Lido', 'lendo', 'não lido'].map((opt) => (
               <View key={opt} style={styles.radioItem}>
@@ -356,7 +399,10 @@ const BooksView = () => {
           )}
 
           <TouchableOpacity
-            style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 10 }]}
+            style={[
+              styles.btn,
+              { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 10 },
+            ]}
             onPress={handleUpdateProgress}
           >
             <Text style={styles.btnText}>Atualizar progresso</Text>
@@ -366,17 +412,18 @@ const BooksView = () => {
         <View style={{ height: 80 }} />
       </ScrollView>
 
-      {/* FAB de ação primária (emprestar/devolução) */}
+      {/* FAB */}
       <TouchableOpacity
-        style={[
-          styles.fab,
-          { backgroundColor: theme.primary, borderColor: '#E9CC16' },
-        ]}
+        style={[styles.fab, { backgroundColor: theme.primary, borderColor: '#E9CC16' }]}
         onPress={handleLoanOrReturn}
         activeOpacity={0.9}
       >
-        <Icon name={isBookLoaned ? 'assignment-turned-in' : 'volunteer-activism'} size={22} color="#111827" />
-        <Text style={[styles.fabText, { color: '#111827' }]}>
+        <Icon
+          name={isBookLoaned ? 'assignment-turned-in' : 'volunteer-activism'}
+          size={22}
+          color={onPrimary}
+        />
+        <Text style={[styles.fabText, { color: onPrimary }]}>
           {isBookLoaned ? 'Devolução' : 'Emprestar'}
         </Text>
       </TouchableOpacity>
@@ -391,25 +438,40 @@ const BooksView = () => {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>Confirmar devolução?</Text>
+
             <View style={styles.modalRow}>
-              <TouchableOpacity style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', flex: 1 }]} onPress={handleReturn}>
+              <TouchableOpacity
+                style={[
+                  styles.btn,
+                  { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', flex: 1 },
+                ]}
+                onPress={handleReturn}
+              >
                 <Text style={styles.btnText}>Sim</Text>
               </TouchableOpacity>
+
               <View style={{ width: 10 }} />
-              <TouchableOpacity style={[styles.btn, { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, flex: 1 }]} onPress={() => setModalVisible(false)}>
+
+              <TouchableOpacity
+                style={[
+                  styles.btn,
+                  { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, flex: 1 },
+                ]}
+                onPress={() => setModalVisible(false)}
+              >
                 <Text style={{ fontWeight: '800', color: theme.text }}>Cancelar</Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </ScreenShell>
   );
 };
 
 export default BooksView;
 
-/* ============================ STYLES (deixe no fim) ============================ */
+/* ============================ STYLES ============================ */
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
@@ -529,9 +591,7 @@ const styles = StyleSheet.create({
   fabText: { fontWeight: '800' },
 
   // Loading
-  loadingContainer: {
-    flex: 1, alignItems: 'center', justifyContent: 'center',
-  },
+  loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { marginTop: 10, fontSize: 16, textAlign: 'center', fontWeight: '500' },
 
   // Modal
@@ -541,12 +601,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modalCard: {
-    width: '84%',
-    borderRadius: RADIUS,
-    borderWidth: 1,
-    padding: 16,
-  },
+  modalCard: { width: '84%', borderRadius: RADIUS, borderWidth: 1, padding: 16 },
   modalTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 12 },
   modalRow: { flexDirection: 'row', marginTop: 6 },
 });

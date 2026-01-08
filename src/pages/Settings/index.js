@@ -1,9 +1,21 @@
 // screens/Settings/SettingsScreen.js
 import React, { useEffect, useState, useCallback, useContext, useMemo } from 'react';
-import { SafeAreaView, View, Text, StyleSheet, ScrollView, Pressable, Alert, Platform } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  Alert,
+  Platform,
+  StatusBar,
+  useWindowDimensions,
+} from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNavigation } from '@react-navigation/native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
@@ -18,6 +30,12 @@ const log = (...a) => { if (DEBUG) console.log('[Settings]', ...a); };
 
 export default function SettingsScreen() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
+  const isSmall = width < 360;
+  const sidePad = isSmall ? 12 : 16;
+
   const { signed, userName, userFirstName, userId, logout, user, idFirebase } = useContext(AuthContext);
   const { theme, mode, setMode } = useContext(ThemeContext);
 
@@ -119,7 +137,9 @@ export default function SettingsScreen() {
     await patchPrefs({ theme: next });
   }, [mode, setMode, patchPrefs]);
 
-  const labelTheme = useMemo(() => (mode === 'system' ? 'Acompanhar sistema' : mode === 'light' ? 'Claro' : 'Escuro'), [mode]);
+  const labelTheme = useMemo(() => (
+    mode === 'system' ? 'Acompanhar sistema' : mode === 'light' ? 'Claro' : 'Escuro'
+  ), [mode]);
 
   const profileLabel = useMemo(() => {
     if (!signed) return 'Entrar / Criar conta';
@@ -127,11 +147,12 @@ export default function SettingsScreen() {
     return name;
   }, [signed, userFirstName, userName]);
 
-  const styles = useMemo(() => createStyles(theme, mode), [theme, mode]);
+  const styles = useMemo(() => createStyles(theme, mode, isSmall), [theme, mode, isSmall]);
 
   const Chevron = () => <Icon name="chevron-right" size={22} color={theme.label} />;
   const Divider = () => <View style={styles.divider} />;
   const Card = ({ children }) => <View style={styles.card}>{children}</View>;
+
   const Row = ({ icon, title, subtitle, onPress, trailing, danger }) => (
     <Pressable onPress={onPress} android_ripple={{ color: '#00000010' }} accessibilityRole={onPress ? 'button' : undefined}>
       <View style={styles.row}>
@@ -139,26 +160,64 @@ export default function SettingsScreen() {
           <Icon name={icon} size={22} color={danger ? theme.error : theme.textSecondary} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.rowTitle, danger && { color: theme.error }]}>{title}</Text>
-          {!!subtitle && <Text style={styles.rowSubtitle}>{subtitle}</Text>}
+          <Text style={[styles.rowTitle, danger && { color: theme.error }]} numberOfLines={1}>
+            {title}
+          </Text>
+          {!!subtitle && (
+            <Text style={styles.rowSubtitle} numberOfLines={2}>
+              {subtitle}
+            </Text>
+          )}
         </View>
         <View style={styles.trailing}>{trailing}</View>
       </View>
     </Pressable>
   );
 
+  // ✅ “área” da status bar neutra (branca/tema.bg), sem amarelo
+  const topSpacerH = Platform.OS === 'ios' ? insets.top : 0;
+  const statusBg = theme.bg; // se seu theme.bg for branco/cinza claro, ficará “em branco”
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.hero}>
+    <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <StatusBar
+        barStyle={mode === 'dark' ? 'light-content' : 'dark-content'}
+        backgroundColor={statusBg}     // ✅ Android: pinta a status bar “branca/neutra”
+        translucent={false}
+      />
+
+      {/* ✅ iOS: pinta o fundo do notch/status bar como “branco/neutro” */}
+      {topSpacerH > 0 ? <View style={{ height: topSpacerH, backgroundColor: statusBg }} /> : null}
+
+      {/* HERO */}
+      <View style={[styles.hero, { paddingHorizontal: sidePad }]}>
         <View style={styles.heroRow}>
-          <Icon name="arrow-back" size={26} color={theme.newText} onPress={() => navigation.goBack()} />
-          <Text style={styles.heroTitle}>Configurações</Text>
-          <View style={{ width: 26 }} />
+          <Pressable
+            onPress={() => navigation.goBack()}
+            hitSlop={10}
+            style={[styles.heroIconBtn, styles.backBtn]} // ✅ desce só a seta
+          >
+            <Icon name="arrow-back" size={26} color={theme.newText} />
+          </Pressable>
+
+          <Text style={styles.heroTitle} numberOfLines={1}>Configurações</Text>
+
+          <View style={styles.heroIconBtn} />
         </View>
-        <Text style={styles.heroSubtitle}>Personalize sua experiência no MyLibrary</Text>
+        <Text style={styles.heroSubtitle} numberOfLines={2}>
+          Personalize sua experiência no MyLibrary
+        </Text>
       </View>
 
-      <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={{
+          paddingHorizontal: sidePad,
+          paddingTop: SPACING.md,
+          paddingBottom: Math.max(24, insets.bottom + 24), // ✅ não fica atrás da navegação
+        }}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Conta */}
         <Section title="Conta" styles={styles}>
           <Card>
@@ -175,11 +234,9 @@ export default function SettingsScreen() {
         {/* Preferências */}
         <Section title="Preferências" styles={styles}>
           <Card>
-            {/* Tema */}
             <Row icon="dark-mode" title="Tema" subtitle={labelTheme} onPress={cycleTheme} trailing={<Chevron />} />
             <Divider />
 
-            {/* Notificações → notifications.push */}
             <Row
               icon="notifications-none"
               title="Notificações"
@@ -195,7 +252,6 @@ export default function SettingsScreen() {
             />
             <Divider />
 
-            {/* Visibilidade da biblioteca */}
             <Row
               icon="visibility"
               title="Visibilidade da biblioteca"
@@ -213,7 +269,6 @@ export default function SettingsScreen() {
             />
             <Divider />
 
-            {/* Idioma */}
             <Row
               icon="language"
               title="Idioma"
@@ -232,7 +287,7 @@ export default function SettingsScreen() {
           </Card>
         </Section>
 
-        {/* Dados & Sincronização (locais) */}
+        {/* Dados & Sincronização */}
         <Section title="Dados e sincronização" styles={styles}>
           <Card>
             <Row
@@ -294,6 +349,7 @@ export default function SettingsScreen() {
                 );
               }}
             />
+
             {signed && (
               <>
                 <Divider />
@@ -301,6 +357,7 @@ export default function SettingsScreen() {
                   icon="delete-forever"
                   title="Excluir conta"
                   subtitle="Remove permanentemente seus dados"
+                  danger
                   onPress={() => {
                     Alert.alert('Excluir conta', 'Essa ação é permanente e removerá seus dados. Deseja continuar?', [
                       { text: 'Cancelar', style: 'cancel' },
@@ -309,7 +366,6 @@ export default function SettingsScreen() {
                         style: 'destructive',
                         onPress: async () => {
                           try {
-                            // esta rota espera o _id do Mongo
                             const url = `${API_BASE_URL}/users/id/${userId}`;
                             log('DELETE →', url);
                             const res = await fetch(url, { method: 'DELETE' });
@@ -331,9 +387,8 @@ export default function SettingsScreen() {
           </Card>
         </Section>
 
-        <View style={{ height: 24 }} />
-        <Text style={styles.footerText}>v1.0 • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
-        <View style={{ height: 8 }} />
+        <View style={{ height: 12 }} />
+        <Text style={styles.footerText}>Versão 2026.04.01.8 • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -349,20 +404,41 @@ function Section({ title, styles, children }) {
 }
 
 /* ========== STYLES (fim) ========== */
-function createStyles(theme, mode) {
+function createStyles(theme, mode, isSmall) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: theme.bg },
+
     hero: {
       backgroundColor: theme.primary,
-      paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14,
-      borderBottomWidth: 1, borderBottomColor: '#F6E68B',
+      paddingTop: 14,            // ✅ agora é fixo (sem insets.top)
+      paddingBottom: 14,
+      borderBottomWidth: 1,
+      borderBottomColor: '#F6E68B',
     },
-    heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    heroTitle: { fontSize: 20, fontWeight: '800', color: theme.newText, textAlign: 'center' },
+    heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    heroIconBtn: {
+      width: 38, height: 38, borderRadius: 12,
+      alignItems: 'center', justifyContent: 'center',
+    },
+    heroTitle: {
+      flex: 1,
+      fontSize: isSmall ? 18 : 20,
+      fontWeight: '800',
+      color: theme.newText,
+      textAlign: 'center',
+    },
     heroSubtitle: { marginTop: 4, fontSize: 12, color: theme.newText, textAlign: 'center', opacity: 0.9 },
+
     container: { flex: 1 },
 
-    sectionTitle: { fontSize: 13, fontWeight: '700', color: theme.label, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 },
+    sectionTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.label,
+      textTransform: 'uppercase',
+      letterSpacing: 1,
+      marginBottom: 8,
+    },
 
     card: {
       backgroundColor: theme.card,
@@ -378,7 +454,7 @@ function createStyles(theme, mode) {
       borderColor: theme.border,
     },
 
-    row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 8 },
+    row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 8, minHeight: 56 },
     iconWrap: {
       width: 36,
       height: 36,
@@ -389,6 +465,10 @@ function createStyles(theme, mode) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
       marginRight: 12,
+    },
+    backBtn: {
+      marginTop: Platform.OS === 'android' ? 6 : 8, // ajuste fino
+      transform: [{ translateY: 6 }]
     },
     rowTitle: { fontSize: 16, color: theme.text, fontWeight: '700' },
     rowSubtitle: { fontSize: 12, color: theme.textSecondary, marginTop: 2 },

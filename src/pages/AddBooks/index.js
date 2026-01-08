@@ -2538,16 +2538,28 @@ function makeStyles(theme, isDark, insets, coverHeight) {
       borderWidth: 1,
       borderColor: border,
       borderRadius: 12,
-      overflow: Platform.OS === 'ios' ? 'hidden' : 'visible', // ✅ Android: deixa clicável
       backgroundColor: card,
+
+      // ✅ evita cortar texto
+      minHeight: 56,
+      justifyContent: 'center',
+
+      // mantém isso (Android precisa “visible” pra clicar bem)
+      overflow: Platform.OS === 'ios' ? 'hidden' : 'visible',
     },
 
-    // ✅ iOS precisa de mais altura (senão “parece” que não abre)
     pickerStyle: {
       color: text,
-      height: Platform.OS === 'ios' ? 180 : 48,
       width: '100%',
+
+      // ✅ 48 costuma cortar em alguns devices
+      height: Platform.OS === 'ios' ? 180 : 56,
+      minHeight: Platform.OS === 'ios' ? 180 : 56,
+
+      // ✅ opcional: dá um “tapinha” pra cima em certos aparelhos
+      // transform: [{ translateY: Platform.OS === 'android' ? -1 : 0 }],
     },
+
 
     input: {
       marginTop: 10,

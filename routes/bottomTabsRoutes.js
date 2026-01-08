@@ -1,15 +1,16 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState, memo } from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { View, TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import MainScreen from '../src/pages/MainScreen';
 import ViewProfile from '../src/pages/ViewProfile';
 import ChatScreen from '../src/pages/ChatScreen';
 import FriendsView from '../src/pages/FriendsView';
-import SearchBooks from '../src/pages/SearchBooks';
+// import SearchBooks from '../src/pages/SearchBooks';
 
 import { AuthContext } from '../context/AuthContext.js';
 import { API_BASE_URL } from '../src/config/api.js';
@@ -34,9 +35,16 @@ async function loadReadSet(userId) {
   }
 }
 
-function CustomAddButton({ onPress }) {
+// tela “placeholder” (não renderiza nada)
+const EmptyScreen = memo(() => null);
+
+function CustomAddButton({ onPress, bottomInset }) {
   return (
-    <TouchableOpacity style={styles.customButton} onPress={onPress}>
+    <TouchableOpacity
+      activeOpacity={0.9}
+      style={[styles.customButton, { bottom: 10 + bottomInset }]} // ✅ respeita insets
+      onPress={onPress}
+    >
       <Text style={styles.customButtonText}>+</Text>
     </TouchableOpacity>
   );
@@ -44,6 +52,11 @@ function CustomAddButton({ onPress }) {
 
 function BottomTabsRoutes({ navigation }) {
   const { userMongoId } = useContext(AuthContext);
+  const insets = useSafeAreaInsets();
+
+  // ✅ garante “respiro” mínimo
+  const bottomInset = Math.max(insets.bottom, 8);
+
   const [unreadCount, setUnreadCount] = useState(0);
   const isFetchingRef = useRef(false);
 
@@ -51,15 +64,14 @@ function BottomTabsRoutes({ navigation }) {
     if (!userMongoId || isFetchingRef.current) return;
     isFetchingRef.current = true;
     try {
-      // 1) Busca do backend
-      const res = await fetch(`${API_BASE_URL}/notifications/${userMongoId}/all-friends-notifications`);
+      const res = await fetch(
+        `${API_BASE_URL}/notifications/${userMongoId}/all-friends-notifications`
+      );
       const data = await res.json();
       const list = Array.isArray(data) ? data : [];
 
-      // 2) Lê o cache local de "lidos"
       const readSet = await loadReadSet(userMongoId);
 
-      // 3) Conta apenas as realmente não lidas (descontando as já lidas localmente)
       const count = list.reduce((acc, it) => {
         const isUnread = coerceStatus(it) === 'unread';
         const readLocally = readSet.has(it._id);
@@ -67,34 +79,42 @@ function BottomTabsRoutes({ navigation }) {
       }, 0);
 
       setUnreadCount(count);
-    } catch (e) {
-      // silencioso para não poluir logs
+    } catch {
+      // silencioso
     } finally {
       isFetchingRef.current = false;
     }
   }, [userMongoId]);
 
-  // Atualiza ao montar
   useEffect(() => {
     fetchUnreadCount();
   }, [fetchUnreadCount]);
 
-  // Atualiza quando a navegação muda (troca de abas/telas)
   useEffect(() => {
     const unsubState = navigation.addListener('state', fetchUnreadCount);
     return unsubState;
   }, [navigation, fetchUnreadCount]);
 
-  // Atualiza quando o próprio container ganha foco
   useFocusEffect(
     useCallback(() => {
       fetchUnreadCount();
     }, [fetchUnreadCount])
   );
 
+  // alturas do tab
+  const TAB_BASE_HEIGHT = 60;
+  const TAB_HEIGHT = TAB_BASE_HEIGHT + bottomInset;
+
   return (
     <Tab.Navigator
+      // ✅ força o tab a respeitar a área segura
+      safeAreaInsets={{ bottom: bottomInset }}
       screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarHideOnKeyboard: true,
+        tabBarActiveTintColor: '#f3d00f',
+        tabBarInactiveTintColor: 'gray',
+
         tabBarIcon: ({ color }) => {
           let iconName = 'home';
           if (route.name === 'HomeMainScreen') iconName = 'home';
@@ -106,7 +126,7 @@ function BottomTabsRoutes({ navigation }) {
 
           if (route.name !== 'Chat') return Icon;
 
-          const showDot = unreadCount > 0; // 🔴 some automaticamente quando for 0
+          const showDot = unreadCount > 0;
           return (
             <View style={{ width: 28, height: 28 }}>
               {Icon}
@@ -114,28 +134,38 @@ function BottomTabsRoutes({ navigation }) {
             </View>
           );
         },
+
         tabBarStyle: {
           backgroundColor: '#fff',
           borderTopWidth: 1,
-          borderTopColor: '#ddd',
-          height: 60,
+          borderTopColor: '#E0E0E0',
+
+          // ✅ evita conflito com botões do Android
+          height: TAB_HEIGHT,
+          paddingBottom: bottomInset,
+          paddingTop: 8,
+
+          // se você quer “flutuante”, mantenha absolute MAS com bottom 0
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          elevation: 5,
-          position: 'absolute',
+          shadowOpacity: 0.08,
+          shadowRadius: 6,
+          elevation: 8,
         },
+
         tabBarLabelStyle: {
           fontSize: 12,
-          marginBottom: 5,
+          marginBottom: Platform.OS === 'android' ? 2 : 0,
         },
+
         tabBarIconStyle: {
-          marginTop: 5,
+          marginTop: 2,
         },
-        headerShown: false,
-        tabBarActiveTintColor: '#f3d00f',
-        tabBarInactiveTintColor: 'gray',
       })}
     >
       <Tab.Screen
@@ -149,18 +179,21 @@ function BottomTabsRoutes({ navigation }) {
         component={ChatScreen}
         options={{ title: 'Novidades', tabBarLabel: 'Novidades' }}
         listeners={{
-          // Quando tocar na aba, reconta (útil após ler mensagens no Chat)
           tabPress: () => fetchUnreadCount(),
         }}
       />
 
-      {/* BOTÃO CENTRAL (navega para SearchBooks) */}
+      {/* BOTÃO CENTRAL */}
       <Tab.Screen
         name="AddBookButton"
-        component={ViewProfile}
+        component={EmptyScreen}
         options={{
+          tabBarLabel: '',
           tabBarButton: () => (
-            <CustomAddButton onPress={() => navigation.navigate('SearchBooks')} />
+            <CustomAddButton
+              bottomInset={bottomInset}
+              onPress={() => navigation.navigate('SearchBooks')}
+            />
           ),
         }}
       />
@@ -183,7 +216,6 @@ function BottomTabsRoutes({ navigation }) {
 const styles = StyleSheet.create({
   customButton: {
     position: 'absolute',
-    bottom: 10,
     alignSelf: 'center',
     justifyContent: 'center',
     alignItems: 'center',
@@ -191,11 +223,11 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    elevation: 5,
+    elevation: 10,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.18,
+    shadowRadius: 6,
     zIndex: 10,
   },
   customButtonText: {
@@ -203,7 +235,6 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: 'bold',
   },
-  // 🔴 bolinha vermelha (badge)
   redDot: {
     position: 'absolute',
     right: -2,
@@ -211,7 +242,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#DC2626', // vermelho
+    backgroundColor: '#DC2626',
     borderWidth: 1.5,
     borderColor: '#fff',
   },

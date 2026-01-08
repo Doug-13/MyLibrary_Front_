@@ -56,7 +56,7 @@ export function AuthProvider({ children }) {
   const authLockRef = useRef(false);
 
   // ======== ESTADO =========
-  const [userId, setUserId] = useState('');          // Firebase UID
+  const [userId, setUserId] = useState(''); // Firebase UID
   const [userMongoId, setUserMongoId] = useState(''); // _id Mongo
 
   const [nome_completo, setNomeCompleto] = useState('');
@@ -84,6 +84,23 @@ export function AuthProvider({ children }) {
   });
 
   const [timeStamp, setTimeStamp] = useState('');
+
+  // ======== RECOMMENDATIONS (NOVO) ========
+  const [recommendationsLoading, setRecommendationsLoading] = useState(false);
+  const [recommendationsError, setRecommendationsError] = useState('');
+  const [recommendationsProfile, setRecommendationsProfile] = useState(null);
+  const [recommendations, setRecommendations] = useState([]);
+  const [recommendationsCachedAt, setRecommendationsCachedAt] = useState('');
+
+  // evita chamadas duplicadas simultâneas
+  const recoInFlightRef = useRef(false);
+
+  // cache local em ref para evitar stale closures + evitar refetch desnecessário
+  const recoCacheRef = useRef({
+    items: [],
+    cachedAt: '',
+    profile: null,
+  });
 
   // ========= Setup Google Sign-In =========
   useEffect(() => {
@@ -148,6 +165,7 @@ export function AuthProvider({ children }) {
     try {
       await AsyncStorage.multiRemove(['userToken']);
     } catch { }
+
     setSigned(false);
     setUserId('');
     setUserMongoId('');
@@ -167,6 +185,15 @@ export function AuthProvider({ children }) {
     setTheme('system');
     setLanguage('pt-BR');
     setNotifications({ push: true, email: false, loanRequests: true, returns: true, friends: true });
+
+    // ✅ limpa recomendações
+    setRecommendationsLoading(false);
+    setRecommendationsError('');
+    setRecommendationsProfile(null);
+    setRecommendations([]);
+    setRecommendationsCachedAt('');
+    recoInFlightRef.current = false;
+    recoCacheRef.current = { items: [], cachedAt: '', profile: null };
   }, []);
 
   // ======== API =========
@@ -241,7 +268,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const unsubscribe = auth().onAuthStateChanged(async (firebaseUser) => {
       console.log('[AuthContext] onAuthStateChanged →', !!firebaseUser, firebaseUser?.uid);
-      
+
       // ✅ NOVO: Se auth está travado, ignora a mudança de estado
       if (authLockRef.current) {
         console.log('[AuthContext] ⚠️ Auth travado - ignorando onAuthStateChanged');
@@ -305,6 +332,70 @@ export function AuthProvider({ children }) {
     return unsubscribe;
   }, [applyUserToState, clearState, createOrUpdateGoogleUser, fetchUserByFirebaseId, persistLocalPrefs]);
 
+  // ======== RECOMMENDATIONS: Buscar no backend (NOVO) =========
+  const fetchRecommendations = useCallback(async (mongoId, opts = {}) => {
+    const { force = false } = opts;
+    if (!mongoId) return null;
+
+    // evita spam
+    if (recoInFlightRef.current) return null;
+
+    // cache rápido
+    const cachedItems = recoCacheRef.current?.items || [];
+    if (!force && Array.isArray(cachedItems) && cachedItems.length > 0) {
+      return {
+        profile: recoCacheRef.current.profile,
+        recommendations: cachedItems,
+        cachedAt: recoCacheRef.current.cachedAt,
+      };
+    }
+
+    recoInFlightRef.current = true;
+    setRecommendationsLoading(true);
+    setRecommendationsError('');
+
+    try {
+      const { data } = await axios.get(`/recommendations/user/${mongoId}`);
+
+      const items = Array.isArray(data?.recommendations) ? data.recommendations : [];
+      const profile = data?.profile ?? null;
+      const cachedAt = data?.cachedAt ?? '';
+
+      setRecommendations(items);
+      setRecommendationsProfile(profile);
+      setRecommendationsCachedAt(cachedAt);
+
+      recoCacheRef.current = { items, profile, cachedAt };
+
+      return data;
+    } catch (e) {
+      const status = e?.response?.status;
+      console.log('[AuthContext] fetchRecommendations erro:', status, e?.message);
+
+      setRecommendationsError(status ? `Erro ${status} ao buscar recomendações` : 'Erro ao buscar recomendações');
+      setRecommendations([]);
+      setRecommendationsProfile(null);
+      setRecommendationsCachedAt('');
+      recoCacheRef.current = { items: [], profile: null, cachedAt: '' };
+
+      return null;
+    } finally {
+      setRecommendationsLoading(false);
+      recoInFlightRef.current = false;
+    }
+  }, []);
+
+  const refreshRecommendations = useCallback(async () => {
+    if (!userMongoId) return null;
+    return fetchRecommendations(userMongoId, { force: true });
+  }, [fetchRecommendations, userMongoId]);
+
+  // dispara automaticamente após login/carregar userMongoId
+  useEffect(() => {
+    if (!signed || !userMongoId) return;
+    fetchRecommendations(userMongoId).catch(() => {});
+  }, [signed, userMongoId, fetchRecommendations]);
+
   // ======== Ações de Login =========
   const signIn = async (email, pass) => {
     setLoading(true);
@@ -356,6 +447,10 @@ export function AuthProvider({ children }) {
     const updated = await patchUser(userMongoId, partial);
     applyUserToState(updated);
     setTimeStamp(String(Date.now()));
+
+    // se o perfil mudou, pode atualizar recomendações (opcional)
+    // refreshRecommendations().catch(() => {});
+
     return updated;
   }, [applyUserToState, patchUser, userMongoId]);
 
@@ -425,6 +520,14 @@ export function AuthProvider({ children }) {
     notifications,
     timeStamp,
 
+    // 🔥 recommendations (NOVO)
+    recommendations,
+    recommendationsProfile,
+    recommendationsCachedAt,
+    recommendationsLoading,
+    recommendationsError,
+    refreshRecommendations,
+
     signIn,
     register, // ✅ NOVO
     signInWithGoogle,
@@ -461,16 +564,45 @@ export function AuthProvider({ children }) {
     // alias
     updateUser: updateProfile,
   }), [
-    signed, loading,
-    userId, userMongoId,
-    nome_completo, primeiro_nome, username, email, telefone, foto_perfil,
-    endereco, data_nascimento, sobremim, generos_favoritos,
-    cod_usuario, data_cadastro, visibilidade_biblioteca,
-    theme, language, notifications,
+    signed,
+    loading,
+    userId,
+    userMongoId,
+    nome_completo,
+    primeiro_nome,
+    username,
+    email,
+    telefone,
+    foto_perfil,
+    endereco,
+    data_nascimento,
+    sobremim,
+    generos_favoritos,
+    cod_usuario,
+    data_cadastro,
+    visibilidade_biblioteca,
+    theme,
+    language,
+    notifications,
     timeStamp,
-    signIn, register, signInWithGoogle, logout, updateSettings,
-    updateProfile, toggleNotification, refreshUser,
-    lockAuth, unlockAuth,
+
+    recommendations,
+    recommendationsProfile,
+    recommendationsCachedAt,
+    recommendationsLoading,
+    recommendationsError,
+    refreshRecommendations,
+
+    signIn,
+    register,
+    signInWithGoogle,
+    logout,
+    updateSettings,
+    updateProfile,
+    toggleNotification,
+    refreshUser,
+    lockAuth,
+    unlockAuth,
   ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

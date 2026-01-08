@@ -114,3 +114,8 @@ To learn more about React Native, take a look at the following resources:
  - Ajuste lupa tela de amigos;
  - Ajuste scroll último amigo;  
  - 
+
+ # Versão 2026.04.01.6 - 03/01/2026
+ - Adição de indicações de livros;
+ - Adição de lidos e não lidos;
+ 

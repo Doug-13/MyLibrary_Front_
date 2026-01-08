@@ -1,7 +1,5 @@
-
 import React, { useState, useContext, useEffect, useMemo } from 'react';
 import {
-  SafeAreaView,
   View,
   Text,
   Image,
@@ -10,6 +8,9 @@ import {
   TouchableOpacity,
   Alert,
   Pressable,
+  StatusBar,
+  useWindowDimensions,
+  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import axios from 'axios';
@@ -17,9 +18,13 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { useNavigation } from '@react-navigation/native';
 import { API_BASE_URL } from '../../config/api.js';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const RADIUS = 12;
 const ELEV = 2;
+
+// altura “aproximada” do footer (para dar espaço no ScrollView)
+const FOOTER_BASE_HEIGHT = 72;
 
 export default function BookDetailsFriends({ route }) {
   const navigation = useNavigation();
@@ -28,13 +33,17 @@ export default function BookDetailsFriends({ route }) {
   const { theme, navTheme } = useContext(ThemeContext);
   const isDark = navTheme.dark;
 
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+
   const [loanRequested, setLoanRequested] = useState(false);
   const [isRequesting, setIsRequesting] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
 
   const bookId = book?._id || book?.id;
-  const backFriendId =
-    route.params?.friendId || book?.friendId || book?.ownerId || null;
+  const backFriendId = route.params?.friendId || book?.friendId || book?.ownerId || null;
+
+  const barStyle = navTheme.dark ? 'light-content' : 'dark-content';
 
   const coverUri = useMemo(() => {
     const candidate =
@@ -51,9 +60,7 @@ export default function BookDetailsFriends({ route }) {
     return (candidate && String(candidate).trim()) || null;
   }, [book]);
 
-  const imageSource = coverUri
-    ? { uri: coverUri }
-    : require('../../../assets/noImageAvailable.jpg');
+  const imageSource = coverUri ? { uri: coverUri } : require('../../../assets/noImageAvailable.jpg');
 
   useEffect(() => {
     setLoanRequested(false);
@@ -104,45 +111,77 @@ export default function BookDetailsFriends({ route }) {
   const neutralTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
   const coverBg = isDark ? '#1B1B1B' : '#F1F5F9';
 
+  // ✅ capa responsiva (limites)
+  // ✅ menor (bom para a maioria dos aparelhos)
+  const coverW = Math.min(240, Math.max(130, Math.floor(width * 0.46)));
+
+
+
+
+  // ✅ padding do conteúdo para NÃO ficar por trás do footer + navbar
+  const scrollPadBottom = FOOTER_BASE_HEIGHT + insets.bottom + 20;
+
+  // ✅ padding do footer respeitando safe area (android navbar / iPhone)
+  const footerPadBottom = 12 + insets.bottom;
+
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]}>
+    <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]} edges={['top', 'bottom']}>
+      <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
+
       {/* AppBar */}
       <View
         style={[
           styles.appbar,
-          { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' },
+          {
+            backgroundColor: theme.primary,
+            borderBottomColor: '#F6E68B',
+            paddingLeft: 12 + insets.left,
+            paddingRight: 12 + insets.right,
+          },
         ]}
       >
         <TouchableOpacity
           onPress={() => {
-            if (backFriendId) {
-              navigation.navigate('FriendsProfile', { friendId: backFriendId });
-            } else {
-              navigation.goBack();
-            }
+            if (backFriendId) navigation.navigate('FriendsProfile', { friendId: backFriendId });
+            else navigation.goBack();
           }}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Icon name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
+
         <Text style={[styles.appbarTitle, { color: theme.text }]} numberOfLines={1}>
           {book?.title || 'Detalhes'}
         </Text>
+
         <View style={{ width: 24 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={[styles.scroll, { paddingBottom: scrollPadBottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Card Capa + título */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.border },
-          ]}
-        >
-          <Image source={imageSource} style={[styles.cover, { backgroundColor: coverBg }]} />
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View style={styles.coverWrap}>
+            <Image
+              source={imageSource}
+              style={[
+                styles.cover,
+                {
+                  width: coverW,
+                  maxHeight: 260, // ✅ limita altura
+                  backgroundColor: coverBg,
+                },
+              ]}
+            />
+
+          </View>
+
           <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
             {book?.title || 'Título não informado'}
           </Text>
+
           {!!book?.author && (
             <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={1}>
               por {book.author}
@@ -154,7 +193,11 @@ export default function BookDetailsFriends({ route }) {
             <View
               style={[
                 styles.badge,
-                { backgroundColor: neutralTile, borderWidth: 1, borderColor: theme.border },
+                {
+                  backgroundColor: neutralTile,
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
               ]}
             >
               <Icon name="category" size={14} color={theme.text} />
@@ -162,6 +205,7 @@ export default function BookDetailsFriends({ route }) {
                 {book?.genre || 'Gênero não informado'}
               </Text>
             </View>
+
             <View style={[styles.badge, statusStyle]}>
               <Icon
                 name={book?.status === 'available' ? 'check-circle' : 'block'}
@@ -176,18 +220,13 @@ export default function BookDetailsFriends({ route }) {
         </View>
 
         {/* Descrição */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.border },
-          ]}
-        >
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Descrição</Text>
           <Text style={[styles.desc, { color: theme.textSecondary }]}>
             {isExpanded ? descriptionText : shortDesc}
           </Text>
           {descriptionText.length > 160 && (
-            <Pressable onPress={() => setIsExpanded((v) => !v)}>
+            <Pressable onPress={() => setIsExpanded((v) => !v)} hitSlop={8}>
               <Text style={[styles.readMore, { color: theme.secondary }]}>
                 {isExpanded ? 'Ler menos' : 'Ler mais'}
               </Text>
@@ -196,12 +235,7 @@ export default function BookDetailsFriends({ route }) {
         </View>
 
         {/* Empréstimos */}
-        <View
-          style={[
-            styles.card,
-            { backgroundColor: theme.card, borderColor: theme.border },
-          ]}
-        >
+        <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Empréstimos</Text>
           <Text style={[styles.infoText, { color: theme.text }]}>
             {Number.isFinite(book?.loans)
@@ -209,15 +243,19 @@ export default function BookDetailsFriends({ route }) {
               : 'Nenhum empréstimo registrado.'}
           </Text>
         </View>
-
-        <View style={{ height: 84 }} />
       </ScrollView>
 
-      {/* Barra inferior fixa */}
+      {/* Barra inferior fixa (safe-area aware) */}
       <View
         style={[
           styles.footerBar,
-          { backgroundColor: theme.card, borderTopColor: theme.border },
+          {
+            backgroundColor: theme.card,
+            borderTopColor: theme.border,
+            paddingBottom: footerPadBottom,
+            paddingLeft: 12 + insets.left,
+            paddingRight: 12 + insets.right,
+          },
         ]}
       >
         <TouchableOpacity
@@ -230,13 +268,13 @@ export default function BookDetailsFriends({ route }) {
           disabled={loanRequested || isRequesting}
           activeOpacity={0.9}
         >
-          {isRequesting ? (
-            <Text style={styles.primaryBtnTxt}>Enviando…</Text>
-          ) : loanRequested ? (
-            <Text style={styles.primaryBtnTxt}>Solicitação enviada!</Text>
-          ) : (
-            <Text style={styles.primaryBtnTxt}>Me empresta?</Text>
-          )}
+          <Text style={styles.primaryBtnTxt}>
+            {isRequesting
+              ? 'Enviando…'
+              : loanRequested
+                ? 'Solicitação enviada!'
+                : 'Me empresta?'}
+          </Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
@@ -251,7 +289,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
@@ -271,17 +308,26 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
   },
 
+  coverWrap: { alignItems: 'center' },
+
+  // ✅ responsivo: width vem do componente; height via aspectRatio
   cover: {
-    width: '60%',
-    height: 280,
+    aspectRatio: 2 / 3,
     borderRadius: 10,
-    alignSelf: 'center',
     resizeMode: 'cover',
   },
+
   title: { fontSize: 20, fontWeight: '800', textAlign: 'center', marginTop: 10 },
   subtitle: { fontSize: 14, textAlign: 'center', marginTop: 2 },
 
-  badgeRow: { flexDirection: 'row', gap: 8, marginTop: 10, justifyContent: 'center' },
+  // ✅ wrap para telas pequenas
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+    justifyContent: 'center',
+  },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -289,8 +335,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,
+    maxWidth: '100%',
   },
-  badgeTxt: { fontSize: 12, fontWeight: '700' },
+  badgeTxt: { fontSize: 12, fontWeight: '700', maxWidth: 220 },
 
   sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: 8 },
   desc: { fontSize: 14, lineHeight: 20 },
@@ -300,10 +347,20 @@ const styles = StyleSheet.create({
 
   footerBar: {
     position: 'absolute',
-    left: 0, right: 0, bottom: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     borderTopWidth: 1,
-    padding: 12,
+    paddingTop: 12,
+    paddingHorizontal: 12,
+    // sombra para “separar” do conteúdo
+    elevation: 8,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: -2 },
   },
+
   primaryBtn: {
     borderRadius: 12,
     paddingVertical: 12,

@@ -1,3 +1,4 @@
+// screens/FriendsView/index.js
 import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
 import {
   View,
@@ -12,6 +13,7 @@ import {
   TouchableWithoutFeedback,
   FlatList,
   StatusBar,
+  useWindowDimensions,
 } from 'react-native';
 import { Card } from 'react-native-paper';
 import { AuthContext } from '../../../context/AuthContext.js';
@@ -20,13 +22,24 @@ import { useNavigation } from '@react-navigation/native';
 import { TabView, TabBar } from 'react-native-tab-view';
 import LottieView from 'lottie-react-native';
 import { API_BASE_URL } from '../../config/api.js';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import FollowButton from '../../components/FolowButton.js';
 
+// ✅ Para levantar o FAB acima do Bottom Tab
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
+
 const RADIUS = 12;
 const ELEV = 2;
-const AVATAR = 50;
+
+// Hook “seguro” (não quebra se a tela não estiver dentro de BottomTabs)
+function useMaybeTabBarHeight() {
+  try {
+    return useBottomTabBarHeight();
+  } catch {
+    return 0;
+  }
+}
 
 const FriendsView = () => {
   const [friends, setFriends] = useState([]);
@@ -46,11 +59,28 @@ const FriendsView = () => {
   const { userMongoId, timeStamp } = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
   const barStyle = navTheme.dark ? 'light-content' : 'dark-content';
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
   const navigation = useNavigation();
 
-  // Rotas base (sem números)
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = useMaybeTabBarHeight();
+  const { width } = useWindowDimensions();
+
+  const isSmall = width < 360;
+  const isTablet = width >= 768;
+
+  const AVATAR = isSmall ? 44 : isTablet ? 56 : 50;
+  const FAB_SIZE = isSmall ? 52 : isTablet ? 64 : 56;
+
+  // ✅ Se existe BottomTab, use a altura dele. Se não, use o safe-area bottom.
+  const baseBottom = tabBarHeight > 0 ? tabBarHeight : insets.bottom;
+  const fabBottom = baseBottom + 16;
+
+  const styles = useMemo(
+    () => createStyles(theme, { isSmall, isTablet, AVATAR, FAB_SIZE }),
+    [theme, isSmall, isTablet, AVATAR, FAB_SIZE]
+  );
+
+  // Rotas base
   const baseRoutes = useMemo(
     () => [
       { key: 'friends', title: 'Amigos' },
@@ -59,12 +89,12 @@ const FriendsView = () => {
     ],
     []
   );
-  // Rotas dinâmicas (títulos com contagem)
+
+  // Rotas dinâmicas
   const [routes, setRoutes] = useState(baseRoutes);
 
-  const handleAddBook = () => navigation.navigate('SearchFriends');
+  const handleAddFriend = () => navigation.navigate('SearchFriends');
 
-  // Helpers
   const removeDuplicatesById = useCallback((arr, keyPath) => {
     const seen = new Set();
     return (arr ?? []).filter((item) => {
@@ -75,7 +105,6 @@ const FriendsView = () => {
     });
   }, []);
 
-  // Totais reais (independentes da busca)
   const totals = useMemo(() => {
     const uniq = (arr) => removeDuplicatesById(arr ?? [], 'user._id');
     const len = (arr) => Number(uniq(arr).length || 0);
@@ -86,7 +115,6 @@ const FriendsView = () => {
     };
   }, [friends, followers, following, removeDuplicatesById]);
 
-  // Atualiza os títulos com (n)
   useEffect(() => {
     setRoutes([
       { key: 'friends', title: `Amigos (${totals.friends})` },
@@ -95,7 +123,6 @@ const FriendsView = () => {
     ]);
   }, [totals.friends, totals.followers, totals.following]);
 
-  // Fetch
   const fetchData = useCallback(async () => {
     if (!userMongoId) return;
     setLoading(true);
@@ -105,9 +132,7 @@ const FriendsView = () => {
 
       const followersData = (data ?? []).filter((it) => it?.user?.isFollowedByMe);
       const followingData = (data ?? []).filter((it) => it?.user?.isFollowing);
-      const friendsData = (data ?? []).filter(
-        (it) => it?.user?.isFollowedByMe && it?.user?.isFollowing
-      );
+      const friendsData = (data ?? []).filter((it) => it?.user?.isFollowedByMe && it?.user?.isFollowing);
 
       setFollowers(followersData);
       setFollowing(followingData);
@@ -130,7 +155,6 @@ const FriendsView = () => {
     fetchData();
   }, [fetchData, timeStamp]);
 
-  // Search filter
   useEffect(() => {
     const q = searchText.trim().toLowerCase();
     const norm = (s) => (s || '').toLowerCase();
@@ -140,7 +164,6 @@ const FriendsView = () => {
     setFilteredFriends((friends ?? []).filter((f) => norm(f?.user?.nome_completo).includes(q)));
   }, [searchText, followers, following, friends]);
 
-  // Render item
   const renderUserCard = useCallback(
     ({ item }) => {
       const u = item?.user;
@@ -160,8 +183,8 @@ const FriendsView = () => {
         u.visibilidade_biblioteca === 'public'
           ? styles.publicLibrary
           : u.visibilidade_biblioteca === 'private'
-            ? styles.privateLibrary
-            : styles.friendsLibrary;
+          ? styles.privateLibrary
+          : styles.friendsLibrary;
 
       return (
         <TouchableOpacity onPress={onPress} activeOpacity={0.9}>
@@ -169,9 +192,7 @@ const FriendsView = () => {
             <View style={styles.friendInfo}>
               <View style={styles.avatarWrap}>
                 <Image
-                  source={
-                    u.foto_perfil ? { uri: u.foto_perfil } : require('../../../assets/logo_Preto.png')
-                  }
+                  source={u.foto_perfil ? { uri: u.foto_perfil } : require('../../../assets/logo_Preto.png')}
                   style={styles.friendImage}
                 />
               </View>
@@ -189,29 +210,26 @@ const FriendsView = () => {
                   {u.visibilidade_biblioteca === 'public'
                     ? 'Aberto ao Público'
                     : u.visibilidade_biblioteca === 'private'
-                      ? 'Esta biblioteca é privada.'
-                      : 'Visível para amigos'}
+                    ? 'Esta biblioteca é privada.'
+                    : 'Visível para amigos'}
                 </Text>
               </View>
 
               <FollowButton
                 targetUserId={u._id}
                 value={!!followingMap[u._id]}
-                onChange={(isFollowing) => {
-                  setFollowingMap((prev) => ({ ...prev, [u._id]: isFollowing }));
-                }}
+                onChange={(isFollowing) => setFollowingMap((prev) => ({ ...prev, [u._id]: isFollowing }))}
                 onAfterChange={fetchData}
-                size="md"
+                size={isSmall ? 'sm' : 'md'}
               />
             </View>
           </Card>
         </TouchableOpacity>
       );
     },
-    [navigation, styles, followingMap, fetchData]
+    [navigation, styles, followingMap, fetchData, isSmall]
   );
 
-  // Lista
   const renderList = useCallback(
     (data, type) => {
       const uniqueData = removeDuplicatesById(data, 'user._id');
@@ -243,26 +261,31 @@ const FriendsView = () => {
               {type === 'friends'
                 ? 'Você ainda não tem amigos.'
                 : type === 'followers'
-                  ? 'Você ainda não tem seguidores.'
-                  : 'Você ainda não está seguindo ninguém.'}
+                ? 'Você ainda não tem seguidores.'
+                : 'Você ainda não está seguindo ninguém.'}
             </Text>
           </View>
         );
       }
 
+      // ✅ paddingBottom dinâmico pra nada ficar escondido pelo FAB/TabBar
+      const listBottomPad = fabBottom + FAB_SIZE + 16;
+
       return (
-        <SafeAreaView style={{ flex: 1 }}>
-          <FlatList
-            data={uniqueData}
-            keyExtractor={(it, i) => `${type}-${it?.user?._id ?? i}`}
-            contentContainerStyle={{ paddingBottom: 120, paddingHorizontal: 12, paddingTop: 8 }}
-            renderItem={({ item }) => renderUserCard({ item, type })}
-            showsVerticalScrollIndicator={false}
-          />
-        </SafeAreaView>
+        <FlatList
+          data={uniqueData}
+          keyExtractor={(it, i) => `${type}-${it?.user?._id ?? i}`}
+          contentContainerStyle={[
+            styles.listContent,
+            { paddingBottom: listBottomPad },
+          ]}
+          renderItem={({ item }) => renderUserCard({ item, type })}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        />
       );
     },
-    [removeDuplicatesById, renderUserCard, styles, loading]
+    [removeDuplicatesById, renderUserCard, styles, loading, fabBottom, FAB_SIZE]
   );
 
   const renderScene = useCallback(
@@ -282,79 +305,110 @@ const FriendsView = () => {
   );
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={{ flex: 1 }}>
-          {/* Search */}
-          <View style={styles.searchWrap}>
-            <Icon name="search" size={18} color={theme.textSecondary} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Pesquise pelo nome..."
-              placeholderTextColor={theme.label}
-              value={searchText}
-              onChangeText={setSearchText}
-              returnKeyType="search"
-            />
-            {!!searchText && (
-              <TouchableOpacity
-                onPress={() => setSearchText('')}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              >
-                <Icon name="close" size={18} color={theme.textSecondary} />
-              </TouchableOpacity>
-            )}
-          </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top', 'bottom']}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
 
-          {/* FAB */}
-          <TouchableOpacity style={styles.fab} onPress={handleAddBook} activeOpacity={0.9}>
-            <Icon name="person-add-alt-1" size={24} color={theme.newText} />
-          </TouchableOpacity>
-
-          {/* Tabs */}
-          <TabView
-            navigationState={{ index, routes }}
-            renderScene={renderScene}
-            onIndexChange={setIndex}
-            renderTabBar={(props) => (
-              <TabBar
-                {...props}
-                scrollEnabled={false}
-                style={styles.tabBar}
-                indicatorStyle={styles.indicator}     // << mantém
-                tabStyle={styles.tabStyle}
-                // 🔵 Diferencie as cores: ativo vs inativo
-                activeColor={theme.text}              // texto ativo mais escuro/forte
-                inactiveColor={theme.newText}         // texto inativo
-                pressColor="transparent"
-                renderLabel={({ route, focused, color }) => (
-                  <Text style={[styles.tabLabel, focused && { fontWeight: '900' }, { color }]} numberOfLines={1}>
-                    {route.title}
-                  </Text>
-                )}
-
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+          <View style={{ flex: 1 }}>
+            {/* Search */}
+            <View style={styles.searchWrap}>
+              <Icon name="search" size={18} color={theme.textSecondary} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Pesquise pelo nome..."
+                placeholderTextColor={theme.label}
+                value={searchText}
+                onChangeText={setSearchText}
+                returnKeyType="search"
               />
-            )}
-          />
-        </View>
-      </TouchableWithoutFeedback>
-    </KeyboardAvoidingView>
+              {!!searchText && (
+                <TouchableOpacity
+                  onPress={() => setSearchText('')}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Icon name="close" size={18} color={theme.textSecondary} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Tabs */}
+            <TabView
+              navigationState={{ index, routes }}
+              renderScene={renderScene}
+              onIndexChange={setIndex}
+              renderTabBar={(props) => (
+                <TabBar
+                  {...props}
+                  // ✅ em telas pequenas, deixa o TabBar scrollável pra não cortar label
+                  scrollEnabled={isSmall}
+                  style={styles.tabBar}
+                  indicatorStyle={styles.indicator}
+                  tabStyle={styles.tabStyle}
+                  activeColor={theme.text}
+                  inactiveColor={theme.newText}
+                  pressColor="transparent"
+                  renderLabel={({ route, focused, color }) => (
+                    <Text
+                      style={[
+                        styles.tabLabel,
+                        focused && { fontWeight: '900' },
+                        { color },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {route.title}
+                    </Text>
+                  )}
+                />
+              )}
+            />
+
+            {/* ✅ FAB: renderizado POR ÚLTIMO para ficar em cima de tudo */}
+            <TouchableOpacity
+              style={[
+                styles.fab,
+                {
+                  bottom: fabBottom,
+                  right: 16,
+                  width: FAB_SIZE,
+                  height: FAB_SIZE,
+                  borderRadius: FAB_SIZE / 2,
+                  zIndex: 999,
+                  elevation: 999, // Android
+                },
+              ]}
+              onPress={handleAddFriend}
+              activeOpacity={0.9}
+            >
+              <Icon name="person-add-alt-1" size={24} color={theme.newText} />
+            </TouchableOpacity>
+          </View>
+        </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 };
 
-const createStyles = (theme) =>
-  StyleSheet.create({
+const createStyles = (theme, opts) => {
+  const { isSmall, isTablet, AVATAR, FAB_SIZE } = opts;
+
+  const labelSize = isSmall ? 12 : isTablet ? 14 : 13;
+  const nameSize = isSmall ? 14 : isTablet ? 17 : 16;
+  const cardPadV = isSmall ? 10 : isTablet ? 14 : 12;
+  const cardPadH = isSmall ? 10 : isTablet ? 14 : 12;
+
+  return StyleSheet.create({
     // Search
     searchWrap: {
       marginHorizontal: 12,
       marginTop: 10,
       marginBottom: 6,
       paddingHorizontal: 12,
-      paddingVertical: 10,
+      paddingVertical: isSmall ? 9 : 10,
       backgroundColor: theme.card,
       borderRadius: 999,
       borderWidth: 1,
@@ -372,26 +426,36 @@ const createStyles = (theme) =>
       flex: 1,
       color: theme.text,
       paddingVertical: 0,
-      fontSize: 14,
+      fontSize: isSmall ? 13 : 14,
     },
 
     // TabBar
     tabBar: {
-      backgroundColor: theme.primary,       // amarelo
+      backgroundColor: theme.primary,
       borderBottomWidth: 3,
       borderBottomColor: '#121212',
       elevation: 0,
     },
-
     indicator: {
-      // 🔵 Indicador bem visível
-      backgroundColor: theme.newText ?? '#121212',  // azul vibrante
-      height: 2.5,                                      // mais espesso
+      backgroundColor: theme.newText ?? '#121212',
+      height: 2.5,
       borderRadius: 4,
-      // Remova as margens para ocupar a aba inteira
-      // marginHorizontal: 16,                        // ❌ remova esta linha
     },
-    tabStyle: { flex: 1 },
+    tabStyle: {
+      // ✅ quando scrollEnabled=true, deixe largura mais “auto”
+      width: isSmall ? 'auto' : undefined,
+      paddingHorizontal: isSmall ? 14 : 10,
+    },
+    tabLabel: {
+      fontSize: labelSize,
+    },
+
+    // Lista
+    listContent: {
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      // paddingBottom é dinâmico no renderList
+    },
 
     // Cards de usuário
     friendCard: {
@@ -399,8 +463,8 @@ const createStyles = (theme) =>
       borderRadius: RADIUS,
       borderWidth: 1,
       borderColor: theme.border,
-      paddingVertical: 12,
-      paddingHorizontal: 12,
+      paddingVertical: cardPadV,
+      paddingHorizontal: cardPadH,
       marginBottom: 10,
       elevation: ELEV,
       shadowColor: '#000',
@@ -419,11 +483,11 @@ const createStyles = (theme) =>
       overflow: 'hidden',
     },
     friendImage: { width: '100%', height: '100%' },
-    friendDetails: { flex: 1 },
-    friendName: { fontSize: 16, fontWeight: '800', color: theme.text },
-    friendEmail: { fontSize: 12, color: theme.textSecondary, marginTop: 2 },
+    friendDetails: { flex: 1, minWidth: 0 }, // ✅ evita cortar layout em telas pequenas
+    friendName: { fontSize: nameSize, fontWeight: '800', color: theme.text },
+    friendEmail: { fontSize: isSmall ? 11 : 12, color: theme.textSecondary, marginTop: 2 },
 
-    friendVisibility: { fontSize: 12, marginTop: 6 },
+    friendVisibility: { fontSize: isSmall ? 11 : 12, marginTop: 6 },
     publicLibrary: { color: theme.success ?? '#28A745', fontStyle: 'italic' },
     privateLibrary: { color: theme.error, fontStyle: 'italic' },
     friendsLibrary: { color: '#FF9800', fontStyle: 'italic' },
@@ -435,23 +499,18 @@ const createStyles = (theme) =>
     // FAB
     fab: {
       position: 'absolute',
-      bottom: 70,
-      right: 20,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      // bottom e right dinâmicos no JSX
       backgroundColor: theme.primary,
       alignItems: 'center',
       justifyContent: 'center',
       borderWidth: 1,
       borderColor: '#E9CC16',
-      zIndex: 10,
-      elevation: ELEV,
       shadowColor: '#000',
       shadowOpacity: 0.06,
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 4 },
     },
   });
+};
 
 export default FriendsView;
