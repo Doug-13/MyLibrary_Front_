@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   Text,
   InteractionManager,
-  SafeAreaView,
   Platform,
   useWindowDimensions,
   KeyboardAvoidingView,
+  StatusBar,
 } from 'react-native';
 import { TextInput, Button } from 'react-native-paper';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -24,6 +24,9 @@ import { API_BASE_URL } from '../../config/api.js';
 import ImagePicker from 'react-native-image-crop-picker';
 import storage from '@react-native-firebase/storage';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+
+// ✅ safe area de verdade
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ✅ tema
 import { ThemeContext } from '../../../context/ThemeContext.js';
@@ -66,7 +69,11 @@ const birthDateToISO = (d) => {
 
 // ---------- Subcomponentes ----------
 const Chip = memo(({ label, selected, onPress, icon, iconColor, selectedIconColor, styles }) => (
-  <TouchableOpacity onPress={onPress} style={[styles.chip, selected && styles.chipActive]} activeOpacity={0.9}>
+  <TouchableOpacity
+    onPress={onPress}
+    style={[styles.chip, selected && styles.chipActive]}
+    activeOpacity={0.9}
+  >
     {icon ? (
       <Ionicons
         name={icon}
@@ -95,6 +102,8 @@ const Section = ({ title, children, right, styles }) => (
 
 export default function ProfileEditScreen() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+
   const { userMongoId, user, updateUser, setTimeStamp } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
 
@@ -104,15 +113,18 @@ export default function ProfileEditScreen() {
   const isTablet = width >= 768;
 
   const onPrimary = '#111827';
-  const styles = useMemo(() => mkStyles(theme, onPrimary, { width, height, isSmall, isTablet }), [
-    theme,
-    width,
-    height,
-    isSmall,
-    isTablet,
-  ]);
 
-  const { control, handleSubmit, setValue, formState: { errors } } = useForm({
+  const styles = useMemo(
+    () => mkStyles(theme, onPrimary, { width, height, isSmall, isTablet }, insets),
+    [theme, width, height, isSmall, isTablet, insets]
+  );
+
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm({
     defaultValues: { name: '', phone: '' },
     mode: 'onChange',
   });
@@ -137,6 +149,7 @@ export default function ProfileEditScreen() {
   // ----------- Carregar dados -----------
   useEffect(() => {
     mounted.current = true;
+
     const task = InteractionManager.runAfterInteractions(async () => {
       try {
         const response = await axios.get(`${API_BASE_URL}/users/id/${userMongoId}`);
@@ -153,14 +166,16 @@ export default function ProfileEditScreen() {
         setVisibility(userData.visibilidade_biblioteca || 'public');
 
         const role = userData.role || {};
-        setIsReader(!!role.isReader ?? true);
-        setIsWriter(!!role.isWriter ?? false);
+        // ✅ defaults consistentes
+        setIsReader(role?.isReader ?? true);
+        setIsWriter(role?.isWriter ?? false);
       } catch (error) {
         Alert.alert('Erro', 'Não foi possível carregar seu perfil.');
       } finally {
         if (mounted.current) setLoading(false);
       }
     });
+
     return () => {
       mounted.current = false;
       task.cancel?.();
@@ -195,10 +210,12 @@ export default function ProfileEditScreen() {
   // ----------- Upload Helpers -----------
   const deleteOldPhotoIfNeeded = useCallback(async (oldUrl, newLocalPath) => {
     if (!oldUrl) return;
-    if (newLocalPath && newLocalPath !== oldUrl) {
+
+    // só tenta deletar se for URL e mudou
+    if (newLocalPath && newLocalPath !== oldUrl && /^https?:\/\//i.test(oldUrl)) {
       try {
         await storage().refFromURL(oldUrl).delete();
-      } catch { }
+      } catch {}
     }
   }, []);
 
@@ -218,51 +235,54 @@ export default function ProfileEditScreen() {
   }, []);
 
   // ----------- Submit -----------
-  const onSubmit = useCallback(async (data) => {
-    setIsSaving(true);
-    try {
-      await deleteOldPhotoIfNeeded(user?.foto_perfil, foto_perfil);
-      const image_url = await uploadNewPhotoIfNeeded(foto_perfil, userMongoId);
+  const onSubmit = useCallback(
+    async (data) => {
+      setIsSaving(true);
+      try {
+        await deleteOldPhotoIfNeeded(user?.foto_perfil, foto_perfil);
+        const image_url = await uploadNewPhotoIfNeeded(foto_perfil, userMongoId);
 
-      const userData = {
-        nome_completo: (data.name || '').trim(),
-        telefone: (data.phone || '').trim(),
-        foto_perfil: image_url ?? user?.foto_perfil ?? null,
-        data_nascimento: birthDateToISO(dateOfBirth),
-        sobremim: (aboutMe || '').trim(),
-        generos_favoritos: preferredGenres,
-        role: { isReader, isWriter },
-        visibilidade_biblioteca: visibility,
-      };
+        const userData = {
+          nome_completo: (data.name || '').trim(),
+          telefone: (data.phone || '').trim(),
+          foto_perfil: image_url ?? user?.foto_perfil ?? null,
+          data_nascimento: birthDateToISO(dateOfBirth),
+          sobremim: (aboutMe || '').trim(),
+          generos_favoritos: preferredGenres,
+          role: { isReader, isWriter },
+          visibilidade_biblioteca: visibility,
+        };
 
-      await axios.patch(`${API_BASE_URL}/users/id/${userMongoId}`, userData);
+        await axios.patch(`${API_BASE_URL}/users/id/${userMongoId}`, userData);
 
-      updateUser(userData);
-      setTimeStamp?.(new Date());
-      Alert.alert('Sucesso', 'Dados atualizados com sucesso!');
-      navigation.goBack();
-    } catch (e) {
-      console.log('[ProfileEdit] Erro ao salvar:', e?.message);
-      Alert.alert('Erro', 'Houve um problema ao atualizar seus dados.');
-    } finally {
-      setIsSaving(false);
-    }
-  }, [
-    aboutMe,
-    dateOfBirth,
-    foto_perfil,
-    preferredGenres,
-    isReader,
-    isWriter,
-    visibility,
-    user?.foto_perfil,
-    userMongoId,
-    updateUser,
-    navigation,
-    setTimeStamp,
-    deleteOldPhotoIfNeeded,
-    uploadNewPhotoIfNeeded,
-  ]);
+        updateUser(userData);
+        setTimeStamp?.(new Date());
+        Alert.alert('Sucesso', 'Dados atualizados com sucesso!');
+        navigation.goBack();
+      } catch (e) {
+        console.log('[ProfileEdit] Erro ao salvar:', e?.message);
+        Alert.alert('Erro', 'Houve um problema ao atualizar seus dados.');
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [
+      aboutMe,
+      dateOfBirth,
+      foto_perfil,
+      preferredGenres,
+      isReader,
+      isWriter,
+      visibility,
+      user?.foto_perfil,
+      userMongoId,
+      updateUser,
+      navigation,
+      setTimeStamp,
+      deleteOldPhotoIfNeeded,
+      uploadNewPhotoIfNeeded,
+    ]
+  );
 
   // ----------- Loading -----------
   if (loading) {
@@ -281,13 +301,24 @@ export default function ProfileEditScreen() {
 
   // ---------- UI ----------
   return (
-    <SafeAreaView style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      {/* ✅ StatusBar na mesma cor do topo */}
+      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+
       {/* Top bar */}
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Voltar">
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.iconBtn}
+          accessibilityLabel="Voltar"
+        >
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={styles.topTitle} numberOfLines={1}>Editar Perfil</Text>
+
+        <Text style={styles.topTitle} numberOfLines={1}>
+          Editar Perfil
+        </Text>
+
         <TouchableOpacity
           onPress={handleSubmit(onSubmit)}
           style={[styles.iconBtn, styles.saveBtn]}
@@ -300,12 +331,13 @@ export default function ProfileEditScreen() {
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        keyboardVerticalOffset={0}
       >
         <ScrollView
           contentContainerStyle={styles.container}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          contentInsetAdjustmentBehavior="never"
         >
           {/* ✅ “coluna” centralizada para tablet */}
           <View style={styles.containerInner}>
@@ -367,11 +399,22 @@ export default function ProfileEditScreen() {
               />
               {errors.phone && <Text style={styles.errorTxt}>{errors.phone.message}</Text>}
 
-              {/* Data de nascimento */}
-              <TouchableOpacity onPress={() => setShowDatePicker(true)} style={styles.dateBtn} activeOpacity={0.9}>
-                <Ionicons name="calendar" size={16} color={theme.textSecondary} />
-                <Text style={styles.dateTxt} numberOfLines={1}>{formatDatePTBR(dateOfBirth)}</Text>
-              </TouchableOpacity>
+              {/* Data de nascimento (padronizado como TextInput) */}
+              <TextInput
+                label="Data de nascimento"
+                mode="outlined"
+                value={formatDatePTBR(dateOfBirth) || ''}
+                editable={false}
+                showSoftInputOnFocus={false}
+                style={styles.input}
+                onPressIn={() => setShowDatePicker(true)}
+                right={
+                  <TextInput.Icon
+                    icon={() => <Ionicons name="calendar" size={18} color={theme.textSecondary} />}
+                    onPress={() => setShowDatePicker(true)}
+                  />
+                }
+              />
 
               {showDatePicker && (
                 <DateTimePicker
@@ -492,6 +535,9 @@ export default function ProfileEditScreen() {
             >
               {isSaving ? 'Salvando...' : 'Salvar alterações'}
             </Button>
+
+            {/* ✅ respiro extra garantido no final */}
+            <View style={{ height: 8 }} />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -500,7 +546,7 @@ export default function ProfileEditScreen() {
 }
 
 // ---------- Estilos dinâmicos ----------
-function mkStyles(t, onPrimary, ctx) {
+function mkStyles(t, onPrimary, ctx, insets) {
   const { width, isSmall, isTablet } = ctx;
 
   // ✅ “largura máxima” para tablet
@@ -512,6 +558,9 @@ function mkStyles(t, onPrimary, ctx) {
   // ✅ paddings responsivos
   const pagePadding = isSmall ? 12 : 16;
 
+  // ✅ evita conteúdo/CTA atrás dos botões de navegação
+  const bottomPad = Math.max(insets?.bottom || 0, 12) + 24;
+
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.bg },
 
@@ -522,6 +571,8 @@ function mkStyles(t, onPrimary, ctx) {
       paddingHorizontal: pagePadding,
       paddingVertical: isSmall ? 8 : 10,
       gap: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: '#F6E68B',
     },
     iconBtn: {
       width: isSmall ? 40 : 44,
@@ -532,11 +583,17 @@ function mkStyles(t, onPrimary, ctx) {
       backgroundColor: 'rgba(0,0,0,0.05)',
     },
     saveBtn: { backgroundColor: '#FDE68A' },
-    topTitle: { flex: 1, textAlign: 'center', fontSize: isSmall ? 16 : 18, color: onPrimary, fontWeight: '800' },
+    topTitle: {
+      flex: 1,
+      textAlign: 'center',
+      fontSize: isSmall ? 16 : 18,
+      color: onPrimary,
+      fontWeight: '800',
+    },
 
     container: {
       padding: pagePadding,
-      paddingBottom: 28,
+      paddingBottom: bottomPad, // ✅ aqui resolve “sumir” em alguns Android
     },
 
     // ✅ centraliza no tablet e mantém confortável no mobile
@@ -591,20 +648,6 @@ function mkStyles(t, onPrimary, ctx) {
 
     input: { marginTop: 8, backgroundColor: t.card },
 
-    dateBtn: {
-      marginTop: 10,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      backgroundColor: t.card,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: t.border,
-      paddingHorizontal: 12,
-      paddingVertical: 12,
-    },
-    dateTxt: { color: t.text, fontWeight: '600', flexShrink: 1 },
-
     // ✅ chips mais “elásticos” e bons em telas pequenas
     chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
     chip: {
@@ -616,8 +659,6 @@ function mkStyles(t, onPrimary, ctx) {
       borderWidth: 1,
       borderColor: t.border,
       backgroundColor: t.card,
-
-      // ajuda a não esmagar / quebrar feio
       maxWidth: width < 360 ? '100%' : 'auto',
     },
     chipActive: { backgroundColor: t.primary, borderColor: t.primary },

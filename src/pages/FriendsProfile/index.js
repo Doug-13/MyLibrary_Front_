@@ -131,20 +131,37 @@ export default function FriendsProfile({ route }) {
   const normalizeBook = (b = {}) => {
     const title = pick(b?.title, b?.titulo, b?.nome, b?.name) || '';
     const author = pick(b?.author, b?.autor, b?.writer) || '';
+
+    // mantém genre se você ainda usa em algum lugar (detalhes do livro etc.)
     const genre = pick(b?.genre, b?.genero, b?.categoria) || 'Outros';
+
+    // ✅ NOVO: pega a prateleira (com fallback para chaves alternativas)
+    const prateleiraRaw = pick(
+      b?.prateleira,
+      b?.shelf,
+      b?.shelfName,
+      b?.shelf_name,
+      b?.estante
+    );
+
+    const prateleira = (prateleiraRaw && String(prateleiraRaw).trim()) || 'Sem prateleira';
 
     return {
       ...b,
       title,
       author,
       genre,
-      visibilityNormalized: normalizeVisibility(b?.visibility ?? b?.visibilidade ?? b?.visibilidade_livro),
+      prateleira, // ✅ passa a existir normalizado em todos os livros
+      visibilityNormalized: normalizeVisibility(
+        b?.visibility ?? b?.visibilidade ?? b?.visibilidade_livro
+      ),
     };
   };
 
+
   const normalizeFriend = (u = {}) => {
     const name = pick(u?.name, u?.nome_completo, u?.nome) || 'Amigo';
-    const bio = pick(u?.bio, u?.sobre, u?.descricao) || 'Sem informações.';
+    const sobremim = pick(u?.sobremim, u?.sobre, u?.descricao) || 'Sem informações.';
     const photo = pick(
       u?.foto_perfil,
       u?.photoURL,
@@ -164,7 +181,7 @@ export default function FriendsProfile({ route }) {
       u?.libraryVisibility
     );
 
-    return { ...u, name, bio, foto_perfil: photo, visibility };
+    return { ...u, name, sobremim, foto_perfil: photo, visibility };
   };
 
   const joinUrl = (base, path) => {
@@ -233,7 +250,7 @@ export default function FriendsProfile({ route }) {
   };
   // ---------------------------------------
 
-  const categorizeBooksByGenre = useCallback((data = []) => {
+  const categorizeBooksByShelf = useCallback((data = []) => {
     const categories = {};
 
     const normalized = (Array.isArray(data) ? data : [])
@@ -241,13 +258,15 @@ export default function FriendsProfile({ route }) {
       .filter(isBookPublic);
 
     normalized.forEach((book) => {
-      const genre = book.genre || 'Outros';
-      if (!categories[genre]) categories[genre] = { title: genre, books: [] };
-      categories[genre].books.push(book);
+      const shelf = book.prateleira || 'Sem prateleira';
+      if (!categories[shelf]) categories[shelf] = { title: shelf, books: [] };
+      categories[shelf].books.push(book);
     });
 
-    return Object.values(categories);
+    // opcional: ordenar prateleiras por nome
+    return Object.values(categories).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
   }, []);
+
 
   const fetchFollowStatus = useCallback(async () => {
     try {
@@ -289,7 +308,7 @@ export default function FriendsProfile({ route }) {
       console.log('[FriendsProfile] sampleBook:', normalizedBooks[0]);
 
       setFriendData(normalizedUser);
-      setSections(categorizeBooksByGenre(normalizedBooks));
+      setSections(categorizeBooksByShelf(normalizedBooks));
 
       fetchFollowStatus();
 
@@ -300,7 +319,8 @@ export default function FriendsProfile({ route }) {
       setError('Erro ao carregar informações.');
       setLoading(false);
     }
-  }, [friendId, categorizeBooksByGenre, fetchFollowStatus, setTimeStamp]);
+  }, [friendId, categorizeBooksByShelf, fetchFollowStatus, setTimeStamp]);
+
 
   const handleAdicionarAmizade = useCallback(async (followerId, followingId) => {
     try {
@@ -554,7 +574,7 @@ export default function FriendsProfile({ route }) {
             {friendData?.name || 'Amigo'}
           </Text>
           <Text style={styles.userBio} numberOfLines={3}>
-            {friendData?.bio || 'Sem informações.'}
+            {friendData?.sobremim || 'Sem informações.'}
           </Text>
 
           <TouchableOpacity

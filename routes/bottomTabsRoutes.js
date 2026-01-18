@@ -10,7 +10,6 @@ import MainScreen from '../src/pages/MainScreen';
 import ViewProfile from '../src/pages/ViewProfile';
 import ChatScreen from '../src/pages/ChatScreen';
 import FriendsView from '../src/pages/FriendsView';
-// import SearchBooks from '../src/pages/SearchBooks';
 
 import { AuthContext } from '../context/AuthContext.js';
 import { API_BASE_URL } from '../src/config/api.js';
@@ -24,6 +23,7 @@ const coerceStatus = (n) => {
   return n.read_at ? 'read' : 'unread';
 };
 const readKeyForUser = (userId) => `mylibrary/readNotifications/${userId}`;
+
 async function loadReadSet(userId) {
   try {
     const raw = await AsyncStorage.getItem(readKeyForUser(userId));
@@ -38,15 +38,14 @@ async function loadReadSet(userId) {
 // tela “placeholder” (não renderiza nada)
 const EmptyScreen = memo(() => null);
 
-function CustomAddButton({ onPress, bottomInset }) {
+// ✅ Botão central agora fica RELATIVO ao TabBar (sem position absolute na tela)
+function CustomAddButton({ onPress }) {
   return (
-    <TouchableOpacity
-      activeOpacity={0.9}
-      style={[styles.customButton, { bottom: 10 + bottomInset }]} // ✅ respeita insets
-      onPress={onPress}
-    >
-      <Text style={styles.customButtonText}>+</Text>
-    </TouchableOpacity>
+    <View style={styles.customButtonSlot} pointerEvents="box-none">
+      <TouchableOpacity activeOpacity={0.9} style={styles.customButton} onPress={onPress}>
+        <MaterialIcons name="add" size={28} color="#111827" />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -54,7 +53,6 @@ function BottomTabsRoutes({ navigation }) {
   const { userMongoId } = useContext(AuthContext);
   const insets = useSafeAreaInsets();
 
-  // ✅ garante “respiro” mínimo
   const bottomInset = Math.max(insets.bottom, 8);
 
   const [unreadCount, setUnreadCount] = useState(0);
@@ -63,10 +61,9 @@ function BottomTabsRoutes({ navigation }) {
   const fetchUnreadCount = useCallback(async () => {
     if (!userMongoId || isFetchingRef.current) return;
     isFetchingRef.current = true;
+
     try {
-      const res = await fetch(
-        `${API_BASE_URL}/notifications/${userMongoId}/all-friends-notifications`
-      );
+      const res = await fetch(`${API_BASE_URL}/notifications/${userMongoId}/all-friends-notifications`);
       const data = await res.json();
       const list = Array.isArray(data) ? data : [];
 
@@ -101,13 +98,12 @@ function BottomTabsRoutes({ navigation }) {
     }, [fetchUnreadCount])
   );
 
-  // alturas do tab
   const TAB_BASE_HEIGHT = 60;
   const TAB_HEIGHT = TAB_BASE_HEIGHT + bottomInset;
+  const onPrimary = '#111827';
 
   return (
     <Tab.Navigator
-      // ✅ força o tab a respeitar a área segura
       safeAreaInsets={{ bottom: bottomInset }}
       screenOptions={({ route }) => ({
         headerShown: false,
@@ -116,20 +112,23 @@ function BottomTabsRoutes({ navigation }) {
         tabBarInactiveTintColor: 'gray',
 
         tabBarIcon: ({ color }) => {
+          // ✅ não renderiza ícone no “botão central”
+          if (route.name === 'AddBookButton') return null;
+
           let iconName = 'home';
           if (route.name === 'HomeMainScreen') iconName = 'home';
           else if (route.name === 'Perfil') iconName = 'person';
           else if (route.name === 'Chat') iconName = 'chat';
           else if (route.name === 'Amigos') iconName = 'group';
 
-          const Icon = <MaterialIcons name={iconName} size={28} color={color} />;
+          const IconEl = <MaterialIcons name={iconName} size={28} color={color} />;
 
-          if (route.name !== 'Chat') return Icon;
+          if (route.name !== 'Chat') return IconEl;
 
           const showDot = unreadCount > 0;
           return (
             <View style={{ width: 28, height: 28 }}>
-              {Icon}
+              {IconEl}
               {showDot && <View style={styles.redDot} />}
             </View>
           );
@@ -140,12 +139,11 @@ function BottomTabsRoutes({ navigation }) {
           borderTopWidth: 1,
           borderTopColor: '#E0E0E0',
 
-          // ✅ evita conflito com botões do Android
           height: TAB_HEIGHT,
           paddingBottom: bottomInset,
           paddingTop: 8,
 
-          // se você quer “flutuante”, mantenha absolute MAS com bottom 0
+          // pode manter “flutuante”
           position: 'absolute',
           left: 0,
           right: 0,
@@ -177,26 +175,33 @@ function BottomTabsRoutes({ navigation }) {
       <Tab.Screen
         name="Chat"
         component={ChatScreen}
-        options={{ title: 'Novidades', tabBarLabel: 'Novidades' }}
+        options={{ title: 'Mensagens', tabBarLabel: 'Mensagens' }}
         listeners={{
           tabPress: () => fetchUnreadCount(),
         }}
       />
 
-      {/* BOTÃO CENTRAL */}
+      {/* ✅ BOTÃO CENTRAL */}
       <Tab.Screen
         name="AddBookButton"
         component={EmptyScreen}
         options={{
           tabBarLabel: '',
-          tabBarButton: () => (
+          tabBarButton: (props) => (
             <CustomAddButton
-              bottomInset={bottomInset}
+              {...props}
               onPress={() => navigation.navigate('SearchBooks')}
             />
           ),
         }}
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            navigation.navigate('SearchBooks');
+          },
+        }}
       />
+
 
       <Tab.Screen
         name="Amigos"
@@ -213,28 +218,36 @@ function BottomTabsRoutes({ navigation }) {
   );
 }
 
+const FAB_SIZE = 56;
+const FAB_LIFT = 22; // ✅ quanto ele “sobe” sobre a tabbar (ajuste fino se quiser)
+
 const styles = StyleSheet.create({
-  customButton: {
-    position: 'absolute',
-    alignSelf: 'center',
-    justifyContent: 'center',
+  // slot do item central (renderizado dentro da TabBar)
+  customButtonSlot: {
+    flex: 1,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // ✅ botão agora NÃO é absoluto na tela
+  customButton: {
+    width: FAB_SIZE,
+    height: FAB_SIZE,
+    borderRadius: FAB_SIZE / 2,
     backgroundColor: '#f3d00f',
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+
+    // ✅ sobe de forma consistente em QUALQUER aparelho
+    marginTop: -FAB_LIFT,
+
     elevation: 10,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.18,
     shadowRadius: 6,
-    zIndex: 10,
   },
-  customButtonText: {
-    color: '#fff',
-    fontSize: 26,
-    fontWeight: 'bold',
-  },
+
   redDot: {
     position: 'absolute',
     right: -2,

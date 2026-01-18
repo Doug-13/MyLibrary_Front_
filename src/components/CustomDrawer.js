@@ -7,12 +7,14 @@ import {
   Image,
   StyleSheet,
   Alert,
-  SafeAreaView,
 } from 'react-native';
 import { DrawerContentScrollView } from '@react-navigation/drawer';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { AuthContext } from '../../context/AuthContext';
+
+// ✅ SafeArea correto (resolve “Sair” sumindo em alguns celulares com barra de gestos)
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ====== Design System (MyLibrary App) ======
 const COLORS = {
@@ -28,9 +30,9 @@ const COLORS = {
   success: '#28A745',
 };
 
-const RADIUS = 12; // cards 8–12
-const ELEV = 2; // sombra leve
-const SP = 16; // padding base
+const RADIUS = 12;
+const ELEV = 2;
+const SP = 16;
 
 // ====== Atoms ======
 const MenuItem = React.memo(function MenuItem({ icon, label, onPress, active = false }) {
@@ -44,24 +46,12 @@ const MenuItem = React.memo(function MenuItem({ icon, label, onPress, active = f
       <View style={[styles.itemIconWrap, active && styles.itemIconWrapActive]}>
         <Icon name={icon} size={20} color={active ? COLORS.text : COLORS.textSecondary} />
       </View>
+
       <Text style={[styles.itemLabel, active && styles.itemLabelActive]} numberOfLines={1}>
         {label}
       </Text>
-      <Icon name="chevron-right" size={20} color={active ? COLORS.text : '#9CA3AF'} />
-    </TouchableOpacity>
-  );
-});
 
-const QuickChip = React.memo(function QuickChip({ icon, label, onPress }) {
-  return (
-    <TouchableOpacity
-      style={styles.quickChip}
-      onPress={onPress}
-      activeOpacity={0.9}
-      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-    >
-      <Icon name={icon} size={16} color={COLORS.text} />
-      <Text style={styles.quickChipTxt}>{label}</Text>
+      <Icon name="chevron-right" size={20} color={active ? COLORS.text : '#9CA3AF'} />
     </TouchableOpacity>
   );
 });
@@ -69,6 +59,8 @@ const QuickChip = React.memo(function QuickChip({ icon, label, onPress }) {
 // ====== Drawer ======
 const CustomDrawerContent = (props) => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+
   const { logout, user } = useContext(AuthContext);
   const [userName, setUserName] = useState('');
 
@@ -86,6 +78,7 @@ const CustomDrawerContent = (props) => {
   const goHome = useCallback(() => props.navigation.navigate('HomeTabs'), [props.navigation]);
   const goBibliotech = useCallback(() => props.navigation.navigate('Bibliotech'), [props.navigation]);
   const goStats = useCallback(() => props.navigation.navigate('Estatisticas'), [props.navigation]);
+  const goDomain = useCallback(() => props.navigation.navigate('PublicDomainBooks'), [props.navigation]);
   const goSett = useCallback(() => props.navigation.navigate('Settings'), [props.navigation]);
 
   const handleLogout = useCallback(() => {
@@ -104,23 +97,22 @@ const CustomDrawerContent = (props) => {
     );
   }, [logout, navigation]);
 
+  // ✅ “respiro” mínimo no rodapé + safe area (barra de gestos)
+  const bottomPad = Math.max(insets.bottom, 12);
+
   return (
-    <SafeAreaView style={styles.root}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       {/* Header */}
       <View style={styles.header}>
         <View style={styles.avatarWrap}>
           <Image
-            source={
-              fotoUrl
-                ? { uri: fotoUrl }
-                : require('../../assets/logo_Preto.png')
-            }
+            source={fotoUrl ? { uri: fotoUrl } : require('../../assets/logo_Preto.png')}
             style={styles.avatar}
           />
           <View style={styles.statusDot} />
         </View>
 
-        <View style={{ alignItems: 'center', marginTop: 8 }}>
+        <View style={{ alignItems: 'center', marginTop: 8, paddingHorizontal: SP }}>
           <Text style={styles.name} numberOfLines={1}>
             {userName || 'Olá!'}
           </Text>
@@ -128,28 +120,23 @@ const CustomDrawerContent = (props) => {
             {user?.data?.email || 'Bem-vindo(a) 👋'}
           </Text>
         </View>
-
-        {/* Ações rápidas (exemplos prontos para ativar) */}
-        <View style={styles.quickRow}>
-          {/* <QuickChip icon="home" label="Início" onPress={goHome} />
-          <QuickChip icon="library-books" label="Bibliotech" onPress={goBibliotech} />
-          <QuickChip icon="insights" label="Estatísticas" onPress={goStats} /> */}
-        </View>
       </View>
 
-      {/* Conteúdo */}
-      <DrawerContentScrollView {...props} contentContainerStyle={styles.scrollContent}>
+      {/* ✅ Conteúdo: agora ocupa o espaço restante (evita empurrar o footer pra fora da tela) */}
+      <DrawerContentScrollView
+        {...props}
+        style={{ flex: 1 }} // ✅ CRUCIAL
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: 10 }, // só um respiro leve; o footer já tem safe area
+        ]}
+      >
         <View style={styles.sectionTitleWrap}>
           <Text style={styles.sectionTitle}>Geral</Text>
         </View>
 
         <View style={styles.itemsWrap}>
-          <MenuItem
-            icon="home"
-            label="Início"
-            active={currentRoute === 'HomeTabs'}
-            onPress={goHome}
-          />
+          <MenuItem icon="home" label="Início" active={currentRoute === 'HomeTabs'} onPress={goHome} />
           <MenuItem
             icon="library-books"
             label="Bibliotech"
@@ -162,6 +149,12 @@ const CustomDrawerContent = (props) => {
             active={currentRoute === 'Estatisticas'}
             onPress={goStats}
           />
+          {/* <MenuItem
+            icon="insert-chart-outlined"
+            label="Dominio Publico"
+            active={currentRoute === 'PublicDomainBooks'}
+            onPress={goDomain}
+          /> */}
           <MenuItem
             icon="settings"
             label="Configurações"
@@ -171,8 +164,8 @@ const CustomDrawerContent = (props) => {
         </View>
       </DrawerContentScrollView>
 
-      {/* Footer */}
-      <View style={styles.footer}>
+      {/* ✅ Footer sempre visível + respeita barra de gestos */}
+      <View style={[styles.footer, { paddingBottom: 14 + bottomPad }]}>
         <TouchableOpacity
           onPress={handleLogout}
           style={styles.logoutBtn}
@@ -183,7 +176,7 @@ const CustomDrawerContent = (props) => {
           <Text style={styles.logoutTxt}>Sair</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>Versão 2026.04.01.8</Text>
+        <Text style={styles.version}>Versão 2026.18.01.11</Text>
       </View>
     </SafeAreaView>
   );
@@ -194,17 +187,16 @@ const AVATAR = 72;
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg },
 
-  // Header com primária, tipografia forte e espaçamento
+  // Header
   header: {
     alignItems: 'center',
     paddingTop: 18,
     paddingBottom: 14,
     backgroundColor: COLORS.primary,
     borderBottomWidth: 1,
-    borderBottomColor: '#F6E68B', // variação suave do primário
+    borderBottomColor: '#F6E68B',
   },
 
-  // Avatar circular com borda fina e sombra leve
   avatarWrap: {
     width: AVATAR,
     height: AVATAR,
@@ -232,38 +224,16 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
 
-  // Tipografia hierárquica
   name: { marginTop: 8, fontSize: 16, fontWeight: '800', color: COLORS.text },
   caption: { fontSize: 18, color: COLORS.text },
 
-  // Chips rápidos (opcionais)
-  quickRow: {
-    marginTop: 12,
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: SP,
-  },
-  quickChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 999,
-  },
-  quickChipTxt: { color: COLORS.text, fontWeight: '800', fontSize: 12 },
-
   // Conteúdo
-  scrollContent: { paddingTop: 8, paddingBottom: 8 },
+  scrollContent: { paddingTop: 8 },
   sectionTitleWrap: { paddingHorizontal: SP, paddingVertical: 8 },
   sectionTitle: { color: COLORS.textSecondary, fontWeight: '800', fontSize: 12, letterSpacing: 0.4 },
 
   itemsWrap: { paddingHorizontal: 12, paddingBottom: 8, gap: 8 },
 
-  // Card item (MD3)
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -280,9 +250,8 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  // Estado ativo com realce baseado no primário (sem exagero)
   itemActive: {
-    backgroundColor: '#FFF7CC', // primário diluído
+    backgroundColor: '#FFF7CC',
     borderColor: COLORS.primary,
   },
   itemIconWrap: {
@@ -301,7 +270,7 @@ const styles = StyleSheet.create({
 
   // Footer
   footer: {
-    paddingVertical: 14,
+    paddingTop: 14,
     paddingHorizontal: SP,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,

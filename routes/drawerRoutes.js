@@ -4,7 +4,6 @@ import BottomTabsRoutes from './bottomTabsRoutes';
 import CustomDrawerContent from '../src/components/CustomDrawer';
 
 import AddBooks from '../src/pages/AddBooks';
-// import DataBooks from '../src/pages/DataBooks';
 import EditBooks from '../src/pages/EditBooks';
 import BooksView from '../src/pages/BooksView';
 import SearchUsers from '../src/pages/SearchUsers';
@@ -25,7 +24,10 @@ import HelpArticle from '../src/pages/Help/HelpArticle';
 import AboutScreen from '../src/pages/Help/AboutScreen';
 import PrivacyScreen from '../src/pages/Help/PrivacyScreen';
 import TermsScreen from '../src/pages/Help/TermsScreen';
+import PublicDomainBooks from '../src/pages/PublicDomainBooks';
 
+// ✅ importe e use o mesmo nome de rota que você navega
+import PdfReader from '../src/pages/PdfReader/index';
 
 const Drawer = createDrawerNavigator();
 
@@ -37,20 +39,13 @@ export default function DrawerRoutes() {
       screenOptions={{
         headerShown: false,
         drawerStyle: { backgroundColor: '#fff', width: 280 },
-        // performance
         detachInactiveScreens: true,
         swipeEdgeWidth: 50,
         sceneContainerStyle: { backgroundColor: '#F8F9FA' },
       }}
     >
-      {/* Início (Bottom Tabs como root logado) */}
-      <Drawer.Screen
-        name="HomeTabs"
-        component={BottomTabsRoutes}
-        options={{ title: 'Início' }}
-      />
+      <Drawer.Screen name="HomeTabs" component={BottomTabsRoutes} options={{ title: 'Início' }} />
 
-      {/* Telas do app */}
       <Drawer.Screen name="AddBooks" component={AddBooks} />
       <Drawer.Screen name="SearchBooks" component={SearchBooks} />
       <Drawer.Screen name="EditBooks" component={EditBooks} />
@@ -64,7 +59,11 @@ export default function DrawerRoutes() {
       <Drawer.Screen name="SearchFriends" component={SearchFriends} />
       <Drawer.Screen name="Bibliotech" component={Bibliotech} />
       <Drawer.Screen name="Estatisticas" component={Estatisticas} />
-      {/* <Drawer.Screen name="DataBooks" component={DataBooks} /> */}
+
+      {/* ✅ AQUI: o nome precisa bater com navigation.navigate("PdfReader") */}
+      <Drawer.Screen name="PdfReader" component={PdfReader} />
+
+      <Drawer.Screen name="PublicDomainBooks" component={PublicDomainBooks} />
       <Drawer.Screen name="BookDetailsFriends" component={BookDetailsFriends} />
       <Drawer.Screen name="LoanBooksList" component={LoanBooksList} />
       <Drawer.Screen name="Settings" component={Settings} />

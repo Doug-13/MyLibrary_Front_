@@ -115,9 +115,6 @@ export default function BookDetailsFriends({ route }) {
   // ✅ menor (bom para a maioria dos aparelhos)
   const coverW = Math.min(240, Math.max(130, Math.floor(width * 0.46)));
 
-
-
-
   // ✅ padding do conteúdo para NÃO ficar por trás do footer + navbar
   const scrollPadBottom = FOOTER_BASE_HEIGHT + insets.bottom + 20;
 

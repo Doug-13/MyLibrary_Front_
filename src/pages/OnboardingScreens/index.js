@@ -1,36 +1,57 @@
-
-
 // src/pages/OnboardingScreens/index.js
-import React, { useState, useContext, useMemo } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, Dimensions } from 'react-native';
+import React, { useState, useContext, useMemo, useCallback } from 'react';
+import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import GestureRecognizer from 'react-native-swipe-gestures';
 import { useNavigation, CommonActions } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
-
-const { width } = Dimensions.get('window');
+import Icon from 'react-native-vector-icons/MaterialIcons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const OnboardingScreens = () => {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const { theme } = useContext(ThemeContext);
-  const styles = useMemo(() => mkStyles(theme), [theme]);
+  const styles = useMemo(() => mkStyles(theme, insets), [theme, insets]);
 
   const screens = [
-    { id: 1, title: 'Bem-vindo ao Bibliotech!', description: 'Descubra um novo jeito de explorar livros e compartilhar sua paixão por leitura com amigos.', image: require('../../../assets/2.png') },
-    { id: 2, title: 'Explore bibliotecas únicas', description: 'Acesse as estantes virtuais dos seus amigos e descubra livros incríveis para ler.', image: require('../../../assets/4.png') },
-    { id: 3, title: 'Compartilhe livros', description: 'Adicione sua biblioteca e compartilhe suas leituras favoritas com seus amigos.', image: require('../../../assets/6.png') },
-    { id: 4, title: 'Organize suas leituras', description: 'Mantenha controle sobre os livros que leu, deseja ler e está lendo atualmente.', image: require('../../../assets/8.png') },
+    {
+      id: 1,
+      title: 'Bem-vindo ao Bibliotech!',
+      description:
+        'Descubra um novo jeito de explorar livros e compartilhar sua paixão por leitura com amigos.',
+      image: require('../../../assets/2.png'),
+    },
+    {
+      id: 2,
+      title: 'Explore bibliotecas únicas',
+      description: 'Acesse as estantes virtuais dos seus amigos e descubra livros incríveis para ler.',
+      image: require('../../../assets/4.png'),
+    },
+    {
+      id: 3,
+      title: 'Compartilhe livros',
+      description: 'Adicione sua biblioteca e compartilhe suas leituras favoritas com seus amigos.',
+      image: require('../../../assets/6.png'),
+    },
+    {
+      id: 4,
+      title: 'Organize suas leituras',
+      description: 'Mantenha controle sobre os livros que leu, deseja ler e está lendo atualmente.',
+      image: require('../../../assets/8.png'),
+    },
   ];
 
-  const handleSwipeLeft = () => {
-    if (currentIndex < screens.length - 1) setCurrentIndex(i => i + 1);
-  };
+  const handleSwipeLeft = useCallback(() => {
+    setCurrentIndex((i) => (i < screens.length - 1 ? i + 1 : i));
+  }, [screens.length]);
 
-  const handleSwipeRight = () => {
-    if (currentIndex > 0) setCurrentIndex(i => i - 1);
-  };
+  const handleSwipeRight = useCallback(() => {
+    setCurrentIndex((i) => (i > 0 ? i - 1 : i));
+  }, []);
 
-  const handleStart = () => {
+  const handleStart = useCallback(() => {
     try {
       navigation.dispatch(
         CommonActions.reset({
@@ -38,20 +59,38 @@ const OnboardingScreens = () => {
           routes: [{ name: 'Login' }],
         })
       );
-      // navigation.replace('Login');
     } catch (e) {
       console.log('Erro na navegação', e);
     }
-  };
+  }, [navigation]);
+
+  const isLast = currentIndex === screens.length - 1;
 
   return (
-    <GestureRecognizer style={styles.container} onSwipeLeft={handleSwipeLeft} onSwipeRight={handleSwipeRight}>
+    <GestureRecognizer
+      style={styles.container}
+      onSwipeLeft={handleSwipeLeft}
+      onSwipeRight={handleSwipeRight}
+    >
       <View style={styles.content}>
         <Image source={screens[currentIndex].image} style={styles.image} />
+
         <View style={styles.textOverlay}>
           <Text style={styles.title}>{screens[currentIndex].title}</Text>
           <Text style={styles.description}>{screens[currentIndex].description}</Text>
         </View>
+
+        {/* ✅ SETA LATERAL (substitui o botão "Próximo") */}
+        {!isLast && (
+          <TouchableOpacity
+            style={styles.nextArrow}
+            onPress={handleSwipeLeft}
+            activeOpacity={0.9}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            <Icon name="chevron-right" size={34} color="#111827" />
+          </TouchableOpacity>
+        )}
       </View>
 
       <View style={styles.footer}>
@@ -64,13 +103,10 @@ const OnboardingScreens = () => {
           ))}
         </View>
 
-        {currentIndex === screens.length - 1 ? (
-          <TouchableOpacity style={styles.button} onPress={handleStart}>
+        {/* mantém o "Começar" no último */}
+        {isLast && (
+          <TouchableOpacity style={styles.button} onPress={handleStart} activeOpacity={0.9}>
             <Text style={styles.buttonText}>Começar</Text>
-          </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.button} onPress={handleSwipeLeft}>
-            <Text style={styles.buttonText}>Próximo</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -78,8 +114,9 @@ const OnboardingScreens = () => {
   );
 };
 
-function mkStyles(t) {
-  const onPrimary = '#111827'; // alto contraste em cima do amarelo
+function mkStyles(t, insets) {
+  const onPrimary = '#111827';
+
   return StyleSheet.create({
     container: {
       flex: 1,
@@ -113,16 +150,45 @@ function mkStyles(t) {
       fontSize: 20,
       textAlign: 'center',
     },
+
+    // ✅ seta lateral
+    nextArrow: {
+      position: 'absolute',
+      right: 12,
+      top: '50%',
+      marginTop: -28, // centraliza verticalmente pelo tamanho do botão (56)
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+
+      backgroundColor: t.primary,
+      borderWidth: 1,
+      borderColor: '#E9CC16',
+
+      // evita ficar por baixo de notch/gestos em telas com insets “estranhos”
+      // (na prática, pra seta lateral geralmente só o top safe area importa pouco,
+      // mas mantém robusto)
+      transform: [{ translateY: Math.min(0, insets.top - 6) }],
+
+      elevation: 8,
+      shadowColor: '#000',
+      shadowOpacity: 0.15,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 4 },
+    },
+
     footer: {
       position: 'absolute',
-      bottom: 20,
+      bottom: 20 + Math.max(insets.bottom, 0),
       left: 0,
       right: 0,
       alignItems: 'center',
     },
     pagination: {
       flexDirection: 'row',
-      marginBottom: 20,
+      marginBottom: 18,
     },
     dot: {
       width: 10,
@@ -140,7 +206,9 @@ function mkStyles(t) {
       backgroundColor: t.primary,
       paddingVertical: 12,
       paddingHorizontal: 30,
-      borderRadius: 5,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: '#E9CC16',
     },
     buttonText: {
       color: onPrimary,

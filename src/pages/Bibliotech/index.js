@@ -332,7 +332,7 @@ export default function AboutScreen() {
             </View>
           </View>
 
-          <Text style={styles.version}>Versão 2026.04.01.8</Text>
+          <Text style={styles.version}>Versão 2026.18.01.11</Text>
         </ScrollView>
       </SafeAreaView>
     </SafeAreaView>

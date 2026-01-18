@@ -160,7 +160,7 @@ export default function Login() {
                 accessibilityLabel="Logo do aplicativo"
               />
             </View>
-            <Text style={styles.headline}>Bem-vindo de volta 👋</Text>
+            <Text style={styles.headline}>Bem-vindo 👋</Text>
             <Text style={styles.subtitle}>Acesse sua conta para continuar</Text>
           </View>
 

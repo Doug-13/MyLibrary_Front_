@@ -388,7 +388,7 @@ export default function SettingsScreen() {
         </Section>
 
         <View style={{ height: 12 }} />
-        <Text style={styles.footerText}>Versão 2026.04.01.8 • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
+        <Text style={styles.footerText}>Versão 2026.18.01.11 • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
       </ScrollView>
     </SafeAreaView>
   );

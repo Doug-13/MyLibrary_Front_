@@ -119,3 +119,10 @@ To learn more about React Native, take a look at the following resources:
  - Adição de indicações de livros;
  - Adição de lidos e não lidos;
  
+  # Versão 2026.11.01.9 - 11/01/2026
+ - Adição de livros em PDF;
+ - Corrigido devolução de Livros;
+ - Corrigido responsividades.
+
+  # Versão 2026.14.01.10 - 11/01/2026
+ - Versão para lançamento

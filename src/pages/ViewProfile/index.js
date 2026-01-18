@@ -4,15 +4,17 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  SafeAreaView,
   ScrollView,
   RefreshControl,
   InteractionManager,
+  StatusBar,
+  Platform,
 } from 'react-native';
 import FastImage from 'react-native-fast-image';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 import { useNavigation } from '@react-navigation/native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
@@ -20,13 +22,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 
 // ---------- Helpers ----------
 const translateVisibility = (v) =>
-  v === 'public'
-    ? 'Pública'
-    : v === 'private'
-      ? 'Privada'
-      : v === 'friends'
-        ? 'Somente amigos'
-        : '—';
+  v === 'public' ? 'Pública' : v === 'private' ? 'Privada' : v === 'friends' ? 'Somente amigos' : '—';
 
 // ✅ Data em pt-BR e sem “voltar 1 dia” quando vier como "YYYY-MM-DD"
 const formatDatePTBR = (value) => {
@@ -34,7 +30,6 @@ const formatDatePTBR = (value) => {
 
   let d;
 
-  // Se vier como "YYYY-MM-DD", cria como data LOCAL (evita interpretação UTC do new Date(string))
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [y, m, day] = value.split('-').map((n) => parseInt(n, 10));
     d = new Date(y, m - 1, day);
@@ -53,6 +48,7 @@ const formatDatePTBR = (value) => {
 };
 
 const InfoRow = ({ icon, label, value, styles, t }) => (
+ 
   <View style={styles.infoRow}>
     <View style={styles.infoIcon}>
       <Ionicons name={icon} size={16} color={t.textSecondary} />
@@ -80,10 +76,14 @@ const Chip = ({ icon, text, tone = 'default', styles, onPrimary }) => (
 
 export default function ProfilePage() {
   const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
+
   const { userMongoId, userId, timeStamp } = useContext(AuthContext);
-  const { theme } = useContext(ThemeContext);
-  const styles = useMemo(() => mkStyles(theme), [theme]);
-  const onPrimary = '#111827'; // alto contraste sobre o amarelo
+  const { theme, navTheme } = useContext(ThemeContext);
+  const isDark = navTheme?.dark;
+
+  const styles = useMemo(() => mkStyles(theme, insets), [theme, insets]);
+  const onPrimary = '#111827';
 
   const [userData, setUserData] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -91,7 +91,6 @@ export default function ProfilePage() {
 
   const fetchUserData = useCallback(async () => {
     try {
-      console.log(`${API_BASE_URL}/users/id/${userMongoId}`)
       const res = await axios.get(`${API_BASE_URL}/users/id/${userMongoId}`);
       const data = res.data;
 
@@ -109,7 +108,7 @@ export default function ProfilePage() {
       if (!mounted.current) return;
       setRefreshing(false);
     }
-  }, [userId]);
+  }, [userMongoId]);
 
   useEffect(() => {
     mounted.current = true;
@@ -120,28 +119,29 @@ export default function ProfilePage() {
       mounted.current = false;
       task.cancel?.();
     };
-  }, [fetchUserData, timeStamp, userMongoId]);
+  }, [fetchUserData, timeStamp]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     fetchUserData();
   }, [fetchUserData]);
 
-  const handleEditProfile = () => navigation.navigate('Profile');
+  const handleEditProfile = useCallback(() => navigation.navigate('Profile'), [navigation]);
 
-  const genresText = userData?.generos_favoritos?.length
-    ? userData.generos_favoritos.join(', ')
-    : 'Não informado';
+  const genresText = userData?.generos_favoritos?.length ? userData.generos_favoritos.join(', ') : 'Não informado';
 
   return (
-    <SafeAreaView style={styles.screen}>
-      {/* Top bar */}
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      {/* ✅ StatusBar alinhada ao topo amarelo */}
+      <StatusBar
+        barStyle={isDark ? 'dark-content' : 'dark-content'}
+        backgroundColor={theme.primary}
+        translucent={false}
+      />
+
+      {/* ✅ Top bar SEM "SafeAreaView extra" e com altura consistente */}
       <View style={styles.topBar}>
-        <TouchableOpacity
-          style={styles.iconBtn}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel="Voltar"
-        >
+        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
 
@@ -156,11 +156,11 @@ export default function ProfilePage() {
         </TouchableOpacity>
       </View>
 
+      {/* ✅ Scroll com paddingTop e paddingBottom calculados pelo safe-area */}
       <ScrollView
         contentContainerStyle={styles.container}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
-        }
+        contentInsetAdjustmentBehavior="never"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
       >
         {/* Header do perfil */}
         <View style={styles.cardHeader}>
@@ -185,13 +185,7 @@ export default function ProfilePage() {
               <Chip icon="book" text="Leitor" tone="dark" styles={styles} onPrimary={onPrimary} />
             ) : null}
             {userData?.role?.isWriter ? (
-              <Chip
-                icon="pencil"
-                text="Escritor"
-                tone="dark"
-                styles={styles}
-                onPrimary={onPrimary}
-              />
+              <Chip icon="pencil" text="Escritor" tone="dark" styles={styles} onPrimary={onPrimary} />
             ) : null}
             <Chip
               icon="lock-closed"
@@ -205,7 +199,7 @@ export default function ProfilePage() {
             {userData?.sobremim ? `"${userData.sobremim}"` : 'Nenhuma descrição disponível.'}
           </Text>
 
-          <TouchableOpacity style={styles.cta} onPress={handleEditProfile}>
+          <TouchableOpacity style={styles.cta} onPress={handleEditProfile} activeOpacity={0.9}>
             <Ionicons name="create" size={16} color={onPrimary} />
             <Text style={styles.ctaTxt}>Editar perfil</Text>
           </TouchableOpacity>
@@ -225,13 +219,7 @@ export default function ProfilePage() {
             t={theme}
           />
 
-          <InfoRow
-            icon="pricetags"
-            label="Gêneros favoritos"
-            value={genresText}
-            styles={styles}
-            t={theme}
-          />
+          <InfoRow icon="pricetags" label="Gêneros favoritos" value={genresText} styles={styles} t={theme} />
 
           <InfoRow
             icon="eye"
@@ -241,19 +229,27 @@ export default function ProfilePage() {
             t={theme}
           />
         </View>
+
+        {/* ✅ respiro final garantido pra não “colar” no fundo em modelos com gestos */}
+        <View style={{ height: 12 }} />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-
 // ---------- Estilos dinâmicos ----------
 const AVATAR_SIZE = 120;
 const ELEV = 2;
 
-function mkStyles(t) {
+function mkStyles(t, insets) {
   const onPrimary = '#111827';
 
+  // ✅ Evita "muito acima": controla espaçamento considerando statusbar + top inset
+  // Em alguns Androids, SafeArea do RN “exagera” dependendo do device; aqui estabilizamos.
+  const topPad = Platform.OS === 'android' ? 10 : 12;
+
+  // ✅ Bottom padding sempre respeita o gesto/teclas do Android
+  const bottomPad = Math.max(insets.bottom, 12) + 16;
 
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: t.bg },
@@ -263,11 +259,13 @@ function mkStyles(t) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingTop: topPad, // ✅ estável entre modelos
+      paddingBottom: 10,
       gap: 12,
       borderBottomWidth: 1,
       borderBottomColor: '#F6E68B',
     },
+
     iconBtn: {
       width: 44,
       height: 44,
@@ -279,7 +277,12 @@ function mkStyles(t) {
     editBtn: { backgroundColor: '#FDE68A' },
     topTitle: { flex: 1, textAlign: 'center', fontSize: 18, color: onPrimary, fontWeight: '800' },
 
-    container: { padding: 16, paddingBottom: 28 },
+    // ✅ remove "pulo" vertical: paddingTop menor e bottom com inset
+    container: {
+      paddingHorizontal: 16,
+      paddingTop: 14, // ✅ antes estava “subindo” demais em alguns modelos
+      paddingBottom: bottomPad,
+    },
 
     cardHeader: {
       backgroundColor: t.card,
@@ -305,10 +308,21 @@ function mkStyles(t) {
       borderColor: t.card,
       elevation: 2,
     },
-    avatar: { width: '100%', height: '100%', borderRadius: AVATAR_SIZE / 2, backgroundColor: '#EEE' },
+    avatar: {
+      width: '100%',
+      height: '100%',
+      borderRadius: AVATAR_SIZE / 2,
+      backgroundColor: '#EEE',
+    },
 
     name: { fontSize: 20, fontWeight: '800', color: t.text, marginTop: 10, textAlign: 'center' },
-    chipsRow: { flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap', justifyContent: 'center' },
+    chipsRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginTop: 8,
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+    },
     chip: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -23,11 +23,15 @@ import {
   StatusBar,
   ActivityIndicator,
   ScrollView,
-  Keyboard,
   Linking,
-  useWindowDimensions, // ✅
+  useWindowDimensions,
 } from 'react-native';
-import { useNavigation, useFocusEffect, useIsFocused } from '@react-navigation/native';
+import {
+  useNavigation,
+  useFocusEffect,
+  useIsFocused,
+  useRoute,
+} from '@react-navigation/native';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
@@ -63,6 +67,18 @@ const Rating = memo(({ rating, color, emptyColor }) => {
     </View>
   );
 });
+
+const fetchWithTimeout = async (url, options = {}, timeoutMs = 12000) => {
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(t);
+  }
+};
+
 
 const Progress = memo(({ currentPage, pageCount, barColor, trackColor, textColor }) => {
   const cur = Number(currentPage);
@@ -111,24 +127,34 @@ const Progress = memo(({ currentPage, pageCount, barColor, trackColor, textColor
 });
 
 const BookCard = memo(
-  ({
-    item,
-    onPress,
-    styles,
-    textColorMuted,
-    starColor,
-    emptyStarColor,
-    barColor,
-    trackColor,
-  }) => {
+  ({ item, onPress, styles, textColorMuted, starColor, emptyStarColor, barColor, trackColor }) => {
     const src =
       item.coverUrl && String(item.coverUrl).trim() !== ''
         ? { uri: item.coverUrl }
         : require('../../../assets/noImageAvailable.jpg');
 
+    const isPdf = isPdfBook(item);
+
     return (
       <Pressable style={styles.card} onPress={() => onPress(item)}>
-        <Image source={src} style={styles.cover} />
+        {/* ✅ Capa com watermark */}
+        <View style={styles.coverWrap}>
+          <Image source={src} style={styles.cover} />
+
+          {isPdf && (
+            <>
+              <Text style={styles.pdfWatermarkText} pointerEvents="none">
+                PDF
+              </Text>
+
+              <View style={styles.pdfBadge} pointerEvents="none">
+                <Ionicons name="document-text" size={12} color="#fff" />
+                <Text style={styles.pdfBadgeText}>PDF</Text>
+              </View>
+            </>
+          )}
+        </View>
+
         <Text style={styles.cardTitle} numberOfLines={2}>
           {item.title}
         </Text>
@@ -153,25 +179,31 @@ const BookCard = memo(
 );
 
 const BookRow = memo(
-  ({
-    item,
-    onPress,
-    styles,
-    textColorMuted,
-    starColor,
-    emptyStarColor,
-    barColor,
-    trackColor,
-    chevronColor,
-  }) => {
+  ({ item, onPress, styles, textColorMuted, starColor, emptyStarColor, barColor, trackColor, chevronColor }) => {
     const src =
       item.coverUrl && String(item.coverUrl).trim() !== ''
         ? { uri: item.coverUrl }
         : require('../../../assets/noImageAvailable.jpg');
 
+    const isPdf = isPdfBook(item);
+
     return (
       <Pressable style={styles.row} onPress={() => onPress(item)}>
-        <Image source={src} style={styles.rowCover} />
+        <View style={styles.rowCoverWrap}>
+          <Image source={src} style={styles.rowCover} />
+          {isPdf && (
+            <>
+              <Text style={styles.pdfWatermarkTextRow} pointerEvents="none">
+                PDF
+              </Text>
+              <View style={styles.pdfBadgeRow} pointerEvents="none">
+                <Ionicons name="document-text" size={11} color="#fff" />
+                <Text style={styles.pdfBadgeText}>PDF</Text>
+              </View>
+            </>
+          )}
+        </View>
+
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={styles.rowTitle} numberOfLines={2}>
             {item.title}
@@ -219,23 +251,38 @@ const toHttps = (u) => (u ? String(u).trim().replace('http://', 'https://') : ''
 
 const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
 
+const isPdfBook = (b) => {
+  if (!b) return false;
+
+  const fmt = String(b.book_format || b.bookFormat || b.format || '').toLowerCase();
+  const pdfUrl = b.pdf_url || b.pdfUrl || b.pdfURL;
+  const pdfName = String(b.pdf_name || b.pdfName || '').toLowerCase();
+  const fileType = String(b.file_type || b.fileType || '').toLowerCase();
+
+  return fmt === 'pdf' || !!pdfUrl || pdfName.endsWith('.pdf') || fileType.includes('pdf');
+};
+
 // ---------- Tela ----------
 export default function MainScreen() {
   const navigation = useNavigation();
+  const route = useRoute();
+
   const { nome_completo, primeiro_nome, foto_perfil, userMongoId } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
 
   const insets = useSafeAreaInsets();
   const onPrimary = '#111827';
 
-  // ✅ altura do modal com base na tela (resolve ScrollView “sumido”)
   const { height: screenH } = useWindowDimensions();
   const recoCardHeight = useMemo(() => {
     const h = Math.min(screenH * 0.82, screenH - 80);
     return Math.max(360, h);
   }, [screenH]);
 
-  const styles = useMemo(() => mkStyles(theme, onPrimary, recoCardHeight), [theme, onPrimary, recoCardHeight]);
+  const styles = useMemo(
+    () => mkStyles(theme, onPrimary, recoCardHeight),
+    [theme, onPrimary, recoCardHeight]
+  );
   const textMuted = theme.textSecondary;
 
   const [sections, setSections] = useState([]);
@@ -250,7 +297,6 @@ export default function MainScreen() {
   const [notifications, setNotifications] = useState([]);
   const [selectedBook, setSelectedBook] = useState(null);
 
-  // ✅ Modal das indicações
   const [recoModalVisible, setRecoModalVisible] = useState(false);
   const [selectedReco, setSelectedReco] = useState(null);
 
@@ -276,8 +322,24 @@ export default function MainScreen() {
   const [recommendationsLoading, setRecommendationsLoading] = useState(false);
   const [recommendationsError, setRecommendationsError] = useState('');
 
-  const isFocused = useIsFocused();
+  const isFocused = useIsFocused(); // (mantive, mesmo que você não use diretamente)
   const mounted = useRef(true);
+
+  // ✅ CACHE/TTL (reduz chamadas ao entrar/voltar para a tela)
+  const BOOKS_TTL_MS = 60 * 1000;           // 1 minuto
+  const RECO_TTL_MS = 6 * 60 * 60 * 1000;   // 6 horas
+
+  const lastBooksFetchRef = useRef(0);
+  const lastRecoFetchRef = useRef(0);
+
+  const booksCacheRef = useRef(null); // guarda lista "bruta" (antes de categorizar)
+
+  // invalida caches ao trocar usuário
+  useEffect(() => {
+    booksCacheRef.current = null;
+    lastBooksFetchRef.current = 0;
+    lastRecoFetchRef.current = 0;
+  }, [userMongoId]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 300);
@@ -301,46 +363,55 @@ export default function MainScreen() {
   );
 
   // ---------- Dados ----------
-  const categorizeBooksByShelf = useCallback((data) => {
-    const list = toArray(data);
-    if (list.length === 0) return [];
+  const categorizeBooksByShelf = useCallback(
+    (data) => {
+      const list = toArray(data);
+      if (list.length === 0) return [];
 
-    const getShelf = (book) => {
-      const shelf = book?.prateleira ?? '';
-      const s = String(shelf).trim();
-      return s.length ? s : 'Sem prateleira';
-    };
+      const getShelf = (book) => {
+        const shelf = book?.prateleira ?? '';
+        const s = String(shelf).trim();
+        return s.length ? s : 'Sem prateleira';
+      };
 
-    const mapBook = (book) => ({
-      id: book._id,
-      title: book.title,
-      author: book.author,
-      coverUrl: book.image_url,
-      description: book.description,
-      visibility: book.visibility,
-      status: book.status,
-      rating: book.rating,
-      currentPage: book.currentPage,
-      page_count: book.page_count,
-      loans: book.loans,
-      prateleira: getShelf(book),
-    });
+      const mapBook = (book) => ({
+        id: book._id,
+        title: book.title,
+        author: book.author,
+        coverUrl: book.image_url,
+        description: book.description,
+        visibility: book.visibility,
+        status: book.status,
+        rating: book.rating,
+        currentPage: book.currentPage,
+        page_count: book.page_count,
+        loans: book.loans,
+        prateleira: getShelf(book),
 
-    const readingBooks = list.filter((b) => statusKey(b.status) === 'lendo');
-    const readingSection = { title: 'Lendo', books: readingBooks.map(mapBook) };
+        // ✅ PDF info
+        book_format: book.book_format || book.bookFormat || book.format,
+        pdf_url: book.pdf_url || book.pdfUrl,
+        pdf_name: book.pdf_name || book.pdfName,
+        file_type: book.file_type || book.fileType,
+      });
 
-    const shelves = {};
-    list.forEach((book) => {
-      if (statusKey(book.status) === 'lendo') return;
+      const readingBooks = list.filter((b) => statusKey(b.status) === 'lendo');
+      const readingSection = { title: 'Lendo', books: readingBooks.map(mapBook) };
 
-      const shelf = getShelf(book);
-      if (!shelves[shelf]) shelves[shelf] = { title: shelf, books: [] };
-      shelves[shelf].books.push(mapBook(book));
-    });
+      const shelves = {};
+      list.forEach((book) => {
+        if (statusKey(book.status) === 'lendo') return;
 
-    const sorted = Object.values(shelves).sort((a, b) => a.title.localeCompare(b.title));
-    return readingSection.books.length ? [readingSection, ...sorted] : sorted;
-  }, [statusKey]);
+        const shelf = getShelf(book);
+        if (!shelves[shelf]) shelves[shelf] = { title: shelf, books: [] };
+        shelves[shelf].books.push(mapBook(book));
+      });
+
+      const sorted = Object.values(shelves).sort((a, b) => a.title.localeCompare(b.title));
+      return readingSection.books.length ? [readingSection, ...sorted] : sorted;
+    },
+    [statusKey]
+  );
 
   const applyFilters = useCallback(
     (data, query = '') => {
@@ -352,7 +423,6 @@ export default function MainScreen() {
           const books = Array.isArray(section?.books) ? section.books : [];
 
           const baseFiltered = books.filter((book) => {
-            // filtro principal (mutuamente exclusivo)
             if (showAllBooks) return true;
 
             if (showPrivateBooks && book.visibility === 'private') return true;
@@ -393,66 +463,107 @@ export default function MainScreen() {
     [showAllBooks, showPrivateBooks, showLoanedBooks, showReadBooks, showUnreadBooks, isReadStatus, isUnreadStatus]
   );
 
-  const fetchBooks = useCallback(async () => {
-    try {
-      if (!userMongoId) {
+  // ✅ fetchBooks com TTL + cache + force
+  const fetchBooks = useCallback(
+    async ({ force = false } = {}) => {
+      try {
+        if (!userMongoId) {
+          setAllSections([]);
+          setSections([]);
+          setHasPrivateBooks(false);
+          setHasLoanedBooks(false);
+          setHasReadBooks(false);
+          setHasUnreadBooks(false);
+          setLoading(false);
+          setRefreshing(false);
+          return;
+        }
+
+        const now = Date.now();
+        const canUseCache =
+          !force &&
+          booksCacheRef.current &&
+          now - lastBooksFetchRef.current < BOOKS_TTL_MS;
+
+        // ✅ usa cache (sem rede) se estiver dentro do TTL
+        if (canUseCache) {
+          const list = booksCacheRef.current;
+
+          InteractionManager.runAfterInteractions(() => {
+            if (!mounted.current) return;
+
+            const formatted = categorizeBooksByShelf(list);
+            setAllSections(formatted);
+            setSections(applyFilters(formatted, debouncedQuery));
+
+            setHasPrivateBooks(list.some((b) => b?.visibility === 'private'));
+            setHasLoanedBooks(
+              list.some(
+                (b) => Array.isArray(b?.loans) && b.loans.some((l) => l?.status === 'Pendente')
+              )
+            );
+
+            setHasReadBooks(list.some((b) => statusKey(b?.status) !== 'lendo' && isReadStatus(b?.status)));
+            setHasUnreadBooks(list.some((b) => statusKey(b?.status) !== 'lendo' && isUnreadStatus(b?.status)));
+          });
+
+          setLoading(false);
+          setRefreshing(false);
+          return;
+        }
+
+        if (!refreshing) setLoading(true);
+        setError(null);
+
+        const res = await fetch(`${API_BASE_URL}/books/${userMongoId}/with-loans`);
+
+        let raw = null;
+        try {
+          raw = await res.json();
+        } catch {
+          raw = null;
+        }
+
+        const list = toArray(raw);
+
+        // ✅ grava cache + timestamp
+        booksCacheRef.current = list;
+        lastBooksFetchRef.current = now;
+
+        InteractionManager.runAfterInteractions(() => {
+          if (!mounted.current) return;
+
+          const formatted = categorizeBooksByShelf(list);
+          setAllSections(formatted);
+          setSections(applyFilters(formatted, debouncedQuery));
+
+          setHasPrivateBooks(list.some((b) => b?.visibility === 'private'));
+          setHasLoanedBooks(
+            list.some(
+              (b) => Array.isArray(b?.loans) && b.loans.some((l) => l?.status === 'Pendente')
+            )
+          );
+
+          setHasReadBooks(list.some((b) => statusKey(b?.status) !== 'lendo' && isReadStatus(b?.status)));
+          setHasUnreadBooks(list.some((b) => statusKey(b?.status) !== 'lendo' && isUnreadStatus(b?.status)));
+        });
+      } catch (e) {
+        if (!mounted.current) return;
+        setError('Falha ao carregar os livros. Tente novamente.');
         setAllSections([]);
         setSections([]);
         setHasPrivateBooks(false);
         setHasLoanedBooks(false);
         setHasReadBooks(false);
         setHasUnreadBooks(false);
-        setLoading(false);
-        return;
-      }
-
-      if (!refreshing) setLoading(true);
-      setError(null);
-
-      const res = await fetch(`${API_BASE_URL}/books/${userMongoId}/with-loans`);
-
-      let raw = null;
-      try {
-        raw = await res.json();
-      } catch {
-        raw = null;
-      }
-
-      const list = toArray(raw);
-
-      InteractionManager.runAfterInteractions(() => {
+      } finally {
         if (!mounted.current) return;
-
-        const formatted = categorizeBooksByShelf(list);
-        setAllSections(formatted);
-        setSections(applyFilters(formatted, debouncedQuery));
-
-        setHasPrivateBooks(list.some((b) => b?.visibility === 'private'));
-        setHasLoanedBooks(
-          list.some(
-            (b) => Array.isArray(b?.loans) && b.loans.some((l) => l?.status === 'Pendente')
-          )
-        );
-
-        // ✅ lidos / não lidos (ignora "lendo")
-        setHasReadBooks(list.some((b) => statusKey(b?.status) !== 'lendo' && isReadStatus(b?.status)));
-        setHasUnreadBooks(list.some((b) => statusKey(b?.status) !== 'lendo' && isUnreadStatus(b?.status)));
-      });
-    } catch (e) {
-      if (!mounted.current) return;
-      setError('Falha ao carregar os livros. Tente novamente.');
-      setAllSections([]);
-      setSections([]);
-      setHasPrivateBooks(false);
-      setHasLoanedBooks(false);
-      setHasReadBooks(false);
-      setHasUnreadBooks(false);
-    } finally {
-      if (!mounted.current) return;
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [userMongoId, applyFilters, categorizeBooksByShelf, refreshing, debouncedQuery, statusKey, isReadStatus, isUnreadStatus]);
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [userMongoId, applyFilters, categorizeBooksByShelf, refreshing, debouncedQuery, statusKey, isReadStatus, isUnreadStatus]
+  );
 
   // ✅ Recommendations
   const normalizeRecoItems = useCallback((payload) => {
@@ -472,11 +583,7 @@ export default function MainScreen() {
     };
 
     const pickRating = (it) => {
-      const direct =
-        it?.rating ??
-        it?.averageRating ??
-        it?.volumeInfo?.averageRating;
-
+      const direct = it?.rating ?? it?.averageRating ?? it?.volumeInfo?.averageRating;
       const n = Number(direct);
       if (Number.isFinite(n)) return clamp(n, 0, 5);
 
@@ -486,7 +593,6 @@ export default function MainScreen() {
       return 0;
     };
 
-    // ✅ PREÇO (vindo do backend: it.price)
     const pickPriceText = (it) => {
       const p = it?.price || it?.saleInfo || null;
 
@@ -526,7 +632,6 @@ export default function MainScreen() {
         description: it?.description || it?.volumeInfo?.description || '',
         rating: pickRating(it),
 
-        // ✅ preço + link
         priceText: pickPriceText(it),
         buyLink: pickBuyLink(it),
         saleability: pickSaleability(it),
@@ -550,51 +655,88 @@ export default function MainScreen() {
       }));
   }, []);
 
-  const refreshRecommendations = useCallback(async () => {
-    if (!userMongoId) {
-      setRecoItems([]);
-      return;
-    }
+  // ✅ refreshRecommendations com TTL + force
+  const refreshRecommendations = useCallback(
+    async ({ force = false } = {}) => {
+      if (!userMongoId) {
+        setRecoItems([]);
+        setRecommendationsError('');
+        setRecommendationsLoading(false);
+        return;
+      }
 
-    setRecommendationsLoading(true);
-    setRecommendationsError('');
+      const now = Date.now();
 
-    const url = `${API_BASE_URL}/recommendations/user/${encodeURIComponent(userMongoId)}?limit=40`;
+      // ✅ Cache baseado apenas no timestamp (cacheia inclusive resultado vazio)
+      const canUseRecoCache =
+        !force &&
+        lastRecoFetchRef.current > 0 &&
+        now - lastRecoFetchRef.current < RECO_TTL_MS;
 
-    try {
-      console.log('[Reco] GET:', url);
+      if (canUseRecoCache) return;
 
-      const res = await fetch(url);
-      console.log('[Reco] status:', res.status);
+      setRecommendationsLoading(true);
+      setRecommendationsError('');
 
-      if (!res.ok) throw new Error(`Falha ao carregar indicações (${res.status})`);
+      const url = `${API_BASE_URL}/recommendations/user/${encodeURIComponent(userMongoId)}?limit=40`;
 
-      const data = await res.json();
+      try {
+        console.log('[Reco] GET:', url);
 
-      const normalized = normalizeRecoItems(data);
-      console.log('[Reco] items length (normalized):', normalized.length);
+        // ✅ timeout pra não ficar infinito
+        const res = await fetchWithTimeout(url, {}, 12000);
 
-      if (!mounted.current) return;
-      setRecoItems(normalized);
-    } catch (e) {
-      if (!mounted.current) return;
-      setRecoItems([]);
-      setRecommendationsError(e?.message || 'Falha ao carregar indicações.');
-    } finally {
-      if (!mounted.current) return;
-      setRecommendationsLoading(false);
-    }
-  }, [userMongoId, normalizeRecoItems]);
+        console.log('[Reco] status:', res.status);
 
+        if (!res.ok) throw new Error(`Falha ao carregar indicações (${res.status})`);
+
+        const data = await res.json();
+        const normalized = normalizeRecoItems(data);
+
+        setRecoItems(normalized);
+
+        // ✅ atualiza timestamp mesmo se vier vazio
+        lastRecoFetchRef.current = now;
+      } catch (e) {
+        console.warn('[Reco] erro/timeout:', e?.message || e);
+
+        // ✅ não trava a UI: considera "sem indicações"
+        setRecoItems([]);
+        setRecommendationsError('');
+
+        // ✅ evita refetch infinito em loop (cacheia o "vazio" por TTL)
+        lastRecoFetchRef.current = now;
+      } finally {
+        setRecommendationsLoading(false);
+      }
+    },
+    [userMongoId, normalizeRecoItems]
+  );
+
+
+  // ✅ Foco: só busca se precisar (TTL) / e permite "force refresh" via param
   useFocusEffect(
     useCallback(() => {
       mounted.current = true;
-      fetchBooks();
-      refreshRecommendations();
+
+      const force = route.params?.refresh === true;
+
+      if (force) {
+        try {
+          navigation.setParams({ refresh: false });
+        } catch { }
+      }
+
+      fetchBooks({ force });
+
+      if (showRecoShelf) {
+        refreshRecommendations({ force });
+      }
+
       return () => {
         mounted.current = false;
       };
-    }, [fetchBooks, refreshRecommendations])
+    }, [fetchBooks, refreshRecommendations, showRecoShelf, route.params?.refresh, navigation])
   );
 
   useEffect(() => {
@@ -608,10 +750,12 @@ export default function MainScreen() {
 
   // ---------- Handlers ----------
   const onToggleView = useCallback(() => setIsGridView((v) => !v), []);
+
+  // ✅ Pull-to-refresh agora força rede
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchBooks();
-    refreshRecommendations();
+    fetchBooks({ force: true });
+    refreshRecommendations({ force: true });
   }, [fetchBooks, refreshRecommendations]);
 
   const onBookPress = useCallback(
@@ -627,7 +771,6 @@ export default function MainScreen() {
     [navigation]
   );
 
-  // ✅ Agora: clique na indicação abre MODAL (não navega)
   const onRecommendationPress = useCallback(async (book) => {
     if (!book) return;
 
@@ -646,14 +789,12 @@ export default function MainScreen() {
     setSelectedReco(null);
   }, []);
 
-  // botão do modal: buscar esse livro
   const goSearchFromReco = useCallback(() => {
     const q = `${selectedReco?.title || ''} ${selectedReco?.author || ''}`.trim();
     closeRecoModal();
     if (q) navigation.navigate('SearchBooks', { initialQuery: q });
   }, [selectedReco, closeRecoModal, navigation]);
 
-  // ✅ botão do modal: comprar (se tiver buyLink)
   const onBuyReco = useCallback(async () => {
     const url = selectedReco?.buyLink;
     if (!url) return;
@@ -711,7 +852,6 @@ export default function MainScreen() {
     const allBooksFlat = sectionsSafe.flatMap((s) => (Array.isArray(s?.books) ? s.books : []));
 
     const total = allBooksFlat.length;
-
     const priv = allBooksFlat.filter((b) => b.visibility === 'private').length;
 
     const loan = allBooksFlat.filter(
@@ -804,7 +944,7 @@ export default function MainScreen() {
     return (
       <SafeAreaView style={[styles.container, { justifyContent: 'center' }]} edges={['left', 'right', 'bottom']}>
         <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryBtn} onPress={fetchBooks}>
+        <TouchableOpacity style={styles.retryBtn} onPress={() => fetchBooks({ force: true })}>
           <Ionicons name="refresh" size={18} color={onPrimary} />
           <Text style={styles.retryTxt}>Tentar novamente</Text>
         </TouchableOpacity>
@@ -910,14 +1050,10 @@ export default function MainScreen() {
               )}
             </View>
 
-            {/* ✅ Filtros (uma linha com scroll) */}
+            {/* ✅ Filtros */}
             {hasBooks && (
               <View style={styles.filtersWrap}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.filtersRow}
-                >
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filtersRow}>
                   <Pressable
                     onPress={filterAll}
                     style={[styles.chip, showAllBooks && styles.chipActive]}
@@ -991,7 +1127,7 @@ export default function MainScreen() {
                   <Text style={styles.sectionTitle}>Indicações para você</Text>
                   <TouchableOpacity
                     style={styles.recoRefreshBtn}
-                    onPress={() => refreshRecommendations().catch(() => { })}
+                    onPress={() => refreshRecommendations({ force: true }).catch(() => { })}
                     accessibilityLabel="Atualizar indicações"
                   >
                     <Ionicons name="refresh" size={18} color={theme.text} />
@@ -1005,17 +1141,18 @@ export default function MainScreen() {
                   </View>
                 )}
 
-                {!recommendationsLoading && !!recommendationsError && (
-                  <Text style={[styles.recoError, { color: theme.error || '#B91C1C' }]}>
-                    {recommendationsError}
-                  </Text>
-                )}
-
-                {!recommendationsLoading && !recommendationsError && recoItems.length === 0 && (
+                {!recommendationsLoading && recoItems.length === 0 && (
                   <Text style={[styles.recoHint, { color: textMuted }]}>
                     Sem indicações no momento. Toque em atualizar.
                   </Text>
                 )}
+
+                {!!recommendationsError && (
+                  <Text style={[styles.recoError, { color: theme.error || '#B91C1C', marginTop: 6 }]}>
+                    {recommendationsError}
+                  </Text>
+                )}
+
 
                 {!recommendationsLoading && recoItems.length > 0 && (
                   <FlatList
@@ -1042,7 +1179,7 @@ export default function MainScreen() {
               </View>
             )}
 
-            {/* Sem resultados para a busca */}
+            {/* Sem resultados */}
             {debouncedQuery.length > 0 && sections.length === 0 && (
               <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
                 <Text style={{ color: textMuted }}>
@@ -1085,14 +1222,13 @@ export default function MainScreen() {
         }}
       />
 
-      {/* ✅ Modal das Indicações (ScrollView + preço funcionando) */}
+      {/* ✅ Modal das Indicações */}
       <Modal
         transparent
         visible={recoModalVisible}
         animationType="fade"
         onRequestClose={closeRecoModal}
       >
-        {/* ✅ importante: backdrop separado do card (não bloqueia scroll) */}
         <View style={styles.modalBackground}>
           <Pressable style={styles.backdrop} onPress={closeRecoModal} />
 
@@ -1132,20 +1268,9 @@ export default function MainScreen() {
                     ISBN: {selectedReco.isbn}
                   </Text>
                 )}
-
-                {/* ✅ PREÇO */}
-                {/* {!!selectedReco?.priceText && (
-                  <View style={styles.recoPriceRow}>
-                    <Text style={[styles.recoPriceLabel, { color: textMuted }]}>Preço aproximado:</Text>
-                    <Text style={[styles.recoPriceValue, { color: theme.text }]} numberOfLines={1}>
-                      {selectedReco.priceText}
-                    </Text>
-                  </View>
-                )} */}
               </View>
             </View>
 
-            {/* ✅ Área rolável (descrição) */}
             <View style={styles.recoModalBody}>
               <ScrollView
                 style={styles.recoModalScroll}
@@ -1171,7 +1296,6 @@ export default function MainScreen() {
               </ScrollView>
             </View>
 
-            {/* ✅ Ações fixas (não rolam) */}
             <View style={styles.recoModalActions}>
               <TouchableOpacity
                 style={[styles.recoActionBtn, { borderColor: theme.border }]}
@@ -1180,12 +1304,14 @@ export default function MainScreen() {
                 <Text style={[styles.recoActionTxt, { color: theme.text }]}>Fechar</Text>
               </TouchableOpacity>
 
-              {/* <TouchableOpacity
+              {/* Se quiser reativar:
+              <TouchableOpacity
                 style={[styles.recoActionBtnPrimary, { backgroundColor: theme.primary }]}
                 onPress={primaryRecoAction}
               >
                 <Text style={[styles.recoActionTxtPrimary, { color: onPrimary }]}>{primaryRecoLabel}</Text>
-              </TouchableOpacity> */}
+              </TouchableOpacity>
+              */}
             </View>
           </View>
         </View>
@@ -1218,13 +1344,13 @@ export default function MainScreen() {
         </View>
       </Modal>
 
-      {/* Modal do livro (sua biblioteca) */}
+      {/* Modal do livro */}
       <ModalBook
         modalVisible={bookModalVisible}
         closeModal={() => setBookModalVisible(false)}
         selectedBook={selectedBook}
         onEdit={onEdit}
-        onDelete={() => fetchBooks()}
+        onDelete={() => fetchBooks({ force: true })}
       />
     </SafeAreaView>
   );
@@ -1292,7 +1418,6 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     },
     searchInput: { flex: 1, fontSize: 14, color: t.text, paddingVertical: 0 },
 
-    // ✅ filtros com scroll horizontal
     filtersWrap: { paddingHorizontal: 16, paddingVertical: 8 },
     filtersRow: { flexDirection: 'row', gap: 8, paddingRight: 16 },
 
@@ -1344,7 +1469,6 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       borderWidth: 1,
       borderColor: t.border,
     },
-    cover: { width: '100%', height: 164, borderRadius: 10, marginBottom: 8, backgroundColor: '#EEE' },
     cardTitle: { fontSize: 12, fontWeight: '700', color: t.text },
     cardAuthor: { fontSize: 11, marginTop: 2 },
 
@@ -1359,7 +1483,6 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       borderWidth: 1,
       borderColor: t.border,
     },
-    rowCover: { width: 60, height: 88, borderRadius: 8, backgroundColor: '#EEE' },
     rowTitle: { fontSize: 14, fontWeight: '800', color: t.text },
     rowAuthor: { fontSize: 12, marginTop: 2 },
 
@@ -1423,7 +1546,6 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       backgroundColor: 'rgba(0,0,0,0.6)',
       paddingHorizontal: 14,
     },
-    // ✅ backdrop separado para fechar ao tocar fora, sem bloquear scroll do card
     backdrop: {
       ...StyleSheet.absoluteFillObject,
     },
@@ -1444,18 +1566,18 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     closeBtn: { marginTop: 16, backgroundColor: t.primary, paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
     closeTxt: { fontSize: 16, fontWeight: '800', color: onPrimary },
 
-    // ✅ Modal das Indicações (fix do scroll)
+    // ✅ Modal das Indicações
     recoModalCard: {
       width: '100%',
       maxWidth: 520,
-      height: recoCardHeight,        // ✅ altura real para o corpo ter espaço
+      height: recoCardHeight,
       backgroundColor: t.card,
       borderRadius: 22,
       padding: 14,
       borderWidth: 1,
       borderColor: t.border,
       elevation: 12,
-      overflow: 'hidden',            // ✅ evita “vazar” e ajuda layout
+      overflow: 'hidden',
     },
 
     recoModalHeader: {
@@ -1472,24 +1594,9 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     recoModalAuthor: { fontSize: 14, fontWeight: '800', color: t.text },
     recoMeta: { fontSize: 12, marginTop: 6 },
 
-    // ✅ preço
-    recoPriceRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-    recoPriceLabel: { fontSize: 12, fontWeight: '800' },
-    recoPriceValue: { fontSize: 13, fontWeight: '900' },
-
-    // ✅ corpo rolável ocupa o restante
-    recoModalBody: {
-      flex: 1,
-      minHeight: 80,
-      marginTop: 6,
-    },
-    recoModalScroll: {
-      flex: 1,
-    },
-    recoModalScrollContent: {
-      paddingBottom: 6,
-      flexGrow: 1,
-    },
+    recoModalBody: { flex: 1, minHeight: 80, marginTop: 6 },
+    recoModalScroll: { flex: 1 },
+    recoModalScrollContent: { paddingBottom: 6, flexGrow: 1 },
 
     recoSectionLabel: { fontSize: 13, fontWeight: '900', color: t.text, marginTop: 10, marginBottom: 4 },
     recoModalDesc: { fontSize: 13, lineHeight: 18 },
@@ -1513,5 +1620,75 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       justifyContent: 'center',
     },
     recoActionTxtPrimary: { fontWeight: '900', fontSize: 14 },
+
+    // ✅ wrappers para sobreposição
+    coverWrap: {
+      position: 'relative',
+      width: '100%',
+      height: 164,
+      borderRadius: 10,
+      overflow: 'hidden',
+      marginBottom: 8,
+      backgroundColor: '#EEE',
+    },
+    rowCoverWrap: {
+      position: 'relative',
+      width: 60,
+      height: 88,
+      borderRadius: 8,
+      overflow: 'hidden',
+      backgroundColor: '#EEE',
+    },
+
+    // ✅ a Image ocupa 100% do wrapper
+    cover: { width: '100%', height: '100%' },
+    rowCover: { width: '100%', height: '100%' },
+
+    // ✅ selo PDF
+    pdfBadge: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+    },
+    pdfBadgeRow: {
+      position: 'absolute',
+      top: 6,
+      right: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      borderRadius: 999,
+      backgroundColor: 'rgba(0,0,0,0.55)',
+    },
+    pdfBadgeText: { color: '#fff', fontSize: 11, fontWeight: '900' },
+
+    // ✅ “marca d’água”
+    pdfWatermarkText: {
+      position: 'absolute',
+      left: -10,
+      top: 72,
+      transform: [{ rotate: '-20deg' }],
+      fontSize: 44,
+      fontWeight: '900',
+      color: (t?.dark || t?.mode === 'dark') ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)',
+    },
+    pdfWatermarkTextRow: {
+      position: 'absolute',
+      left: -8,
+      top: 40,
+      transform: [{ rotate: '-20deg' }],
+      fontSize: 26,
+      fontWeight: '900',
+      color: (t?.dark || t?.mode === 'dark') ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)',
+    },
   });
 }
