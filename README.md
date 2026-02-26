@@ -126,3 +126,18 @@ To learn more about React Native, take a look at the following resources:
 
   # Versão 2026.14.01.10 - 11/01/2026
  - Versão para lançamento
+
+
+   # Versão 2026.15.02.12 - 15/02/2026
+ - melhorias na consulta de sugestões de amigos
+ - notificações Push
+ - ajustes no logo versões para aplicativos
+ - Adicionado Admob
+
+ # Versão 2026.19.02.14
+  - Ajustes nos logos
+  - Ajustes em notificações
+
+  # Versão 2026.25.02.18
+  - Ajuste tela do perfil do amigo, pois não estava abrindo;
+  

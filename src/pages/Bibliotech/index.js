@@ -1,5 +1,5 @@
 // screens/AboutScreen/index.js
-import React, { useMemo, useCallback, useContext } from 'react';
+import React, { useMemo, useCallback, useContext, useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -15,6 +15,9 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -33,6 +36,14 @@ export default function AboutScreen() {
 
   // ✅ “seta mais abaixo” (ajuste fino)
   const arrowOffsetY = 6; // 4/6/8
+
+  // ✅ AdMob
+  // Em DEV usa TestIds.BANNER (não gera tráfego inválido)
+  // Em PROD: troque pelo seu ID real
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
+  const [showAdMid] = useState(true);     // banner no meio do conteúdo
+  const [showAdFooter] = useState(false); // banner fixo no rodapé (opcional)
+  const adFooterHeight = showAdFooter ? 60 : 0;
 
   const features = useMemo(
     () => [
@@ -123,7 +134,7 @@ export default function AboutScreen() {
       scrollView: {
         paddingHorizontal: 16,
         paddingTop: 12,
-        paddingBottom: Math.max(24, (insets?.bottom || 0) + 24),
+        paddingBottom: Math.max(24, (insets?.bottom || 0) + 24) + adFooterHeight,
       },
 
       card: {
@@ -210,8 +221,40 @@ export default function AboutScreen() {
         fontSize: 11,
         color: theme.label,
       },
+
+      // ✅ AdMob (meio)
+      adMidWrap: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 16,
+        paddingVertical: 10,
+        backgroundColor: theme.card,
+        borderRadius: RADIUS,
+        borderWidth: 1,
+        borderColor: theme.border,
+        elevation: ELEV,
+        shadowColor: '#000',
+        shadowOpacity: 0.05,
+        shadowRadius: 6,
+        shadowOffset: { width: 0, height: 2 },
+      },
+
+      // ✅ AdMob (rodapé fixo) — opcional
+      adFooter: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        paddingTop: 8,
+        paddingBottom: Math.max(8, (insets?.bottom ?? 0)),
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.bg,
+        borderTopWidth: 1,
+        borderTopColor: theme.border,
+      },
     });
-  }, [theme, isDark, AVATAR, isSmall, insets?.bottom, arrowOffsetY]);
+  }, [theme, isDark, AVATAR, isSmall, insets?.bottom, arrowOffsetY, adFooterHeight]);
 
   return (
     // ✅ pinta a área do status bar com o amarelo do app
@@ -251,6 +294,19 @@ export default function AboutScreen() {
               mais.
             </Text>
           </View>
+
+          {/* ✅ AdMob (meio do conteúdo) */}
+          {showAdMid && (
+            <View style={styles.adMidWrap}>
+              <BannerAd
+                unitId={adUnitId}
+                size={BannerAdSize.LARGE_BANNER}
+                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+                onAdLoaded={() => console.log('[AdMob] About mid loaded')}
+                onAdFailedToLoad={(e) => console.log('[AdMob] About mid failed:', e)}
+              />
+            </View>
+          )}
 
           {/* Funcionalidades */}
           <View style={styles.card}>
@@ -332,8 +388,21 @@ export default function AboutScreen() {
             </View>
           </View>
 
-          <Text style={styles.version}>Versão 2026.18.01.11</Text>
+          <Text style={styles.version}>Versão 2026.25.02.18</Text>
         </ScrollView>
+
+        {/* ✅ AdMob (rodapé fixo) — opcional */}
+        {showAdFooter && (
+          <View style={styles.adFooter}>
+            <BannerAd
+              unitId={adUnitId}
+              size={BannerAdSize.BANNER}
+              requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+              onAdLoaded={() => console.log('[AdMob] About footer loaded')}
+              onAdFailedToLoad={(e) => console.log('[AdMob] About footer failed:', e)}
+            />
+          </View>
+        )}
       </SafeAreaView>
     </SafeAreaView>
   );

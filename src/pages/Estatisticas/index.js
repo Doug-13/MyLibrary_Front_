@@ -19,6 +19,9 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -33,6 +36,10 @@ const Statiscs = () => {
 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+
+  // ✅ AdMob
+  // DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   // responsivo
   const isSmall = width < 360;
@@ -244,9 +251,7 @@ const Statiscs = () => {
         </Text>
         <Text style={[styles.chipValue, { color: theme.text }]} numberOfLines={1}>
           {value}{' '}
-          <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>
-            ({percent}%)
-          </Text>
+          <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>({percent}%)</Text>
         </Text>
       </View>
     </View>
@@ -263,9 +268,7 @@ const Statiscs = () => {
             <Text style={[styles.genreName, { color: theme.text }]} numberOfLines={1}>
               {item.name}
             </Text>
-            <Text style={[styles.genreCount, { color: theme.textSecondary }]}>
-              {item.count}
-            </Text>
+            <Text style={[styles.genreCount, { color: theme.textSecondary }]}>{item.count}</Text>
           </View>
 
           <View style={[styles.genreBarBg, { backgroundColor: theme.border }]}>
@@ -350,10 +353,7 @@ const Statiscs = () => {
                       Estatísticas de Livros
                     </Text>
 
-                    <Text
-                      style={[styles.heroSubtitle, { color: onPrimary }]}
-                      numberOfLines={2}
-                    >
+                    <Text style={[styles.heroSubtitle, { color: onPrimary }]} numberOfLines={2}>
                       Visão geral do seu acervo, progresso e empréstimos.
                     </Text>
                   </View>
@@ -361,6 +361,8 @@ const Statiscs = () => {
                   <View style={styles.navSlot} />
                 </View>
               </View>
+
+             
 
               {/* Total de livros */}
               <Card
@@ -388,6 +390,17 @@ const Statiscs = () => {
                   </Text>
                 </Pressable>
               </Card>
+
+              {/* ✅ AdMob (banner logo após o HERO) */}
+              <View style={[styles.adWrap, { marginHorizontal: sidePad }]}>
+                <BannerAd
+                  unitId={adUnitId}
+                  size={BannerAdSize.BANNER}
+                  requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+                  onAdLoaded={() => console.log('[AdMob] Statiscs banner loaded')}
+                  onAdFailedToLoad={(e) => console.log('[AdMob] Statiscs banner failed:', e)}
+                />
+              </View>
 
               {/* Livros emprestados */}
               <Card
@@ -437,9 +450,7 @@ const Statiscs = () => {
 
               {!!item.activeLoans?.length && (
                 <>
-                  <Text style={[styles.sectionLabel, { color: theme.error }]}>
-                    Empréstimos Pendentes
-                  </Text>
+                  <Text style={[styles.sectionLabel, { color: theme.error }]}>Empréstimos Pendentes</Text>
                   {item.activeLoans.map((loan, index) => (
                     <View key={index} style={[styles.loanItem, { borderLeftColor: theme.secondary }]}>
                       <Text style={[styles.bookDetails, { color: theme.textSecondary }]}>
@@ -455,9 +466,7 @@ const Statiscs = () => {
 
               {!!item.returnedLoans?.length && (
                 <>
-                  <Text style={[styles.sectionLabel, { color: theme.text }]}>
-                    Histórico de Empréstimos
-                  </Text>
+                  <Text style={[styles.sectionLabel, { color: theme.text }]}>Histórico de Empréstimos</Text>
                   {item.returnedLoans.map((loan, index) => (
                     <View key={index} style={[styles.loanItem, { borderLeftColor: theme.secondary }]}>
                       <Text style={[styles.bookDetails, { color: theme.textSecondary }]}>
@@ -534,9 +543,7 @@ const Statiscs = () => {
                 ]}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Text style={[styles.cardTitle, { color: theme.text, flex: 1 }]}>
-                    Gêneros de Livros
-                  </Text>
+                  <Text style={[styles.cardTitle, { color: theme.text, flex: 1 }]}>Gêneros de Livros</Text>
 
                   {genresSorted.length > GENRE_TOP_N && (
                     <Pressable
@@ -610,13 +617,20 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
 
+  // ✅ AdMob
+  adWrap: {
+    marginTop: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   // Cards base (MD3)
   card: {
     marginTop: 12,
     padding: 14,
-    borderRadius: RADIUS,
+    borderRadius: 12,
     borderWidth: 1,
-    elevation: ELEV,
+    elevation: 2,
     shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 6,
@@ -642,7 +656,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: ELEV,
+    elevation: 2,
     shadowColor: '#000',
     shadowOpacity: 0.06,
     shadowRadius: 6,

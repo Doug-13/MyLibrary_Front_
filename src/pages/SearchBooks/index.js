@@ -686,6 +686,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+import mobileAds, { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
+
 
 // ===== Constantes =====
 const RADIUS = 12;
@@ -762,6 +765,13 @@ const SearchBooks = () => {
     });
     return unsub;
   }, [navigation]);
+
+  useEffect(() => {
+    mobileAds()
+      .initialize()
+      .then((status) => console.log('[AdMob] initialized:', status))
+      .catch((e) => console.log('[AdMob] init error:', e));
+  }, []);
 
   // debounce
   const [debounced, setDebounced] = useState('');
@@ -1286,7 +1296,7 @@ const SearchBooks = () => {
 
         const googleDetailsUrl = googleId
           ? `https://www.googleapis.com/books/v1/volumes/${encodeURIComponent(googleId)}` +
-            `?projection=full&fields=id,selfLink,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,averageRating,ratingsCount,industryIdentifiers,imageLinks,pageCount,categories,language,printType)`
+          `?projection=full&fields=id,selfLink,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,averageRating,ratingsCount,industryIdentifiers,imageLinks,pageCount,categories,language,printType)`
           : null;
 
         const normalizeWorkPath = (k) => {
@@ -1498,6 +1508,8 @@ const SearchBooks = () => {
           </View>
         </View>
 
+
+
         {/* Lista */}
         <FlatList
           data={books}
@@ -1505,7 +1517,7 @@ const SearchBooks = () => {
           numColumns={numColumns}
           renderItem={({ item }) => <BookCard item={item} />}
           columnWrapperStyle={numColumns > 1 ? styles.row : undefined}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, { paddingBottom: 24 + 60 }]}
           ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
@@ -1550,6 +1562,14 @@ const SearchBooks = () => {
           updateCellsBatchingPeriod={40}
           removeClippedSubviews={Platform.OS === 'android'}
         />
+        {/* AdMob Banner */}
+        <View style={styles.adWrap}>
+          <BannerAd
+            unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+            size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+          />
+        </View>
 
         {/* CTA manual */}
         {books.length > 0 && !loading && (
@@ -1670,6 +1690,26 @@ function mkStyles(t, numColumns) {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    adWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.bg,
+      paddingTop: 6,
+      paddingBottom: 2,
+    },
+    footerAd: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 6,
+      backgroundColor: t.bg,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+    },
+
 
     title: { fontSize: 13, fontWeight: '700', color: t.text, textAlign: 'center' },
     author: { fontSize: 11, color: t.textSecondary, textAlign: 'center', marginTop: 2 },
@@ -1694,7 +1734,7 @@ function mkStyles(t, numColumns) {
     fab: {
       position: 'absolute',
       right: 16,
-      bottom: 20,
+      bottom: 20 + 60, 
       width: 56,
       height: 56,
       borderRadius: 28,

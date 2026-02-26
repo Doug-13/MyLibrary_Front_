@@ -32,6 +32,9 @@ import { API_BASE_URL } from '../../config/api.js';
 // ✅ SafeArea "de verdade"
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -97,6 +100,12 @@ const BooksView = () => {
   const [isModalVisible, setModalVisible] = useState(false);
   const [selectedLoanId, setSelectedLoanId] = useState(null);
   const [showFullDescription, setShowFullDescription] = useState(false);
+
+  // ✅ AdMob
+  // DEV: TestIds.BANNER | PROD: troque pelo seu unit id real
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
+  const [showBanner] = useState(true);
+  const bannerHeight = showBanner ? 60 : 0;
 
   // ✅ evita “roubar” o foco do input ao revalidar/refetch
   const editingPageRef = useRef(false);
@@ -331,8 +340,15 @@ const BooksView = () => {
 
   // ✅ “guarda” de navegação inferior (tab bar / botões do sistema)
   const TAB_BAR_GUARD = 60;
-  const fabBottom = 16 + (insets.bottom || 0) + TAB_BAR_GUARD;
-  const scrollBottomPadding = 24 + (insets.bottom || 0) + TAB_BAR_GUARD + 80;
+
+  // ✅ reserva espaço do banner (pra nada ficar atrás)
+  const BANNER_GUARD = bannerHeight;
+
+  const fabBottom = 16 + (insets.bottom || 0) + TAB_BAR_GUARD + BANNER_GUARD;
+
+  // ✅ scroll com espaço pra banner + FAB
+  const scrollBottomPadding =
+    24 + (insets.bottom || 0) + TAB_BAR_GUARD + BANNER_GUARD + 110;
 
   if (loading) {
     return (
@@ -606,7 +622,6 @@ const BooksView = () => {
                       setIsLearn(opt);
 
                       if (opt === 'lendo') {
-                        // ✅ garante que o input apareça e recebe foco
                         requestAnimationFrame(() => {
                           pageInputRef.current?.focus?.();
                         });
@@ -646,7 +661,6 @@ const BooksView = () => {
                     editingPageRef.current = false;
                   }}
                   onChangeText={(txt) => {
-                    // ✅ mantém somente dígitos (evita cursor “saltar”)
                     const onlyDigits = String(txt || '').replace(/[^\d]/g, '');
                     dirtyRef.current.page = true;
                     setCurrentPage(onlyDigits);
@@ -672,7 +686,20 @@ const BooksView = () => {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* ✅ FAB (agora nunca fica atrás do tab bar / botões do sistema) */}
+      {/* ✅ AdMob Banner fixo no rodapé (acima do tab bar / safe area) */}
+      {showBanner && (
+        <View style={[styles.adFixed, { paddingBottom: insets.bottom || 0 }]}>
+          <BannerAd
+            unitId={adUnitId}
+            size={BannerAdSize.BANNER}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+            onAdLoaded={() => console.log('[AdMob] BooksView banner loaded')}
+            onAdFailedToLoad={(e) => console.log('[AdMob] BooksView banner failed:', e)}
+          />
+        </View>
+      )}
+
+      {/* ✅ FAB (agora nunca fica atrás do banner/tab bar/botões do sistema) */}
       <TouchableOpacity
         style={[
           styles.fab,
@@ -868,6 +895,18 @@ const styles = StyleSheet.create({
   },
   fabText: { fontWeight: '800' },
 
+  // ✅ AdMob fixo (fica acima do bottom safe area)
+  adFixed: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 6,
+    backgroundColor: 'transparent',
+  },
+
   // Loading
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { marginTop: 10, fontSize: 16, textAlign: 'center', fontWeight: '500' },
@@ -883,4 +922,3 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 12 },
   modalRow: { flexDirection: 'row', marginTop: 6 },
 });
-  

@@ -1,5 +1,3 @@
-
-
 import React, { useState, useEffect, useContext, useCallback, useMemo } from 'react';
 import { StyleSheet, View, Text, FlatList, TextInput, SafeAreaView } from 'react-native';
 import { Card } from 'react-native-paper';
@@ -11,6 +9,9 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -19,6 +20,9 @@ const LoanBooksList = () => {
   const { theme } = useContext(ThemeContext);
   const styles = createStyles(theme);
   const navigation = useNavigation();
+
+  // ✅ AdMob (DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real)
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const [loanedBooks, setLoanedBooks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -155,6 +159,17 @@ const LoanBooksList = () => {
         <Text style={styles.heroSubtitle}>Acompanhe empréstimos ativos e históricos.</Text>
       </View>
 
+      {/* ✅ AdMob Banner */}
+      <View style={styles.adWrap}>
+        <BannerAd
+          unitId={adUnitId}
+          size={BannerAdSize.BANNER}
+          requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+          onAdLoaded={() => console.log('[AdMob] LoanBooksList banner loaded')}
+          onAdFailedToLoad={(e) => console.log('[AdMob] LoanBooksList banner failed:', e)}
+        />
+      </View>
+
       {/* Resumo (chips) — Ativos & Devolvidos */}
       <View style={styles.summaryRow}>
         <View style={styles.summaryChip}>
@@ -283,6 +298,14 @@ const createStyles = (theme) =>
     heroTitle: { fontSize: 20, fontWeight: '800', color: theme.text, textAlign: 'center' },
     heroSubtitle: { marginTop: 4, fontSize: 12, color: theme.text, textAlign: 'center', opacity: 0.9 },
     heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+
+    // ✅ AdMob wrapper
+    adWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingTop: 10,
+      backgroundColor: theme.bg,
+    },
 
     // Resumo (chips)
     summaryRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },

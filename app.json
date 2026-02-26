@@ -1,4 +1,7 @@
 {
   "name": "MyLibraryApp",
-  "displayName": "MyLibrary"
+  "displayName": "MyLibrary",
+  "react-native-google-mobile-ads": {
+    "android_app_id": "ca-app-pub-2953229202202425~4592127956"
+  }
 }

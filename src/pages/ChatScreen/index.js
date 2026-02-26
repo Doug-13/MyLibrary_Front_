@@ -28,6 +28,9 @@ import { API_BASE_URL } from '../../config/api.js';
 // ✅ componente reutilizável
 import FollowButton from '../../components/FolowButton.js';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 // ---------- Utils ----------
 const normalize = (s = '') =>
   s.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -144,9 +147,9 @@ const NotificationItem = memo(function NotificationItem({
         </View>
 
         <Text style={[styles.titleTxt, { color: theme.text }]} numberOfLines={2}>
-          {isFollower
+          {item.messageType === 'newFollower'
             ? `${item.nome_completo} começou a te seguir!`
-            : isLoan
+            : item.messageType === 'loanRequest'
               ? `${item.nome_completo} solicitou emprestado "${item.titleBook ?? 'seu livro'}".`
               : `${item.nome_completo} adicionou um novo livro`}
         </Text>
@@ -157,18 +160,7 @@ const NotificationItem = memo(function NotificationItem({
           </Text>
         ) : null}
 
-        {isLoan && (
-          <View style={styles.buttonsRow}>
-            {/* Se quiser ativar:
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#111827' }]} onPress={onAcceptLoan}>
-              <Text style={styles.actionBtnTxt}>Aceitar</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.actionBtn, { backgroundColor: '#DC2626' }]} onPress={onDeclineLoan}>
-              <Text style={styles.actionBtnTxt}>Recusar</Text>
-            </TouchableOpacity>
-            */}
-          </View>
-        )}
+        {isLoan && <View style={styles.buttonsRow}>{/* botões se reativar */}</View>}
       </View>
 
       {/* Trailing */}
@@ -191,6 +183,36 @@ const NotificationItem = memo(function NotificationItem({
   );
 });
 
+// ✅ “Item” de anúncio (para inserir no meio da FlatList)
+const AdItem = memo(function AdItem({ styles }) {
+  return (
+    <View style={styles.adItemWrap}>
+      <BannerAd
+        unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+        size={BannerAdSize.LARGE_BANNER}
+        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+        onAdLoaded={() => console.log('[AdMob] ChatScreen mid loaded')}
+        onAdFailedToLoad={(e) => console.log('[AdMob] ChatScreen mid failed:', e)}
+      />
+    </View>
+  );
+});
+
+// ✅ Rodapé fixo (opcional)
+const AdFooter = memo(function AdFooter({ styles }) {
+  return (
+    <View style={styles.adFooter}>
+      <BannerAd
+        unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+        size={BannerAdSize.BANNER}
+        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+        onAdLoaded={() => console.log('[AdMob] ChatScreen footer loaded')}
+        onAdFailedToLoad={(e) => console.log('[AdMob] ChatScreen footer failed:', e)}
+      />
+    </View>
+  );
+});
+
 // ---------- Tela ----------
 export default function ChatScreen() {
   const { userMongoId } = useContext(AuthContext);
@@ -206,6 +228,10 @@ export default function ChatScreen() {
   const [followStatus, setFollowStatus] = useState({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // ✅ anúncios
+  const [showAdMid, setShowAdMid] = useState(true);       // anúncio “no meio”
+  const [showAdFooter, setShowAdFooter] = useState(false); // rodapé fixo
 
   // Busca / Filtros
   const [query, setQuery] = useState('');
@@ -472,7 +498,7 @@ export default function ChatScreen() {
   }, [fetchNotifications]);
 
   // --------- Filtro/Busca em memória ---------
-  const filteredList = useMemo(() => {
+  const filteredListRaw = useMemo(() => {
     let list = notifications;
 
     if (filter === 'unread') list = list.filter((n) => coerceStatus(n) === 'unread');
@@ -491,9 +517,29 @@ export default function ChatScreen() {
     return list;
   }, [notifications, filter, debouncedQuery]);
 
+  // ✅ Lista final com “item” de anúncio inserido
+  const filteredList = useMemo(() => {
+    if (!showAdMid) return filteredListRaw;
+    if (!Array.isArray(filteredListRaw) || filteredListRaw.length < 4) return filteredListRaw;
+
+    const ad = { __type: 'ad', _id: 'ad-mid-1' };
+
+    // evita duplicar
+    if (filteredListRaw.some((x) => x?.__type === 'ad')) return filteredListRaw;
+
+    const copy = [...filteredListRaw];
+    copy.splice(3, 0, ad); // após o 3º item
+    return copy;
+  }, [filteredListRaw, showAdMid]);
+
   // --------- Renderers ----------
   const renderItem = useCallback(
     ({ item }) => {
+      // ✅ Render de anúncio
+      if (item?.__type === 'ad') {
+        return <AdItem styles={styles} />;
+      }
+
       const status = followStatus[item.user_id];
       const unread = coerceStatus(item) === 'unread';
 
@@ -537,6 +583,7 @@ export default function ChatScreen() {
       );
     },
     [
+      styles,
       followStatus,
       markAsRead,
       navigation,
@@ -546,7 +593,6 @@ export default function ChatScreen() {
       theme,
       isDark,
       onAfterFollowChange,
-      styles,
     ]
   );
 
@@ -554,6 +600,9 @@ export default function ChatScreen() {
   const onViewableItemsChanged = useRef(({ viewableItems }) => {
     for (const vi of viewableItems) {
       const it = vi.item;
+      // ✅ não tenta marcar anúncio como lido
+      if (it?.__type === 'ad') continue;
+
       if (it && coerceStatus(it) === 'unread') {
         markAsRead(it._id);
       }
@@ -670,9 +719,12 @@ export default function ChatScreen() {
       {/* Lista */}
       <FlatList
         data={filteredList}
-        keyExtractor={(item) => item._id}
+        keyExtractor={(item) => (item?.__type === 'ad' ? item._id : item._id)}
         renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          showAdFooter ? { paddingBottom: 24 + 60 } : null,
+        ]}
         ListEmptyComponent={!loading ? ListEmpty : null}
         refreshControl={
           <RefreshControl
@@ -690,6 +742,9 @@ export default function ChatScreen() {
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
       />
+
+      {/* ✅ Rodapé fixo (se quiser ligar) */}
+      {showAdFooter && <AdFooter styles={styles} />}
     </SafeAreaView>
   );
 }
@@ -836,7 +891,7 @@ function mkStyles(theme, isDark, width) {
       paddingVertical: 4,
       borderRadius: 999,
       borderWidth: 1,
-      maxWidth: isSmall ? 140 : 200, // ✅ evita estourar
+      maxWidth: isSmall ? 140 : 200,
     },
     typeChipTxt: { fontSize: 11, fontWeight: '800' },
     timeTxt: { fontSize: 11 },
@@ -874,5 +929,37 @@ function mkStyles(theme, isDark, width) {
     emptyImg: { width: isSmall ? 160 : 200, height: isSmall ? 160 : 200, marginBottom: 8 },
     emptyTitle: { fontSize: 18, fontWeight: '800' },
     emptyMsg: { fontSize: 14, textAlign: 'center' },
+
+    // ✅ anúncio no meio
+    adItemWrap: {
+      marginBottom: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 8,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.card,
+      elevation: 2,
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
+    },
+
+    // ✅ rodapé fixo
+    adFooter: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      paddingBottom: 8,
+      paddingTop: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.bg,
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
+    },
   });
 }

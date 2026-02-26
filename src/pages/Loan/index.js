@@ -1,4 +1,3 @@
-
 import React, { useContext, useEffect, useState, useMemo } from 'react';
 import {
   View,
@@ -18,6 +17,9 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { API_BASE_URL } from '../../config/api.js';
+
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
 /* ========================= HELPERS ========================= */
 
@@ -50,6 +52,9 @@ const LoanForm = ({ navigation, route }) => {
     name: title || '',
     imageUrl: imageUrl || '',
   });
+
+  // ✅ AdMob (DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real)
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   useEffect(() => {
     if (bookId) {
@@ -150,6 +155,17 @@ const LoanForm = ({ navigation, route }) => {
           </TouchableOpacity>
         </View>
 
+        {/* ✅ AdMob Banner */}
+        <View style={styles.adWrap}>
+          <BannerAd
+            unitId={adUnitId}
+            size={BannerAdSize.BANNER}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+            onAdLoaded={() => console.log('[AdMob] LoanForm banner loaded')}
+            onAdFailedToLoad={(e) => console.log('[AdMob] LoanForm banner failed:', e)}
+          />
+        </View>
+
         {/* CONTENT */}
         <View style={styles.content}>
           {!!bookDetails.imageUrl && (
@@ -175,7 +191,7 @@ const LoanForm = ({ navigation, route }) => {
               placeholderTextColor={theme.label}
               autoCapitalize="words"
               autoCorrect={false}
-              cursorColor={theme.primary} 
+              cursorColor={theme.primary}
             />
           </View>
 
@@ -221,6 +237,14 @@ const createStyles = (theme) =>
       borderBottomColor: '#F6E68B',
     },
     appbarTitle: { fontSize: 18, fontWeight: '800', color: theme.text },
+
+    // ✅ AdMob wrapper
+    adWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingTop: 10,
+      backgroundColor: theme.bg,
+    },
 
     content: { padding: 20 },
 

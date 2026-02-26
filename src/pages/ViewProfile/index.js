@@ -1,3 +1,4 @@
+// ProfilePage.js
 import React, { useEffect, useState, useContext, useCallback, useRef, useMemo } from 'react';
 import {
   View,
@@ -19,6 +20,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+
+// ✅ AdMob
+import mobileAds, { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
 // ---------- Helpers ----------
 const translateVisibility = (v) =>
@@ -48,7 +52,6 @@ const formatDatePTBR = (value) => {
 };
 
 const InfoRow = ({ icon, label, value, styles, t }) => (
- 
   <View style={styles.infoRow}>
     <View style={styles.infoIcon}>
       <Ionicons name={icon} size={16} color={t.textSecondary} />
@@ -78,7 +81,7 @@ export default function ProfilePage() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
 
-  const { userMongoId, userId, timeStamp } = useContext(AuthContext);
+  const { userMongoId, timeStamp } = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
   const isDark = navTheme?.dark;
 
@@ -89,6 +92,32 @@ export default function ProfilePage() {
   const [refreshing, setRefreshing] = useState(false);
   const mounted = useRef(true);
 
+  // ✅ AdMob states (debug)
+  const [adLoaded, setAdLoaded] = useState(false);
+  const [adError, setAdError] = useState('');
+
+  // ✅ Use TestIds no dev SEMPRE
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
+
+  // ✅ Inicializa o SDK do AdMob (importante)
+  useEffect(() => {
+    let alive = true;
+
+    (async () => {
+      try {
+        await mobileAds().initialize();
+        if (!alive) return;
+        console.log('[AdMob] initialize OK');
+      } catch (e) {
+        console.log('[AdMob] initialize FAIL:', e?.message || e);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const fetchUserData = useCallback(async () => {
     try {
       const res = await axios.get(`${API_BASE_URL}/users/id/${userMongoId}`);
@@ -97,7 +126,7 @@ export default function ProfilePage() {
       if (data?.foto_perfil) {
         try {
           await FastImage.preload([{ uri: data.foto_perfil }]);
-        } catch {}
+        } catch { }
       }
 
       if (!mounted.current) return;
@@ -128,18 +157,18 @@ export default function ProfilePage() {
 
   const handleEditProfile = useCallback(() => navigation.navigate('Profile'), [navigation]);
 
-  const genresText = userData?.generos_favoritos?.length ? userData.generos_favoritos.join(', ') : 'Não informado';
+  const genresText = userData?.generos_favoritos?.length
+    ? userData.generos_favoritos.join(', ')
+    : 'Não informado';
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      {/* ✅ StatusBar alinhada ao topo amarelo */}
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar
         barStyle={isDark ? 'dark-content' : 'dark-content'}
         backgroundColor={theme.primary}
         translucent={false}
       />
 
-      {/* ✅ Top bar SEM "SafeAreaView extra" e com altura consistente */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
@@ -156,13 +185,11 @@ export default function ProfilePage() {
         </TouchableOpacity>
       </View>
 
-      {/* ✅ Scroll com paddingTop e paddingBottom calculados pelo safe-area */}
       <ScrollView
         contentContainerStyle={styles.container}
         contentInsetAdjustmentBehavior="never"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
       >
-        {/* Header do perfil */}
         <View style={styles.cardHeader}>
           <View style={styles.avatarWrap}>
             <FastImage
@@ -205,7 +232,36 @@ export default function ProfilePage() {
           </TouchableOpacity>
         </View>
 
-        {/* Detalhes */}
+        {/* ✅ AdMob Banner (TESTE com BANNER fixo) */}
+        <View style={styles.adWrap}>
+          <BannerAd
+            unitId={adUnitId}
+            size={BannerAdSize.BANNER}
+            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+            onAdLoaded={() => {
+              console.log('[AdMob][ProfilePage] loaded ✅');
+              setAdLoaded(true);
+              setAdError('');
+            }}
+            onAdFailedToLoad={(err) => {
+              console.log('[AdMob][ProfilePage] failed ❌', {
+                code: err?.code,
+                message: err?.message,
+                domain: err?.domain,
+                cause: err?.cause,
+                responseInfo: err?.responseInfo,
+              });
+              setAdLoaded(false);
+              setAdError(err?.message || 'Falhou ao carregar banner');
+            }}
+          />
+
+          {/* ✅ Debug visual: se não aparecer, você vê o motivo */}
+          {!adLoaded && !!adError ? (
+            <Text style={styles.adDebugText}>AdMob: {adError}</Text>
+          ) : null}
+        </View>
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Detalhes</Text>
 
@@ -230,7 +286,6 @@ export default function ProfilePage() {
           />
         </View>
 
-        {/* ✅ respiro final garantido pra não “colar” no fundo em modelos com gestos */}
         <View style={{ height: 12 }} />
       </ScrollView>
     </SafeAreaView>
@@ -244,11 +299,7 @@ const ELEV = 2;
 function mkStyles(t, insets) {
   const onPrimary = '#111827';
 
-  // ✅ Evita "muito acima": controla espaçamento considerando statusbar + top inset
-  // Em alguns Androids, SafeArea do RN “exagera” dependendo do device; aqui estabilizamos.
   const topPad = Platform.OS === 'android' ? 10 : 12;
-
-  // ✅ Bottom padding sempre respeita o gesto/teclas do Android
   const bottomPad = Math.max(insets.bottom, 12) + 16;
 
   return StyleSheet.create({
@@ -259,7 +310,7 @@ function mkStyles(t, insets) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: 14,
-      paddingTop: topPad, // ✅ estável entre modelos
+      paddingTop: topPad,
       paddingBottom: 10,
       gap: 12,
       borderBottomWidth: 1,
@@ -277,10 +328,9 @@ function mkStyles(t, insets) {
     editBtn: { backgroundColor: '#FDE68A' },
     topTitle: { flex: 1, textAlign: 'center', fontSize: 18, color: onPrimary, fontWeight: '800' },
 
-    // ✅ remove "pulo" vertical: paddingTop menor e bottom com inset
     container: {
       paddingHorizontal: 16,
-      paddingTop: 14, // ✅ antes estava “subindo” demais em alguns modelos
+      paddingTop: 14,
       paddingBottom: bottomPad,
     },
 
@@ -352,6 +402,23 @@ function mkStyles(t, insets) {
       borderRadius: 12,
     },
     ctaTxt: { color: onPrimary, fontWeight: '800' },
+
+    // ✅ wrapper do banner (com altura mínima pra garantir layout)
+    adWrap: {
+      width: '100%',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+      borderRadius: 12,
+      paddingVertical: 6,
+      minHeight: 60,
+    },
+    adDebugText: {
+      marginTop: 6,
+      fontSize: 11,
+      color: t.textSecondary,
+      textAlign: 'center',
+    },
 
     card: {
       backgroundColor: t.card,

@@ -27,7 +27,9 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
-const RADIUS = 12;
+// ✅ AdMob
+import mobileAds, { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 const ELEV = 2;
 
 // Hook “seguro” (não quebra se a tela não estiver dentro de BottomTabs)
@@ -53,16 +55,35 @@ export default function FriendsProfile({ route }) {
   const isSmall = width < 360;
   const isTablet = width >= 768;
 
-  // ✅ padding inferior “seguro” (BottomTab quando existir; senão safe-area)
+  // ✅ AdMob
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
+  const BANNER_H = 50; // BannerAdSize.BANNER ~50dp
+
+  // ✅ Ads init (evita crash em alguns devices/versões)
+  const [adsReady, setAdsReady] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    mobileAds()
+      .initialize()
+      .then(() => mounted && setAdsReady(true))
+      .catch((e) => {
+        console.log('[AdMob] initialize failed:', e);
+        mounted && setAdsReady(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // ✅ padding inferior “seguro”
   const baseBottom = tabBarHeight > 0 ? tabBarHeight : insets.bottom;
   const safeBottomPad = baseBottom + 16;
+  const footerPad = BANNER_H + insets.bottom + 16; // ✅ espaço pro banner fixo
 
   // ✅ tamanhos responsivos
   const AVATAR_SIZE = isSmall ? 88 : isTablet ? 120 : 96;
 
   // cards (grid horizontal) responsivo
-  const H_PADDING = 12;
-  const CARD_GAP = 10;
   const GRID_CARD_W = isTablet ? 160 : isSmall ? 124 : 140;
   const GRID_COVER_H = isTablet ? 190 : isSmall ? 148 : 160;
 
@@ -74,9 +95,11 @@ export default function FriendsProfile({ route }) {
         AVATAR_SIZE,
         GRID_CARD_W,
         GRID_COVER_H,
-        safeBottomPad,
+        footerPad,
+        BANNER_H,
+        insetsBottom: insets.bottom,
       }),
-    [theme, isSmall, isTablet, AVATAR_SIZE, GRID_CARD_W, GRID_COVER_H, safeBottomPad]
+    [theme, isSmall, isTablet, AVATAR_SIZE, GRID_CARD_W, GRID_COVER_H, footerPad, BANNER_H, insets.bottom]
   );
 
   const [friendData, setFriendData] = useState(null);
@@ -90,7 +113,7 @@ export default function FriendsProfile({ route }) {
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedBook, setSelectedBook] = useState(null);
 
-  const [isGridView, setIsGridView] = useState(true);
+  const [isGridView] = useState(true);
 
   // busca
   const [showSearch, setShowSearch] = useState(false);
@@ -131,19 +154,9 @@ export default function FriendsProfile({ route }) {
   const normalizeBook = (b = {}) => {
     const title = pick(b?.title, b?.titulo, b?.nome, b?.name) || '';
     const author = pick(b?.author, b?.autor, b?.writer) || '';
-
-    // mantém genre se você ainda usa em algum lugar (detalhes do livro etc.)
     const genre = pick(b?.genre, b?.genero, b?.categoria) || 'Outros';
 
-    // ✅ NOVO: pega a prateleira (com fallback para chaves alternativas)
-    const prateleiraRaw = pick(
-      b?.prateleira,
-      b?.shelf,
-      b?.shelfName,
-      b?.shelf_name,
-      b?.estante
-    );
-
+    const prateleiraRaw = pick(b?.prateleira, b?.shelf, b?.shelfName, b?.shelf_name, b?.estante);
     const prateleira = (prateleiraRaw && String(prateleiraRaw).trim()) || 'Sem prateleira';
 
     return {
@@ -151,13 +164,12 @@ export default function FriendsProfile({ route }) {
       title,
       author,
       genre,
-      prateleira, // ✅ passa a existir normalizado em todos os livros
+      prateleira,
       visibilityNormalized: normalizeVisibility(
         b?.visibility ?? b?.visibilidade ?? b?.visibilidade_livro
       ),
     };
   };
-
 
   const normalizeFriend = (u = {}) => {
     const name = pick(u?.name, u?.nome_completo, u?.nome) || 'Amigo';
@@ -175,10 +187,7 @@ export default function FriendsProfile({ route }) {
     );
 
     const visibility = normalizeVisibility(
-      u?.visibility ??
-      u?.visibilidade_biblioteca ??
-      u?.visibilidadeBiblioteca ??
-      u?.libraryVisibility
+      u?.visibility ?? u?.visibilidade_biblioteca ?? u?.visibilidadeBiblioteca ?? u?.libraryVisibility
     );
 
     return { ...u, name, sobremim, foto_perfil: photo, visibility };
@@ -232,11 +241,7 @@ export default function FriendsProfile({ route }) {
     const user = root?.user ?? root?.usuario ?? root?.profile ?? null;
 
     const booksCandidate =
-      root?.books ??
-      root?.livros ??
-      root?.data?.books ??
-      root?.data?.livros ??
-      root;
+      root?.books ?? root?.livros ?? root?.data?.books ?? root?.data?.livros ?? root;
 
     const booksArray = Array.isArray(booksCandidate)
       ? booksCandidate
@@ -252,7 +257,6 @@ export default function FriendsProfile({ route }) {
 
   const categorizeBooksByShelf = useCallback((data = []) => {
     const categories = {};
-
     const normalized = (Array.isArray(data) ? data : [])
       .map(normalizeBook)
       .filter(isBookPublic);
@@ -263,10 +267,14 @@ export default function FriendsProfile({ route }) {
       categories[shelf].books.push(book);
     });
 
-    // opcional: ordenar prateleiras por nome
-    return Object.values(categories).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+    // ✅ Fallback seguro (evita problemas em alguns devices)
+    const hasIntl = typeof Intl !== 'undefined';
+    return Object.values(categories).sort((a, b) => {
+      const A = String(a.title || '');
+      const B = String(b.title || '');
+      return hasIntl ? A.localeCompare(B, 'pt-BR') : A.localeCompare(B);
+    });
   }, []);
-
 
   const fetchFollowStatus = useCallback(async () => {
     try {
@@ -305,7 +313,6 @@ export default function FriendsProfile({ route }) {
       console.log('[FriendsProfile] friend:', normalizedUser?.name);
       console.log('[FriendsProfile] booksReceived:', books?.length ?? 0);
       console.log('[FriendsProfile] booksNormalized:', normalizedBooks.length);
-      console.log('[FriendsProfile] sampleBook:', normalizedBooks[0]);
 
       setFriendData(normalizedUser);
       setSections(categorizeBooksByShelf(normalizedBooks));
@@ -320,7 +327,6 @@ export default function FriendsProfile({ route }) {
       setLoading(false);
     }
   }, [friendId, categorizeBooksByShelf, fetchFollowStatus, setTimeStamp]);
-
 
   const handleAdicionarAmizade = useCallback(async (followerId, followingId) => {
     try {
@@ -411,11 +417,7 @@ export default function FriendsProfile({ route }) {
     const author = item?.author || '';
 
     return isGridView ? (
-      <TouchableOpacity
-        style={styles.card}
-        onPress={() => handleBookPress(item)}
-        activeOpacity={0.9}
-      >
+      <TouchableOpacity style={styles.card} onPress={() => handleBookPress(item)} activeOpacity={0.9}>
         <Image source={imageSource} style={styles.coverImage} resizeMode="cover" />
         <Text style={styles.bookTitleGrid} numberOfLines={2}>
           {title}
@@ -425,11 +427,7 @@ export default function FriendsProfile({ route }) {
         </Text>
       </TouchableOpacity>
     ) : (
-      <TouchableOpacity
-        style={styles.bookListItem}
-        onPress={() => handleBookPress(item)}
-        activeOpacity={0.9}
-      >
+      <TouchableOpacity style={styles.bookListItem} onPress={() => handleBookPress(item)} activeOpacity={0.9}>
         <Image source={imageSource} style={styles.bookCover} resizeMode="cover" />
         <View style={styles.bookDetails}>
           <Text style={styles.bookTitleList} numberOfLines={1}>
@@ -458,6 +456,12 @@ export default function FriendsProfile({ route }) {
         horizontal={isGridView}
         showsHorizontalScrollIndicator={false}
         nestedScrollEnabled
+        // ✅ estabilidade/perf em Android antigo
+        removeClippedSubviews={false}
+        windowSize={5}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        updateCellsBatchingPeriod={50}
         contentContainerStyle={isGridView ? styles.gridRowContent : null}
       />
     </View>
@@ -501,129 +505,148 @@ export default function FriendsProfile({ route }) {
   }
 
   const friendVisibility = friendData?.visibility ?? 'public';
-
   const canSeeBooks =
-    friendVisibility === 'public' ||
-    (friendVisibility === 'friends' && isFollowing && isFollowedBack);
+    friendVisibility === 'public' || (friendVisibility === 'friends' && isFollowing && isFollowedBack);
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
         <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
 
-        {/* HERO com Voltar + Buscar */}
-        <View style={styles.hero}>
-          <View style={styles.heroRow}>
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Icon name="arrow-back" size={26} color={theme.newText} />
-            </TouchableOpacity>
+        {/* ✅ FIXO: apenas o topo com o TÍTULO */}
+        <View style={styles.topBar}>
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <Icon name="arrow-back" size={26} color={theme.newText} />
+          </TouchableOpacity>
 
-            <Text style={styles.heroTitle} numberOfLines={1}>
-              Perfil do Amigo
-            </Text>
-
-            <TouchableOpacity
-              onPress={() => setShowSearch((s) => !s)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Icon name={showSearch ? 'close' : 'search'} size={24} color={theme.newText} />
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.heroSubtitle} numberOfLines={2}>
-            Veja os livros públicos deste usuário
-          </Text>
-
-          {showSearch && (
-            <View style={styles.searchWrap}>
-              <Icon name="search" size={18} color={theme.textSecondary} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Buscar por título ou autor..."
-                placeholderTextColor={theme.label}
-                value={searchText}
-                onChangeText={setSearchText}
-                returnKeyType="search"
-              />
-              {!!searchText && (
-                <TouchableOpacity
-                  onPress={() => setSearchText('')}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Icon name="close" size={18} color={theme.textSecondary} />
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
-        </View>
-
-        {/* Perfil */}
-        <View style={styles.profileContainer}>
-          <Image
-            source={
-              friendData?.foto_perfil
-                ? { uri: friendData.foto_perfil }
-                : require('../../../assets/perfilLendo.png')
-            }
-            style={styles.profileImageLarge}
-          />
-          <Text style={styles.userName} numberOfLines={1}>
-            {friendData?.name || 'Amigo'}
-          </Text>
-          <Text style={styles.userBio} numberOfLines={3}>
-            {friendData?.sobremim || 'Sem informações.'}
+          <Text style={styles.heroTitle} numberOfLines={1}>
+            Perfil do Amigo
           </Text>
 
           <TouchableOpacity
-            style={[styles.followButton, isFollowing && styles.unfollowButton]}
-            onPress={toggleFollow}
-            activeOpacity={0.9}
+            onPress={() => setShowSearch((s) => !s)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Text style={styles.followButtonText}>
-              {isFollowing ? 'Seguindo' : !isFollowing && !isFollowedBack ? 'Seguir' : 'Seguir de volta'}
-            </Text>
+            <Icon name={showSearch ? 'close' : 'search'} size={24} color={theme.newText} />
           </TouchableOpacity>
         </View>
 
-        {/* Conteúdo conforme visibilidade */}
-        {canSeeBooks && (
-          <FlatList
-            data={filteredSections}
-            renderItem={renderSection}
-            keyExtractor={(section, idx) => String(section.title ?? idx)}
-            contentContainerStyle={styles.list}
-            scrollIndicatorInsets={{ right: 1 }}
-            keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={
+        {/* ✅ SCROLL: do subtitle para baixo */}
+        <FlatList
+          style={{ flex: 1 }}
+          nestedScrollEnabled
+          removeClippedSubviews={false}
+          data={canSeeBooks ? filteredSections : []}
+          renderItem={canSeeBooks ? renderSection : null}
+          keyExtractor={(section, idx) => String(section?.title ?? idx)}
+          contentContainerStyle={[styles.list, { flexGrow: 1 }]}
+          keyboardShouldPersistTaps="handled"
+          scrollIndicatorInsets={{ right: 1 }}
+          ListHeaderComponent={
+            <>
+              {/* Subtitle + busca (rola) */}
+              {/* <View style={styles.heroBody}> */}
+                {/* <Text style={styles.heroSubtitle} numberOfLines={2}>
+                  Veja os livros públicos deste usuário
+                </Text> */}
+
+                {showSearch && (
+                  <View style={styles.searchWrap}>
+                    <Icon name="search" size={18} color={theme.textSecondary} />
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="Buscar por título ou autor..."
+                      placeholderTextColor={theme.label}
+                      value={searchText}
+                      onChangeText={setSearchText}
+                      returnKeyType="search"
+                    />
+                    {!!searchText && (
+                      <TouchableOpacity
+                        onPress={() => setSearchText('')}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Icon name="close" size={18} color={theme.textSecondary} />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+              {/* </View> */}
+
+              {/* Perfil (rola) */}
+              <View style={styles.profileContainer}>
+                <Image
+                  source={
+                    friendData?.foto_perfil
+                      ? { uri: friendData.foto_perfil }
+                      : require('../../../assets/perfilLendo.png')
+                  }
+                  style={styles.profileImageLarge}
+                />
+                <Text style={styles.userName} numberOfLines={1}>
+                  {friendData?.name || 'Amigo'}
+                </Text>
+                <Text style={styles.userBio} numberOfLines={3}>
+                  {friendData?.sobremim || 'Sem informações.'}
+                </Text>
+
+                <TouchableOpacity
+                  style={[styles.followButton, isFollowing && styles.unfollowButton]}
+                  onPress={toggleFollow}
+                  activeOpacity={0.9}
+                >
+                  <Text style={styles.followButtonText}>
+                    {isFollowing
+                      ? 'Seguindo'
+                      : !isFollowing && !isFollowedBack
+                        ? 'Seguir'
+                        : 'Seguir de volta'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Mensagens (rola) */}
+              {!canSeeBooks && (
+                <View style={styles.privateProfileMessage}>
+                  <Text style={styles.privateProfileText}>
+                    {friendVisibility === 'private'
+                      ? 'Este perfil é privado. Não é possível visualizar os livros.'
+                      : 'Este perfil é visível apenas para amigos mútuos.'}
+                  </Text>
+                </View>
+              )}
+            </>
+          }
+          ListEmptyComponent={
+            canSeeBooks ? (
               <View style={{ padding: 16 }}>
                 <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>
                   Nenhum livro público encontrado.
                 </Text>
               </View>
-            }
-          />
-        )}
+            ) : null
+          }
+        />
 
-        {!canSeeBooks && friendVisibility === 'private' && (
-          <View style={styles.privateProfileMessage}>
-            <Text style={styles.privateProfileText}>
-              Este perfil é privado. Não é possível visualizar os livros.
-            </Text>
+        {/* ✅ AdMob FIXO no rodapé (não trava scroll) */}
+        {adsReady && (
+          <View style={styles.adFooter} pointerEvents="box-none">
+            <View pointerEvents="auto">
+              <BannerAd
+                unitId={adUnitId}
+                size={BannerAdSize.BANNER}
+                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+                onAdLoaded={() => console.log('[AdMob] FriendsProfile banner loaded')}
+                onAdFailedToLoad={(e) => console.log('[AdMob] FriendsProfile banner failed:', e)}
+              />
+            </View>
           </View>
         )}
 
-        {!canSeeBooks && friendVisibility === 'friends' && (
-          <View style={styles.privateProfileMessage}>
-            <Text style={styles.privateProfileText}>
-              Este perfil é visível apenas para amigos mútuos.
-            </Text>
-          </View>
-        )}
-
-        {/* Modal de livro (mantido) */}
+        {/* Modal de livro */}
         <ModalBook visible={modalVisible} onClose={closeModal} book={selectedBook} />
       </SafeAreaView>
     </TouchableWithoutFeedback>
@@ -632,7 +655,16 @@ export default function FriendsProfile({ route }) {
 
 /* =================== STYLES =================== */
 const createStyles = (theme, opts) => {
-  const { isSmall, isTablet, AVATAR_SIZE, GRID_CARD_W, GRID_COVER_H, safeBottomPad } = opts;
+  const {
+    isSmall,
+    isTablet,
+    AVATAR_SIZE,
+    GRID_CARD_W,
+    GRID_COVER_H,
+    footerPad,
+    BANNER_H,
+    insetsBottom,
+  } = opts;
 
   const titleSize = isSmall ? 17 : isTablet ? 20 : 18;
   const nameSize = isSmall ? 18 : isTablet ? 22 : 20;
@@ -650,8 +682,11 @@ const createStyles = (theme, opts) => {
     },
     loadingText: { marginTop: 8, color: theme.textSecondary, textAlign: 'center' },
 
-    // HERO
-    hero: {
+    // ✅ TOP BAR FIXA (só o título)
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
       paddingHorizontal: 16,
       paddingTop: Platform.OS === 'android' ? 8 : 6,
       paddingBottom: 12,
@@ -659,9 +694,26 @@ const createStyles = (theme, opts) => {
       borderBottomWidth: 1,
       borderBottomColor: '#F6E68B',
     },
-    heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    heroTitle: { fontSize: titleSize, fontWeight: '800', color: theme.newText, flex: 1, textAlign: 'center' },
-    heroSubtitle: { marginTop: 6, fontSize: 12, color: theme.newText, textAlign: 'center' },
+
+    heroTitle: {
+      fontSize: titleSize,
+      fontWeight: '800',
+      color: theme.newText,
+      flex: 1,
+      textAlign: 'center',
+    },
+
+    // ✅ Parte rolável do "hero" (subtitle + busca)
+    heroBody: {
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 10,
+      backgroundColor: theme.primary,
+      borderBottomWidth: 1,
+      borderBottomColor: '#F6E68B',
+    },
+
+    heroSubtitle: { marginTop: 0, fontSize: 12, color: theme.newText, textAlign: 'center' },
 
     searchWrap: {
       marginTop: 10,
@@ -681,6 +733,28 @@ const createStyles = (theme, opts) => {
       shadowOffset: { width: 0, height: 2 },
     },
     searchInput: { flex: 1, color: theme.text, paddingVertical: 0, fontSize: isSmall ? 13 : 14 },
+
+    // Lista principal (✅ espaço pro banner fixo)
+    list: {
+      paddingHorizontal: 12,
+      paddingBottom: footerPad,
+    },
+
+    // AdMob fixo (rodapé)
+    adFooter: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      paddingBottom: insetsBottom,
+      backgroundColor: theme.bg,
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
+      // altura mínima do container (banner + inset) — não fica "faixa gigante"
+      height: BANNER_H + insetsBottom,
+    },
 
     // Perfil
     profileContainer: {
@@ -710,14 +784,13 @@ const createStyles = (theme, opts) => {
     unfollowButton: { backgroundColor: theme.error },
     followButtonText: { color: '#fff', fontWeight: '800' },
 
-    // Lista principal (✅ paddingBottom seguro)
-    list: {
-      paddingHorizontal: 12,
-      paddingBottom: safeBottomPad,
-    },
-
     sectionContainer: { marginBottom: 16 },
-    sectionTitle: { fontSize: isSmall ? 15 : 16, fontWeight: '800', marginBottom: 8, color: theme.text },
+    sectionTitle: {
+      fontSize: isSmall ? 15 : 16,
+      fontWeight: '800',
+      marginBottom: 8,
+      color: theme.text,
+    },
 
     // GRID (horizontal)
     gridRowContent: {
@@ -739,7 +812,7 @@ const createStyles = (theme, opts) => {
     },
     coverImage: {
       width: '100%',
-      height: GRID_COVER_H,      // ✅ volta ao padrão 160 (ou menor em telas pequenas)
+      height: GRID_COVER_H,
       borderRadius: 8,
       marginBottom: 6,
       backgroundColor: '#F1F5F9',

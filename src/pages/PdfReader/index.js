@@ -1,11 +1,22 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, StatusBar, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+  StatusBar,
+  Alert,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import Pdf from 'react-native-pdf';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
 function sanitizeFileName(name) {
   const base = String(name || 'arquivo.pdf');
@@ -18,6 +29,9 @@ export default function ReaderPdf() {
   const route = useRoute();
   const { theme, navTheme } = useContext(ThemeContext);
   const isDark = navTheme?.dark;
+
+  // ✅ AdMob (DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real)
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const pdfRef = useRef(null);
   const downloadTaskRef = useRef(null);
@@ -71,7 +85,7 @@ export default function ReaderPdf() {
         return;
       }
 
-      await fs.mkdir(dir).catch(() => {});
+      await fs.mkdir(dir).catch(() => { });
 
       const task = ReactNativeBlobUtil.config({
         fileCache: true,
@@ -109,7 +123,7 @@ export default function ReaderPdf() {
     return () => {
       try {
         downloadTaskRef.current?.cancel?.();
-      } catch {}
+      } catch { }
     };
   }, [downloadPdfToLocal]);
 
@@ -161,6 +175,8 @@ export default function ReaderPdf() {
         </TouchableOpacity>
       </View>
 
+
+
       {/* Conteúdo */}
       <View style={{ flex: 1 }}>
         {downloading && (
@@ -174,12 +190,22 @@ export default function ReaderPdf() {
 
         {!!errorMsg && !downloading && (
           <View style={styles.center}>
-            <Text style={{ color: theme.error, fontWeight: '800', textAlign: 'center', paddingHorizontal: 20 }}>
+            <Text
+              style={{
+                color: theme.error,
+                fontWeight: '800',
+                textAlign: 'center',
+                paddingHorizontal: 20,
+              }}
+            >
               {errorMsg}
             </Text>
 
             <TouchableOpacity
-              style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6' }]}
+              style={[
+                styles.btn,
+                { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6' },
+              ]}
               onPress={downloadPdfToLocal}
             >
               <Text style={styles.btnText}>Tentar novamente</Text>
@@ -188,8 +214,10 @@ export default function ReaderPdf() {
             <TouchableOpacity
               style={[styles.btn, { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border }]}
               onPress={() => {
-                // teste rápido: abrir no navegador pra validar se o link está OK
-                Alert.alert('Dica', 'Teste o link no navegador do emulador. Se não abrir, o problema é o acesso ao URL.');
+                Alert.alert(
+                  'Dica',
+                  'Teste o link no navegador do emulador. Se não abrir, o problema é o acesso ao URL.'
+                );
               }}
             >
               <Text style={[styles.btnText, { color: theme.text }]}>Ver dica</Text>
@@ -217,6 +245,16 @@ export default function ReaderPdf() {
           />
         )}
       </View>
+      {/* ✅ AdMob Banner (abaixo do header) */}
+      <View style={[styles.adWrap, { backgroundColor: theme.bg }]}>
+        <BannerAd
+          unitId={adUnitId}
+          size={BannerAdSize.BANNER}
+          requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+          onAdLoaded={() => console.log('[AdMob] ReaderPdf banner loaded')}
+          onAdFailedToLoad={(e) => console.log('[AdMob] ReaderPdf banner failed:', e)}
+        />
+      </View>
     </SafeAreaView>
   );
 }
@@ -242,6 +280,14 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 14, fontWeight: '900' },
   subtitle: { fontSize: 12, fontWeight: '700' },
+
+  // ✅ AdMob wrapper
+  adWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+  },
+
   pdf: { flex: 1, width: '100%' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   btn: {

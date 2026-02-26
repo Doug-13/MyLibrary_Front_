@@ -38,6 +38,8 @@ import { viewDocument } from '@react-native-documents/viewer';
 // ✅ Firebase Storage
 import storage from '@react-native-firebase/storage';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
 const ELEV = 2;
 
@@ -264,22 +266,6 @@ const sanitizeFileName = (name) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-// // ✅ blob mais confiável no RN (file://)
-// async function uriToBlob(uri) {
-//   return await new Promise((resolve, reject) => {
-//     try {
-//       const xhr = new XMLHttpRequest();
-//       xhr.onerror = () => reject(new Error('Falha ao ler arquivo (blob).'));
-//       xhr.onload = () => resolve(xhr.response);
-//       xhr.responseType = 'blob';
-//       xhr.open('GET', uri, true);
-//       xhr.send(null);
-//     } catch (e) {
-//       reject(e);
-//     }
-//   });
-// }
-
 // ✅ aguarda app ficar ativo (evita Activity null)
 async function waitAppActive() {
   if (AppState.currentState === 'active') return;
@@ -296,9 +282,38 @@ async function waitAppActive() {
 // ✅ aguarda terminar transições/animações (evita abrir picker durante dismiss)
 async function waitInteractions() {
   await new Promise((resolve) => InteractionManager.runAfterInteractions(resolve));
-  // pequeno delay extra ajuda em alguns devices
   await new Promise((r) => setTimeout(r, 120));
 }
+
+// ✅ AdMob Banner (meio)
+const AdMid = React.memo(function AdMid({ unitId, styles }) {
+  return (
+    <View style={styles.adMidWrap}>
+      <BannerAd
+        unitId={unitId}
+        size={BannerAdSize.LARGE_BANNER}
+        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+        onAdLoaded={() => console.log('[AdMob] AddBooks mid loaded')}
+        onAdFailedToLoad={(e) => console.log('[AdMob] AddBooks mid failed:', e)}
+      />
+    </View>
+  );
+});
+
+// ✅ AdMob Banner fixo (rodapé) — opcional
+const AdFooter = React.memo(function AdFooter({ unitId, styles }) {
+  return (
+    <View style={styles.adFooter}>
+      <BannerAd
+        unitId={unitId}
+        size={BannerAdSize.BANNER}
+        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+        onAdLoaded={() => console.log('[AdMob] AddBooks footer loaded')}
+        onAdFailedToLoad={(e) => console.log('[AdMob] AddBooks footer failed:', e)}
+      />
+    </View>
+  );
+});
 
 export default function AddBooks() {
   const navigation = useNavigation();
@@ -323,6 +338,12 @@ export default function AddBooks() {
   const { userMongoId } = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
   const isDark = navTheme?.dark;
+
+  // ✅ AdMob
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
+  const [showAdMid] = useState(true);
+  const [showAdFooter] = useState(false); // se quiser rodapé fixo, mude para true
+  const adFooterHeight = showAdFooter ? 60 : 0;
 
   const coverHeight = useMemo(() => {
     const h = Math.round(width * 1.25);
@@ -474,7 +495,7 @@ export default function AddBooks() {
 
       const name = sanitizeFileName(file.name || 'livro.pdf');
 
-      // mantém uma cópia local que o app pode ler depois (principalmente Android) :contentReference[oaicite:2]{index=2}
+      // mantém uma cópia local que o app pode ler depois (principalmente Android)
       const [copy] = await keepLocalCopy({
         destination: 'documentDirectory',
         files: [{ uri: file.uri, fileName: name }],
@@ -543,7 +564,6 @@ export default function AddBooks() {
       ),
     ]);
 
-
   const uploadPdfIfNeeded = useCallback(
     async (fileObj) => {
       if (!fileObj?.localUri && !fileObj?.uri) return null;
@@ -594,7 +614,7 @@ export default function AddBooks() {
 
       return { downloadUrl: url, storagePath: path };
     },
-    [userMongoId, setSavingMsg]
+    [userMongoId]
   );
 
   const handleSaveChanges = useCallback(async () => {
@@ -627,7 +647,6 @@ export default function AddBooks() {
       if (bookFormat === 'pdf') {
         setSavingMsg('Enviando PDF…');
 
-        // ✅ extra: valida localUri
         if (!pdfFile?.localUri && !pdfFile?.uri) {
           throw new Error('PDF sem URI/localUri');
         }
@@ -738,7 +757,9 @@ export default function AddBooks() {
       if (statusUi === 'Lendo' && currentPageNum > 0) {
         payloadBase.currentPage = pageCount > 0 ? Math.min(currentPageNum, pageCount) : currentPageNum;
       }
-      console.log(payloadBase)
+
+      console.log(payloadBase);
+
       const res = await fetch(`${API_BASE_URL}/books`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1032,7 +1053,13 @@ export default function AddBooks() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
       >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="always">
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            { paddingBottom: 28 + (insets?.bottom ?? 0) + adFooterHeight },
+          ]}
+          keyboardShouldPersistTaps="always"
+        >
           {/* Card: capa + infos */}
           <View style={styles.card}>
             {loadingDetails ? (
@@ -1107,6 +1134,9 @@ export default function AddBooks() {
               <Text style={styles.desc}>Descrição não informada pela API.</Text>
             )}
           </View>
+
+          {/* ✅ AdMob (meio) */}
+          {showAdMid && !isSaving && <AdMid unitId={adUnitId} styles={styles} />}
 
           {/* ✅ Observações / Comentários */}
           <View style={styles.card}>
@@ -1197,7 +1227,7 @@ export default function AddBooks() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.smallMuted}>
+            <Text style 도움이={styles.smallMuted}>
               {bookFormat === 'pdf' ? 'Você poderá anexar um PDF para leitura.' : 'Registro do livro físico (sem arquivo).'}
             </Text>
           </View>
@@ -1437,6 +1467,10 @@ export default function AddBooks() {
             />
           </View>
 
+
+          {/* ✅ AdMob (meio) */}
+          {showAdMid && !isSaving && <AdMid unitId={adUnitId} styles={styles} />}
+
           {/* Opções */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Opções</Text>
@@ -1565,6 +1599,9 @@ export default function AddBooks() {
           </View>
         </View>
       )}
+
+      {/* ✅ AdMob (rodapé fixo) — opcional */}
+      {showAdFooter && !isSaving && <AdFooter unitId={adUnitId} styles={styles} />}
     </SafeAreaView>
   );
 }
@@ -1616,7 +1653,7 @@ function makeStyles(theme, isDark, insets, coverHeight) {
     iconBtnRight: { backgroundColor: '#FDE68A' },
     appbarTitle: { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '900', color: onPrimary },
 
-    scroll: { padding: 16, paddingBottom: 28 + (insets?.bottom ?? 0) },
+    scroll: { padding: 16 },
 
     card: {
       backgroundColor: card,
@@ -1790,6 +1827,39 @@ function makeStyles(theme, isDark, insets, coverHeight) {
       width: 220,
       alignItems: 'center',
       elevation: 3,
+    },
+
+    // ✅ AdMob (meio)
+    adMidWrap: {
+      marginTop: 4,
+      marginBottom: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 8,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: border,
+      backgroundColor: card,
+      elevation: ELEV,
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
+    },
+
+    // ✅ AdMob (rodapé fixo)
+    adFooter: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      paddingTop: 8,
+      paddingBottom: Math.max(8, (insets?.bottom ?? 0)),
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: bg,
+      borderTopWidth: 1,
+      borderTopColor: border,
     },
   });
 }

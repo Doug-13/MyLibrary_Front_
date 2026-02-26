@@ -29,6 +29,9 @@ import FollowButton from '../../components/FolowButton.js';
 // ✅ Para levantar o FAB acima do Bottom Tab
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -40,6 +43,36 @@ function useMaybeTabBarHeight() {
     return 0;
   }
 }
+
+// ✅ “Item” de anúncio (para inserir no meio da FlatList)
+const AdItem = React.memo(function AdItem({ styles }) {
+  return (
+    <View style={styles.adItemWrap}>
+      <BannerAd
+        unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+        size={BannerAdSize.LARGE_BANNER}
+        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+        onAdLoaded={() => console.log('[AdMob] FriendsView mid loaded')}
+        onAdFailedToLoad={(e) => console.log('[AdMob] FriendsView mid failed:', e)}
+      />
+    </View>
+  );
+});
+
+// ✅ Rodapé fixo (opcional)
+const AdFooter = React.memo(function AdFooter({ styles }) {
+  return (
+    <View style={styles.adFooter}>
+      <BannerAd
+        unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+        size={BannerAdSize.BANNER}
+        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+        onAdLoaded={() => console.log('[AdMob] FriendsView footer loaded')}
+        onAdFailedToLoad={(e) => console.log('[AdMob] FriendsView footer failed:', e)}
+      />
+    </View>
+  );
+});
 
 const FriendsView = () => {
   const [friends, setFriends] = useState([]);
@@ -71,9 +104,16 @@ const FriendsView = () => {
   const AVATAR = isSmall ? 44 : isTablet ? 56 : 50;
   const FAB_SIZE = isSmall ? 52 : isTablet ? 64 : 56;
 
+  // ✅ anúncios
+  const [showAdMid, setShowAdMid] = useState(true);        // anúncio no meio
+  const [showAdFooter, setShowAdFooter] = useState(false); // rodapé fixo
+
   // ✅ Se existe BottomTab, use a altura dele. Se não, use o safe-area bottom.
   const baseBottom = tabBarHeight > 0 ? tabBarHeight : insets.bottom;
   const fabBottom = baseBottom + 16;
+
+  // ✅ altura do rodapé do AdMob (aprox). BANNER costuma ~50px (+ padding)
+  const adFooterHeight = showAdFooter ? 60 : 0;
 
   const styles = useMemo(
     () => createStyles(theme, { isSmall, isTablet, AVATAR, FAB_SIZE }),
@@ -230,9 +270,27 @@ const FriendsView = () => {
     [navigation, styles, followingMap, fetchData, isSmall]
   );
 
+  // ✅ lista com anúncio inserido
+  const withMidAd = useCallback(
+    (arr, typeKey) => {
+      if (!showAdMid) return arr;
+      if (!Array.isArray(arr) || arr.length < 4) return arr;
+
+      const ad = { __type: 'ad', _id: `ad-${typeKey}-mid-1` };
+
+      // evita duplicar (se já tiver)
+      if (arr.some((x) => x?.__type === 'ad')) return arr;
+
+      const copy = [...arr];
+      copy.splice(4, 0, ad); // após o 4º item
+      return copy;
+    },
+    [showAdMid]
+  );
+
   const renderList = useCallback(
     (data, type) => {
-      const uniqueData = removeDuplicatesById(data, 'user._id');
+      let uniqueData = removeDuplicatesById(data, 'user._id');
 
       if (loading && uniqueData.length === 0) {
         return (
@@ -268,24 +326,30 @@ const FriendsView = () => {
         );
       }
 
-      // ✅ paddingBottom dinâmico pra nada ficar escondido pelo FAB/TabBar
-      const listBottomPad = fabBottom + FAB_SIZE + 16;
+      // ✅ injeta anúncio no meio
+      uniqueData = withMidAd(uniqueData, type);
+
+      // ✅ paddingBottom dinâmico: FAB + TabBar + (opcional) AdFooter
+      const listBottomPad = fabBottom + FAB_SIZE + 16 + adFooterHeight;
 
       return (
         <FlatList
           data={uniqueData}
-          keyExtractor={(it, i) => `${type}-${it?.user?._id ?? i}`}
+          keyExtractor={(it, i) => (it?.__type === 'ad' ? it._id : `${type}-${it?.user?._id ?? i}`)}
           contentContainerStyle={[
             styles.listContent,
             { paddingBottom: listBottomPad },
           ]}
-          renderItem={({ item }) => renderUserCard({ item, type })}
+          renderItem={({ item }) => {
+            if (item?.__type === 'ad') return <AdItem styles={styles} />;
+            return renderUserCard({ item, type });
+          }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         />
       );
     },
-    [removeDuplicatesById, renderUserCard, styles, loading, fabBottom, FAB_SIZE]
+    [removeDuplicatesById, renderUserCard, styles, loading, fabBottom, FAB_SIZE, withMidAd, adFooterHeight]
   );
 
   const renderScene = useCallback(
@@ -343,7 +407,6 @@ const FriendsView = () => {
               renderTabBar={(props) => (
                 <TabBar
                   {...props}
-                  // ✅ em telas pequenas, deixa o TabBar scrollável pra não cortar label
                   scrollEnabled={isSmall}
                   style={styles.tabBar}
                   indicatorStyle={styles.indicator}
@@ -367,18 +430,18 @@ const FriendsView = () => {
               )}
             />
 
-            {/* ✅ FAB: renderizado POR ÚLTIMO para ficar em cima de tudo */}
+            {/* ✅ FAB */}
             <TouchableOpacity
               style={[
                 styles.fab,
                 {
-                  bottom: fabBottom,
+                  bottom: fabBottom + adFooterHeight, // ✅ sobe se o footer estiver ativo
                   right: 16,
                   width: FAB_SIZE,
                   height: FAB_SIZE,
                   borderRadius: FAB_SIZE / 2,
                   zIndex: 999,
-                  elevation: 999, // Android
+                  elevation: 999,
                 },
               ]}
               onPress={handleAddFriend}
@@ -386,6 +449,9 @@ const FriendsView = () => {
             >
               <Icon name="person-add-alt-1" size={24} color={theme.newText} />
             </TouchableOpacity>
+
+            {/* ✅ Rodapé fixo (se quiser ligar) */}
+            {showAdFooter && <AdFooter styles={styles} />}
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
@@ -394,7 +460,7 @@ const FriendsView = () => {
 };
 
 const createStyles = (theme, opts) => {
-  const { isSmall, isTablet, AVATAR, FAB_SIZE } = opts;
+  const { isSmall, isTablet, AVATAR } = opts;
 
   const labelSize = isSmall ? 12 : isTablet ? 14 : 13;
   const nameSize = isSmall ? 14 : isTablet ? 17 : 16;
@@ -442,7 +508,6 @@ const createStyles = (theme, opts) => {
       borderRadius: 4,
     },
     tabStyle: {
-      // ✅ quando scrollEnabled=true, deixe largura mais “auto”
       width: isSmall ? 'auto' : undefined,
       paddingHorizontal: isSmall ? 14 : 10,
     },
@@ -454,7 +519,6 @@ const createStyles = (theme, opts) => {
     listContent: {
       paddingHorizontal: 12,
       paddingTop: 8,
-      // paddingBottom é dinâmico no renderList
     },
 
     // Cards de usuário
@@ -483,7 +547,7 @@ const createStyles = (theme, opts) => {
       overflow: 'hidden',
     },
     friendImage: { width: '100%', height: '100%' },
-    friendDetails: { flex: 1, minWidth: 0 }, // ✅ evita cortar layout em telas pequenas
+    friendDetails: { flex: 1, minWidth: 0 },
     friendName: { fontSize: nameSize, fontWeight: '800', color: theme.text },
     friendEmail: { fontSize: isSmall ? 11 : 12, color: theme.textSecondary, marginTop: 2 },
 
@@ -499,7 +563,6 @@ const createStyles = (theme, opts) => {
     // FAB
     fab: {
       position: 'absolute',
-      // bottom e right dinâmicos no JSX
       backgroundColor: theme.primary,
       alignItems: 'center',
       justifyContent: 'center',
@@ -509,6 +572,38 @@ const createStyles = (theme, opts) => {
       shadowOpacity: 0.06,
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 4 },
+    },
+
+    // ✅ anúncio no meio (card)
+    adItemWrap: {
+      marginBottom: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 8,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.card,
+      elevation: 2,
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
+    },
+
+    // ✅ rodapé fixo
+    adFooter: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      paddingBottom: 8,
+      paddingTop: 8,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.bg,
+      borderTopWidth: 1,
+      borderTopColor: theme.border,
     },
   });
 };

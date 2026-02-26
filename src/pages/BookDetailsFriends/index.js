@@ -1,3 +1,4 @@
+// screens/BookDetailsFriends/index.js  (ou o caminho que você usa)
 import React, { useState, useContext, useEffect, useMemo } from 'react';
 import {
   View,
@@ -10,7 +11,6 @@ import {
   Pressable,
   StatusBar,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import axios from 'axios';
@@ -20,10 +20,14 @@ import { useNavigation } from '@react-navigation/native';
 import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 const RADIUS = 12;
 const ELEV = 2;
 
 // altura “aproximada” do footer (para dar espaço no ScrollView)
+// (agora inclui o banner)
 const FOOTER_BASE_HEIGHT = 72;
 
 export default function BookDetailsFriends({ route }) {
@@ -39,6 +43,12 @@ export default function BookDetailsFriends({ route }) {
   const [loanRequested, setLoanRequested] = useState(false);
   const [isRequesting, setIsRequesting] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+
+  // ✅ AdMob
+  // DEV: TestIds.BANNER | PROD: troque pelo seu unit id real
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
+  const [showFooterAd] = useState(true); // banner acima do botão
+  const footerAdHeight = showFooterAd ? 60 : 0;
 
   const bookId = book?._id || book?.id;
   const backFriendId = route.params?.friendId || book?.friendId || book?.ownerId || null;
@@ -104,19 +114,18 @@ export default function BookDetailsFriends({ route }) {
   );
 
   const descriptionText = book?.description || 'Sem descrição disponível.';
-  const shortDesc =
-    descriptionText.length > 160 ? `${descriptionText.slice(0, 160)}...` : descriptionText;
+  const shortDesc = descriptionText.length > 160 ? `${descriptionText.slice(0, 160)}...` : descriptionText;
 
   // fundos sutis que mudam no dark
   const neutralTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
   const coverBg = isDark ? '#1B1B1B' : '#F1F5F9';
 
   // ✅ capa responsiva (limites)
-  // ✅ menor (bom para a maioria dos aparelhos)
   const coverW = Math.min(240, Math.max(130, Math.floor(width * 0.46)));
 
-  // ✅ padding do conteúdo para NÃO ficar por trás do footer + navbar
-  const scrollPadBottom = FOOTER_BASE_HEIGHT + insets.bottom + 20;
+  // ✅ padding do conteúdo para NÃO ficar por trás do footer + banner + navbar
+  const scrollPadBottom =
+    FOOTER_BASE_HEIGHT + footerAdHeight + insets.bottom + 20;
 
   // ✅ padding do footer respeitando safe area (android navbar / iPhone)
   const footerPadBottom = 12 + insets.bottom;
@@ -167,12 +176,11 @@ export default function BookDetailsFriends({ route }) {
                 styles.cover,
                 {
                   width: coverW,
-                  maxHeight: 260, // ✅ limita altura
+                  maxHeight: 260,
                   backgroundColor: coverBg,
                 },
               ]}
             />
-
           </View>
 
           <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
@@ -255,6 +263,19 @@ export default function BookDetailsFriends({ route }) {
           },
         ]}
       >
+        {/* ✅ AdMob (banner acima do botão) */}
+        {showFooterAd && (
+          <View style={styles.adWrap}>
+            <BannerAd
+              unitId={adUnitId}
+              size={BannerAdSize.BANNER}
+              requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+              onAdLoaded={() => console.log('[AdMob] BookDetailsFriends footer loaded')}
+              onAdFailedToLoad={(e) => console.log('[AdMob] BookDetailsFriends footer failed:', e)}
+            />
+          </View>
+        )}
+
         <TouchableOpacity
           style={[
             styles.primaryBtn,
@@ -266,11 +287,7 @@ export default function BookDetailsFriends({ route }) {
           activeOpacity={0.9}
         >
           <Text style={styles.primaryBtnTxt}>
-            {isRequesting
-              ? 'Enviando…'
-              : loanRequested
-                ? 'Solicitação enviada!'
-                : 'Me empresta?'}
+            {isRequesting ? 'Enviando…' : loanRequested ? 'Solicitação enviada!' : 'Me empresta?'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -348,7 +365,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderTopWidth: 1,
-    paddingTop: 12,
+    paddingTop: 10,
     paddingHorizontal: 12,
     // sombra para “separar” do conteúdo
     elevation: 8,
@@ -356,6 +373,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: -2 },
+  },
+
+  // ✅ AdMob container
+  adWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
   },
 
   primaryBtn: {

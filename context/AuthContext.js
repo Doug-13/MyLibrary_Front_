@@ -14,6 +14,8 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import auth from '@react-native-firebase/auth';
 import { API_BASE_URL } from '../src/config/api';
 
+import { registerPushToken } from '../src/service/push/registerPush';
+
 // ========= Axios base =========
 axios.defaults.baseURL = API_BASE_URL;
 axios.defaults.headers.common['Accept'] = 'application/json';
@@ -98,6 +100,9 @@ export function AuthProvider({ children }) {
   // cooldown quando AppState volta "active" (evita refetch spam)
   const lastActiveSyncAtRef = useRef(0);
   const ACTIVE_SYNC_TTL_MS = 5 * 60 * 1000; // 5 min
+
+  // ✅ Push: guardar unsubscribe do onTokenRefresh para não duplicar listeners
+  const pushUnsubRef = useRef(null);
 
   // ======== ESTADO =========
   const [userId, setUserId] = useState(''); // Firebase UID
@@ -291,6 +296,14 @@ export function AuthProvider({ children }) {
   const clearState = useCallback(async () => {
     try {
       await AsyncStorage.multiRemove(['userToken']);
+    } catch {}
+
+    // ✅ limpa listener do token refresh ao deslogar
+    try {
+      if (pushUnsubRef.current) {
+        pushUnsubRef.current();
+        pushUnsubRef.current = null;
+      }
     } catch {}
 
     setSigned(false);
@@ -501,6 +514,39 @@ export function AuthProvider({ children }) {
     fetchUserByFirebaseId,
     persistLocalPrefs,
   ]);
+
+  // ✅ PUSH: registrar token FCM após login (quando já temos Mongo _id)
+  useEffect(() => {
+    if (!signed) return;
+    if (!userMongoId) return;
+    if (notifications?.push === false) return;
+
+    // limpa listener anterior (se trocar de usuário, por exemplo)
+    try {
+      if (pushUnsubRef.current) {
+        pushUnsubRef.current();
+        pushUnsubRef.current = null;
+      }
+    } catch {}
+
+    registerPushToken(userMongoId)
+      .then((unsub) => {
+        pushUnsubRef.current = unsub || null;
+        console.log('[Push] ✅ Token registrado para userMongoId:', userMongoId);
+      })
+      .catch((e) => {
+        console.log('[Push] ❌ registerPushToken erro:', e?.message);
+      });
+
+    return () => {
+      try {
+        if (pushUnsubRef.current) {
+          pushUnsubRef.current();
+          pushUnsubRef.current = null;
+        }
+      } catch {}
+    };
+  }, [signed, userMongoId, notifications?.push]);
 
   // ======== RECOMMENDATIONS =========
   const fetchRecommendations = useCallback(async (mongoId, opts = {}) => {
@@ -754,6 +800,8 @@ export function AuthProvider({ children }) {
     () => ({
       signed,
       booting,
+      // ✅ compat com seu Routes (que usa "loading")
+      loading: booting,
       busy,
 
       userId,

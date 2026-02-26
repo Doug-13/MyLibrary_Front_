@@ -19,20 +19,24 @@ import { auth } from '../../firebase/firebase.config.js';
 import { useNavigation } from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 export default function ForgotPassword() {
   const [userMail, setUserEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const navigation = useNavigation();
+
+  // ✅ AdMob
+  // DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   function replacePass() {
     if (userMail !== '') {
       setLoading(true);
       sendPasswordResetEmail(auth, userMail)
         .then(() => {
-          Alert.alert(
-            'E-mail enviado',
-            'Enviamos instruções de redefinição para o seu e-mail.'
-          );
+          Alert.alert('E-mail enviado', 'Enviamos instruções de redefinição para o seu e-mail.');
           navigation.goBack();
         })
         .catch((error) => {
@@ -41,10 +45,7 @@ export default function ForgotPassword() {
         })
         .finally(() => setLoading(false));
     } else {
-      Alert.alert(
-        'Atenção',
-        'Informe um e-mail válido para redefinir a senha.'
-      );
+      Alert.alert('Atenção', 'Informe um e-mail válido para redefinir a senha.');
     }
   }
 
@@ -56,10 +57,7 @@ export default function ForgotPassword() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
+        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.brandRow}>
@@ -72,9 +70,18 @@ export default function ForgotPassword() {
               />
             </View>
             <Text style={styles.headline}>Redefinir senha 🔐</Text>
-            <Text style={styles.subtitle}>
-              Informe seu e-mail para receber as instruções
-            </Text>
+            <Text style={styles.subtitle}>Informe seu e-mail para receber as instruções</Text>
+          </View>
+
+          {/* ✅ AdMob (banner abaixo do header) */}
+          <View style={styles.adWrap}>
+            <BannerAd
+              unitId={adUnitId}
+              size={BannerAdSize.BANNER}
+              requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+              onAdLoaded={() => console.log('[AdMob] ForgotPassword banner loaded')}
+              onAdFailedToLoad={(e) => console.log('[AdMob] ForgotPassword banner failed:', e)}
+            />
           </View>
 
           {/* Card */}
@@ -122,9 +129,7 @@ export default function ForgotPassword() {
             </View>
           </View>
 
-          <Text style={styles.footerNote}>
-            Verifique também a caixa de spam ou promoções
-          </Text>
+          <Text style={styles.footerNote}>Verifique também a caixa de spam ou promoções</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -132,7 +137,7 @@ export default function ForgotPassword() {
 }
 
 /** Paleta consistente com as outras telas */
-const BRAND_BG = '#a1faf3ff';      // fundo suave (azul claro)
+const BRAND_BG = '#a1faf3ff'; // fundo suave (azul claro)
 const TEXT_PRIMARY = '#111111';
 const TEXT_SECONDARY = '#555';
 const SURFACE = '#FFFFFF';
@@ -152,6 +157,13 @@ const styles = StyleSheet.create({
   logo: { width: 220, height: 150, borderRadius: 16 },
   headline: { fontSize: 24, fontWeight: '700', color: TEXT_PRIMARY, marginTop: 4 },
   subtitle: { fontSize: 14, color: TEXT_SECONDARY, marginTop: 4, textAlign: 'center' },
+
+  // ✅ AdMob
+  adWrap: {
+    marginTop: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   card: {
     backgroundColor: SURFACE,
@@ -212,4 +224,3 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
 });
-

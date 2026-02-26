@@ -24,6 +24,9 @@ import auth from '@react-native-firebase/auth';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 function resolveBaseUrl(url) {
   if (Platform.OS === 'android' && typeof url === 'string') {
     return url.replace('localhost', '10.0.2.2');
@@ -34,6 +37,9 @@ function resolveBaseUrl(url) {
 export default function Register() {
   const navigation = useNavigation();
   const ctx = useContext(AuthContext);
+
+  // ✅ AdMob (DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real)
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const [userName, setUserName] = useState('');
   const [userMail, setUserMail] = useState('');
@@ -55,16 +61,16 @@ export default function Register() {
   // ✅ TRAVA ao entrar na tela
   useEffect(() => {
     console.log('[Register] Montando componente - travando auth');
-    try { 
-      ctx?.lockAuth?.(); 
+    try {
+      ctx?.lockAuth?.();
     } catch (e) {
       console.log('[Register] Erro ao travar auth:', e);
     }
 
     return () => {
       console.log('[Register] Desmontando componente - destravando auth');
-      try { 
-        ctx?.unlockAuth?.(); 
+      try {
+        ctx?.unlockAuth?.();
       } catch (e) {
         console.log('[Register] Erro ao destravar auth:', e);
       }
@@ -164,8 +170,8 @@ export default function Register() {
             onPress: () => {
               console.log('[REGISTER] Usuário confirmou - navegando para Login');
               // Destrava antes de navegar
-              try { 
-                ctx?.unlockAuth?.(); 
+              try {
+                ctx?.unlockAuth?.();
               } catch (e) {
                 console.log('[REGISTER] Erro ao destravar no onPress:', e);
               }
@@ -180,7 +186,6 @@ export default function Register() {
         ],
         { cancelable: false }
       );
-
     } catch (error) {
       console.log('[REGISTER] ERRO', error?.code, error?.message, error);
 
@@ -196,8 +201,8 @@ export default function Register() {
       }
 
       // Garante que está deslogado
-      try { 
-        await auth().signOut(); 
+      try {
+        await auth().signOut();
       } catch (e) {
         console.log('[REGISTER] SignOut no catch falhou:', e);
       }
@@ -212,7 +217,6 @@ export default function Register() {
       } else {
         Alert.alert('Erro', error?.message || 'Falha ao cadastrar. Tente novamente.');
       }
-
     } finally {
       console.log('[REGISTER] Finalizando', { ms: Date.now() - t0 });
       setLoading(false);
@@ -231,8 +235,8 @@ export default function Register() {
   const goBackToLogin = () => {
     console.log('[REGISTER] Voltando para Login');
     // Destrava antes de voltar
-    try { 
-      ctx?.unlockAuth?.(); 
+    try {
+      ctx?.unlockAuth?.();
     } catch (e) {
       console.log('[REGISTER] Erro ao destravar no goBack:', e);
     }
@@ -263,6 +267,18 @@ export default function Register() {
                 accessibilityLabel="Logo do aplicativo"
               />
             </View>
+
+            {/* ✅ AdMob Banner (logo abaixo do header) */}
+            <View style={styles.adWrap}>
+              <BannerAd
+                unitId={adUnitId}
+                size={BannerAdSize.BANNER}
+                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+                onAdLoaded={() => console.log('[AdMob] Register banner loaded')}
+                onAdFailedToLoad={(e) => console.log('[AdMob] Register banner failed:', e)}
+              />
+            </View>
+
             <Text style={styles.headline}>Crie sua conta ✨</Text>
             <Text style={styles.subtitle}>Leve sua biblioteca com você</Text>
           </View>
@@ -397,6 +413,7 @@ const FIELD_BG = '#F7F7F7';
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BRAND_BG },
   scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+
   header: { paddingTop: 16, alignItems: 'center' },
   brandRow: {
     width: '100%',
@@ -405,6 +422,16 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   logo: { width: 220, height: 120, borderRadius: 16 },
+
+  // ✅ AdMob wrapper
+  adWrap: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+    marginBottom: 8,
+  },
+
   headline: { fontSize: 24, fontWeight: '700', color: TEXT_PRIMARY, marginTop: 4 },
   subtitle: { fontSize: 14, color: TEXT_SECONDARY, marginTop: 4 },
 

@@ -1,3 +1,4 @@
+// SearchFriends.js
 import React, { useEffect, useState, useContext, useMemo, useCallback, useRef } from 'react';
 import {
   View,
@@ -23,14 +24,22 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 // componente externo de seguir
 import FollowButton from '../../components/FolowButton.js';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 // Constantes visuais
 const RADIUS = 12;
 const ELEV = 2;
 
-// Componente principal
+// ✅ a cada quantos amigos entra um banner
+const AD_EVERY = 6;
+
 const SearchFriends = ({ navigation }) => {
   const { userMongoId, setTimeStamp, authToken } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
+
+  // ✅ AdMob (DEV: TestIds.BANNER | PROD: seu Ad Unit)
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -69,31 +78,38 @@ const SearchFriends = ({ navigation }) => {
     else navigation.navigate('MainScreen');
   }, [navigation]);
 
-  // ===== fetch da lista base =====
+
+  // ===== fetch da lista base (SUGESTÕES) =====
   const fetchBaseList = useCallback(async () => {
-    const url = `${API_BASE_URL}/users/id/${userMongoId}/first30-with-follow-status`;
+    // ✅ NOVO endpoint
+    const url = `${API_BASE_URL}/users/id/${userMongoId}/suggestions?limit=30`;
+
     try {
       const opts = {};
       // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
+
       const res = await fetch(url, opts);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
       const data = await res.json();
       const arr = Array.isArray(data) ? data : [];
+
+      // sugestões já vêm filtradas, mas garantimos aqui
       return arr.filter((u) => u._id !== userMongoId);
     } catch (e) {
-      console.warn('fetchBaseList erro', e, url);
+      console.warn('fetchBaseList(suggestions) erro', e, url);
       return [];
     }
   }, [userMongoId /*, authToken*/]);
 
+
   // ===== busca server-side com cancelamento =====
   const fetchSearchList = useCallback(
     async (q) => {
-      // cancela requisição anterior
       if (searchControllerRef.current) {
         try {
           searchControllerRef.current.abort();
-        } catch {}
+        } catch { }
         searchControllerRef.current = null;
       }
 
@@ -175,7 +191,7 @@ const SearchFriends = ({ navigation }) => {
       setRefreshing(false);
       try {
         setTimeStamp(new Date());
-      } catch {}
+      } catch { }
     }
   }, [fetchBaseList, maybePatchFollowStatus, setTimeStamp]);
 
@@ -185,7 +201,7 @@ const SearchFriends = ({ navigation }) => {
       if (searchControllerRef.current) {
         try {
           searchControllerRef.current.abort();
-        } catch {}
+        } catch { }
       }
     };
   }, [carregarBase]);
@@ -240,45 +256,69 @@ const SearchFriends = ({ navigation }) => {
     return searchResults !== null ? searchResults : baseUsuarios;
   }, [searchResults, baseUsuarios]);
 
+  // ✅ monta a lista “intercalada” com Ads
+  const dataWithAds = useMemo(() => {
+    const base = Array.isArray(usuariosExibir) ? usuariosExibir : [];
+
+    const out = [];
+    let adCount = 0;
+
+    base.forEach((u, idx) => {
+      out.push({ type: 'friend', key: String(u._id), user: u });
+
+      const isMultiple = (idx + 1) % AD_EVERY === 0;
+      const notLast = idx !== base.length - 1;
+
+      if (isMultiple && notLast) {
+        adCount += 1;
+        out.push({ type: 'ad', key: `ad-${adCount}` });
+      }
+    });
+
+    return out;
+  }, [usuariosExibir]);
+
   // ===== atualiza follow local =====
   const handleFollowChangeLocal = useCallback((userId, isNowFollowing) => {
-    setBaseUsuarios((prev) => prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u)));
+    setBaseUsuarios((prev) =>
+      prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u))
+    );
     setSearchResults((prev) =>
-      Array.isArray(prev) ? prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u)) : prev
+      Array.isArray(prev)
+        ? prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u))
+        : prev
     );
   }, []);
 
-  // ===== render item =====
+  // ✅ Row amigo
   const FriendRow = React.memo(({ item }) => {
-    const isFollowing = !!item.isFollowing;
+    const u = item.user;
+    const isFollowing = !!u.isFollowing;
 
     return (
       <TouchableOpacity
         style={styles.userItem}
         activeOpacity={0.9}
-        onPress={() => navigation.navigate('FriendsProfile', { friendId: item._id })}
+        onPress={() => navigation.navigate('FriendsProfile', { friendId: u._id })}
       >
         <View style={styles.avatarWrap}>
-          <Image
-            source={{ uri: item.foto_perfil || 'https://via.placeholder.com/150' }}
-            style={styles.avatar}
-          />
+          <Image source={{ uri: u.foto_perfil || 'https://via.placeholder.com/150' }} style={styles.avatar} />
         </View>
 
         <View style={styles.userInfo}>
           <Text style={styles.userName} numberOfLines={1}>
-            {item.nome_completo}
+            {u.nome_completo}
           </Text>
 
           <View style={styles.actionsRow}>
             <FollowButton
-              targetUserId={item._id}
+              targetUserId={u._id}
               value={isFollowing}
-              onChange={(isNowFollowing) => handleFollowChangeLocal(item._id, isNowFollowing)}
+              onChange={(isNowFollowing) => handleFollowChangeLocal(u._id, isNowFollowing)}
               onAfterChange={async () => {
                 try {
-                  await maybePatchFollowStatus([item]);
-                } catch {}
+                  await maybePatchFollowStatus([u]);
+                } catch { }
               }}
               size={followSize}
             />
@@ -291,6 +331,29 @@ const SearchFriends = ({ navigation }) => {
       </TouchableOpacity>
     );
   });
+
+  // ✅ Row anúncio
+  const AdRow = React.memo(({ item }) => {
+    return (
+      <View style={styles.adRow}>
+        <BannerAd
+          unitId={adUnitId}
+          size={BannerAdSize.BANNER}
+          requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+          onAdLoaded={() => console.log('[AdMob] SearchFriends banner loaded')}
+          onAdFailedToLoad={(e) => console.log('[AdMob] SearchFriends banner failed:', e?.message || e)}
+        />
+      </View>
+    );
+  });
+
+  const renderMixedItem = useCallback(
+    ({ item }) => {
+      if (item.type === 'ad') return <AdRow item={item} />;
+      return <FriendRow item={item} />;
+    },
+    [AdRow, FriendRow]
+  );
 
   // ===== Header =====
   const Header = (
@@ -320,9 +383,7 @@ const SearchFriends = ({ navigation }) => {
           autoCorrect={false}
         />
 
-        {searching ? (
-          <ActivityIndicator size="small" color={theme.primary} style={{ marginRight: 8 }} />
-        ) : null}
+        {searching ? <ActivityIndicator size="small" color={theme.primary} style={{ marginRight: 8 }} /> : null}
 
         {!!textoBusca && (
           <TouchableOpacity
@@ -341,7 +402,6 @@ const SearchFriends = ({ navigation }) => {
     </View>
   );
 
-  // ===== UI principal =====
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
@@ -350,17 +410,17 @@ const SearchFriends = ({ navigation }) => {
         {loadingBase && baseUsuarios.length === 0 ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={{ color: theme.textSecondary, marginTop: 8 }}>Carregando amigos…</Text>
+            <Text style={{ color: theme.textSecondary, marginTop: 8 }}>Carregando sugestões…</Text>
           </View>
         ) : (
           <FlatList
-            data={usuariosExibir}
-            keyExtractor={(item) => String(item._id)}
-            renderItem={({ item }) => <FriendRow item={item} />}
+            data={dataWithAds}
+            keyExtractor={(item) => item.key}
+            renderItem={renderMixedItem}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[
               styles.listContent,
-              { paddingBottom: insets.bottom + 24 }, // ✅ evita ficar atrás da navegação do Android
+              { paddingBottom: insets.bottom + 24 },
             ]}
             ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
             ListEmptyComponent={
@@ -386,8 +446,8 @@ const SearchFriends = ({ navigation }) => {
                       results && results.length
                         ? results
                         : baseUsuarios.filter((u) =>
-                            (u.nome_completo || '').toLowerCase().includes(debouncedText.toLowerCase())
-                          );
+                          (u.nome_completo || '').toLowerCase().includes(debouncedText.toLowerCase())
+                        );
 
                     setSearchResults(await maybePatchFollowStatus(fallback));
                     setRefreshing(false);
@@ -417,7 +477,6 @@ function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContent
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: t.bg },
 
-    // HERO
     hero: {
       backgroundColor: t.primary,
       paddingHorizontal: horizontal,
@@ -433,10 +492,8 @@ function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContent
       gap: 10,
     },
     heroTitle: { flex: 1, textAlign: 'center', fontSize: titleSize, fontWeight: '800', color: onPrimary },
-
     errorTxt: { marginTop: 8, color: '#DC2626', fontWeight: '700' },
 
-    // Busca “pill”
     searchWrap: {
       marginTop: 10,
       paddingHorizontal: 12,
@@ -461,10 +518,9 @@ function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContent
       paddingHorizontal: 12,
       alignSelf: 'center',
       width: '100%',
-      maxWidth: maxContentWidth, // ✅ tablet
+      maxWidth: maxContentWidth,
     },
 
-    // Item da lista
     userItem: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -493,12 +549,25 @@ function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContent
 
     userInfo: { flex: 1, minWidth: 0 },
     userName: { fontSize: 16, fontWeight: '800', color: t.text },
-
     actionsRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center' },
-
     trailing: { marginLeft: 8, alignItems: 'flex-end', justifyContent: 'center' },
 
-    // Empty / Loading
+    // ✅ Ad row dentro da lista
+    adRow: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.card,
+      borderRadius: RADIUS,
+      borderWidth: 1,
+      borderColor: t.border,
+      paddingVertical: 10,
+      elevation: ELEV,
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
+    },
+
     emptyWrap: { alignItems: 'center', marginTop: 40, paddingHorizontal: 24 },
     emptyText: { color: t.textSecondary, textAlign: 'center' },
     loadingWrap: {

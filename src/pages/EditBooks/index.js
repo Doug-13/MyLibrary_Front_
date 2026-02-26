@@ -32,6 +32,9 @@ import { API_BASE_URL } from '../../config/api.js';
 // ✅ SafeArea correto (pinta área do status bar)
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+// ✅ AdMob
+import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -131,6 +134,10 @@ const EditBooks = ({ route }) => {
 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+
+  // ✅ AdMob
+  // DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real
+  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   // ✅ responsividade
   const isNarrow = width < 360;
@@ -480,7 +487,11 @@ const EditBooks = ({ route }) => {
       <Text style={[styles.label, { color: theme.textSecondary }]}>Avaliação do Livro</Text>
       <View style={styles.stars}>
         {[1, 2, 3, 4, 5].map((star) => (
-          <TouchableOpacity key={star} onPress={() => setRating(star)} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+          <TouchableOpacity
+            key={star}
+            onPress={() => setRating(star)}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          >
             <Icon
               name={star <= rating ? 'star' : 'star-border'}
               size={starSize}
@@ -532,10 +543,21 @@ const EditBooks = ({ route }) => {
           <ScrollView
             contentContainerStyle={[
               styles.scroll,
-              { paddingBottom: 24 + insets.bottom, alignItems: 'center' }, // ✅ centraliza cards (maxWidth)
+              { paddingBottom: 24 + insets.bottom, alignItems: 'center' },
             ]}
             keyboardShouldPersistTaps="handled"
           >
+            {/* ✅ AdMob (banner no topo do conteúdo) */}
+            <View style={[styles.adWrap, { maxWidth: cardMaxWidth }]}>
+              <BannerAd
+                unitId={adUnitId}
+                size={BannerAdSize.BANNER}
+                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
+                onAdLoaded={() => console.log('[AdMob] EditBooks banner loaded')}
+                onAdFailedToLoad={(e) => console.log('[AdMob] EditBooks banner failed:', e)}
+              />
+            </View>
+
             {/* Capa */}
             <View
               style={[
@@ -548,10 +570,7 @@ const EditBooks = ({ route }) => {
                 {image ? (
                   <Image
                     source={{ uri: image }}
-                    style={[
-                      styles.bookImage,
-                      { width: coverW, height: coverH, backgroundColor: tile },
-                    ]}
+                    style={[styles.bookImage, { width: coverW, height: coverH, backgroundColor: tile }]}
                   />
                 ) : (
                   <View
@@ -592,7 +611,10 @@ const EditBooks = ({ route }) => {
                 defaultValue=""
                 render={({ field: { onChange, value } }) => (
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    style={[
+                      styles.input,
+                      { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                    ]}
                     placeholder="Digite o título do livro"
                     placeholderTextColor={theme.label}
                     value={value}
@@ -608,7 +630,10 @@ const EditBooks = ({ route }) => {
                 defaultValue=""
                 render={({ field: { onChange, value } }) => (
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    style={[
+                      styles.input,
+                      { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                    ]}
                     placeholder="Digite o autor do livro"
                     placeholderTextColor={theme.label}
                     value={value}
@@ -624,7 +649,10 @@ const EditBooks = ({ route }) => {
                 defaultValue=""
                 render={({ field: { onChange, value } }) => (
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    style={[
+                      styles.input,
+                      { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                    ]}
                     placeholder="Digite a editora"
                     placeholderTextColor={theme.label}
                     value={value}
@@ -640,7 +668,10 @@ const EditBooks = ({ route }) => {
                 defaultValue=""
                 render={({ field: { onChange, value } }) => (
                   <TextInput
-                    style={[styles.input, { backgroundColor: theme.card, borderColor: theme.border, color: theme.text }]}
+                    style={[
+                      styles.input,
+                      { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                    ]}
                     placeholder="Quantidade de páginas"
                     placeholderTextColor={theme.label}
                     keyboardType="numeric"
@@ -813,7 +844,10 @@ const EditBooks = ({ route }) => {
                         />
 
                         <TouchableOpacity
-                          style={[styles.inlineBtn, { borderColor: theme.border, backgroundColor: theme.card }]}
+                          style={[
+                            styles.inlineBtn,
+                            { borderColor: theme.border, backgroundColor: theme.card },
+                          ]}
                           onPress={handleCreateShelfAndSelect}
                           activeOpacity={0.85}
                         >
@@ -826,9 +860,7 @@ const EditBooks = ({ route }) => {
                     {!!String(value || '').trim() && (
                       <Text style={[styles.smallMuted, { color: theme.textSecondary, marginTop: 8 }]}>
                         Selecionado:{' '}
-                        <Text style={{ fontWeight: '800', color: theme.text }}>
-                          {String(value).trim()}
-                        </Text>
+                        <Text style={{ fontWeight: '800', color: theme.text }}>{String(value).trim()}</Text>
                       </Text>
                     )}
                   </>
@@ -956,12 +988,7 @@ const EditBooks = ({ route }) => {
             </View>
 
             {/* Ações */}
-            <View
-              style={[
-                styles.actionsWrap,
-                { maxWidth: cardMaxWidth },
-              ]}
-            >
+            <View style={[styles.actionsWrap, { maxWidth: cardMaxWidth }]}>
               <View style={[styles.actionsRow, isNarrow && { flexDirection: 'column' }]}>
                 <TouchableOpacity
                   style={[
@@ -1026,6 +1053,14 @@ const styles = StyleSheet.create({
   heroTitle: { fontSize: 18, fontWeight: '800', flex: 1, textAlign: 'center' },
 
   scroll: { padding: 16, width: '100%' },
+
+  // ✅ AdMob wrapper
+  adWrap: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
 
   cardLimit: {
     width: '100%',
