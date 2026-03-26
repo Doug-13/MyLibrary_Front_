@@ -4,6 +4,7 @@ import { SafeAreaView, View, Text, StyleSheet, ScrollView, Image, Linking, BackH
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
+import { APP_VERSION } from '../../config/appConfig';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -70,7 +71,8 @@ export default function AboutScreen() {
             </Text>
           </Row>
           <Row icon="info">
-            <Text style={styles.p}>Versão 2026.25.02.18 — feito com ❤️ para leitores.</Text>
+              <Text style={styles.p}>Versão {APP_VERSION} — feito com ❤️ para leitores.</Text>
+
           </Row>
         </Card>
       </ScrollView>

@@ -141,3 +141,8 @@ To learn more about React Native, take a look at the following resources:
   # Versão 2026.25.02.18
   - Ajuste tela do perfil do amigo, pois não estava abrindo;
   
+  
+  # Versão 2026.15.03.19
+   - Adição de comunidade;
+   - Adição de ranking;
+   - Adição de Selos;

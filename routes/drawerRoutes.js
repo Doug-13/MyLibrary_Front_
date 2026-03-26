@@ -25,9 +25,33 @@ import AboutScreen from '../src/pages/Help/AboutScreen';
 import PrivacyScreen from '../src/pages/Help/PrivacyScreen';
 import TermsScreen from '../src/pages/Help/TermsScreen';
 import PublicDomainBooks from '../src/pages/PublicDomainBooks';
+import RankingChallenge from '../src/pages/RankingChallenges';
+import RankingUserDetail from '../src/pages/RankingUserDetail';
+// import Readingjournal from '../src/pages/Readingjournal';
 
-// ✅ importe e use o mesmo nome de rota que você navega
+// Communities
+import CommunitiesHome from '../src/pages/comunites/CommunitiesHome';
+import CommunityDetail from '../src/pages/comunites/CommunityDetail';
+import CreateCommunity from '../src/pages/comunites/CreateCommunity';
+import CommunityMembers from '../src/pages/comunites/CommunityMembers';
+import CreateCommunityPost from '../src/pages/comunites/CreateCommunityPost';
+import CommunityPendingRequests from '../src/pages/comunites/CommunityPendingRequests';
+import ExploreCommunities from '../src/pages/comunites/ExploreCommunities';
+import MyCommunities from '../src/pages/comunites/MyCommunities';
+import EditCommunity from '../src/pages/comunites/EditCommunity';
+import CommunityManage from '../src/pages/comunites/CommunityManage';
+import Readingjournal from '../src/pages/Readingjournal';
+
+// PDF
 import PdfReader from '../src/pages/PdfReader/index';
+
+// Challenges
+import ChallengesHome from '../src/pages/ChallengesHome';
+import CreateChallenge from '../src/pages/CreateChallenge';
+import ChallengeDetail from '../src/pages/ChallengeDetail';
+import ChallengeInvites from '../src/pages/ChallengeInvites';
+import NewChallengePost from '../src/pages/NewChallengePost';
+import BadgesProgressScreen from '../src/pages/BadgesProgressScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -59,10 +83,52 @@ export default function DrawerRoutes() {
       <Drawer.Screen name="SearchFriends" component={SearchFriends} />
       <Drawer.Screen name="Bibliotech" component={Bibliotech} />
       <Drawer.Screen name="Estatisticas" component={Estatisticas} />
+      <Drawer.Screen name="Ranking" component={RankingChallenge} />
+      <Drawer.Screen name="RankingUserDetail" component={RankingUserDetail} />
+      <Drawer.Screen name="CommunitiesHome" component={CommunitiesHome} />
+      <Drawer.Screen name="CommunityDetail" component={CommunityDetail} />
+      <Drawer.Screen name="CreateCommunity" component={CreateCommunity} />
+      <Drawer.Screen name="CommunityMembers" component={CommunityMembers} />
+      <Drawer.Screen name="CreateCommunityPost" component={CreateCommunityPost} />
+      <Drawer.Screen name="CommunityPendingRequests" component={CommunityPendingRequests} />
+      <Drawer.Screen name="BadgesProgressScreen" component={BadgesProgressScreen} />
 
-      {/* ✅ AQUI: o nome precisa bater com navigation.navigate("PdfReader") */}
+      <Drawer.Screen name="ExploreCommunities" component={ExploreCommunities} />
+      <Drawer.Screen name="MyCommunities" component={MyCommunities} />
+      <Drawer.Screen name="EditCommunity" component={EditCommunity} />
+      <Drawer.Screen name="CommunityManage" component={CommunityManage} />
+
+
+   
+
+      {/* Challenges */}
+      <Drawer.Screen
+        name="ChallengesHome"
+        component={ChallengesHome}
+        options={{ title: 'Desafios' }}
+      />
+      <Drawer.Screen
+        name="CreateChallenge"
+        component={CreateChallenge}
+        options={{ title: 'Criar Desafio' }}
+      />
+      <Drawer.Screen
+        name="ChallengeDetail"
+        component={ChallengeDetail}
+        options={{ title: 'Detalhe do Desafio' }}
+      />
+      <Drawer.Screen
+        name="ChallengeInvites"
+        component={ChallengeInvites}
+        options={{ title: 'Convites' }}
+      />
+      <Drawer.Screen
+        name="NewChallengePost"
+        component={NewChallengePost}
+        options={{ title: 'Nova Publicação' }}
+      />
+
       <Drawer.Screen name="PdfReader" component={PdfReader} />
-
       <Drawer.Screen name="PublicDomainBooks" component={PublicDomainBooks} />
       <Drawer.Screen name="BookDetailsFriends" component={BookDetailsFriends} />
       <Drawer.Screen name="LoanBooksList" component={LoanBooksList} />

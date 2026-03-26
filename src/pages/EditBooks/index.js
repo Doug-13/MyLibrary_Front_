@@ -14,12 +14,13 @@ import {
   Platform,
   StatusBar,
   useWindowDimensions,
+  Keyboard,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useForm, Controller } from 'react-hook-form';
 import { RadioButton } from 'react-native-paper';
 import { Picker } from '@react-native-picker/picker';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import ImagePicker from 'react-native-image-crop-picker';
@@ -28,11 +29,7 @@ import storage from '@react-native-firebase/storage';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
-
-// ✅ SafeArea correto (pinta área do status bar)
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-
-// ✅ AdMob
 import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
 const RADIUS = 12;
@@ -61,7 +58,6 @@ const BOOK_TYPES = [
   'Outro',
 ];
 
-// ---------- Helpers ----------
 const uniqSorted = (arr = []) =>
   Array.from(new Set(arr.map((x) => String(x || '').trim()).filter(Boolean))).sort((a, b) =>
     a.localeCompare(b)
@@ -106,6 +102,64 @@ const mapApiCategoryToType = (cats = []) => {
   return '';
 };
 
+const formatDateBR = (date) => {
+  if (!date) return '';
+  try {
+    return new Intl.DateTimeFormat('pt-BR').format(date instanceof Date ? date : new Date(date));
+  } catch {
+    const d = date instanceof Date ? date : new Date(date);
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  }
+};
+
+const parseDateInputToDate = (value) => {
+  if (!value) return new Date();
+
+  if (value instanceof Date) return value;
+
+  const str = String(value).trim();
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [year, month, day] = str.split('-').map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+    const [day, month, year] = str.split('/').map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+};
+
+const toApiDate = (date) => {
+  if (!date) return undefined;
+  const d = date instanceof Date ? date : parseDateInputToDate(date);
+  if (Number.isNaN(d.getTime())) return undefined;
+
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const normalizeStatus = (value) => {
+  const raw = String(value || '').trim().toLowerCase();
+  const plain = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  if (plain === 'lido') return 'lido';
+  if (plain === 'lendo') return 'lendo';
+  if (plain === 'nao lido' || plain === 'naolido' || plain === 'nao-lido' || plain === 'nao_lido') {
+    return 'não lido';
+  }
+  return 'não lido';
+};
+
 const TypeChip = ({ label, active, onPress, theme }) => (
   <TouchableOpacity
     onPress={onPress}
@@ -124,7 +178,6 @@ const TypeChip = ({ label, active, onPress, theme }) => (
   </TouchableOpacity>
 );
 
-// ---------- Screen ----------
 const EditBooks = ({ route }) => {
   const navigation = useNavigation();
   const { bookId } = route.params || {};
@@ -135,21 +188,17 @@ const EditBooks = ({ route }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
-  // ✅ AdMob
-  // DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real
   const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
-  // ✅ responsividade
   const isNarrow = width < 360;
   const cardMaxWidth = 720;
 
-  // capa responsiva (proporção ~ 2:3)
   const coverW = Math.min(190, Math.max(120, Math.round(width * 0.42)));
   const coverH = Math.round(coverW * 1.5);
 
   const starSize = isNarrow ? 24 : 28;
 
-  const { control, handleSubmit, setValue, reset } = useForm();
+  const { control, handleSubmit, setValue, reset, getValues } = useForm();
 
   const [isPublic, setIsPublic] = useState(true);
   const [isLearn, setIsLearn] = useState('não lido');
@@ -171,8 +220,12 @@ const EditBooks = ({ route }) => {
   const [currentPage, setCurrentPage] = useState('');
   const [rating, setRating] = useState(0);
 
+  const [readingStartDate, setReadingStartDate] = useState('');
+  const [readingEndDate, setReadingEndDate] = useState('');
+  const [readingComment, setReadingComment] = useState('');
+  const [review, setReview] = useState('');
+
   const [isLoading, setIsLoading] = useState(false);
-  const [isDatePickerVisible, setDatePickerVisibility] = useState(false);
 
   const initializeForm = useCallback(() => {
     reset();
@@ -194,21 +247,44 @@ const EditBooks = ({ route }) => {
     setIsPublic(true);
     setIsLearn('não lido');
     setBookDetails(null);
+
+    setReadingStartDate('');
+    setReadingEndDate('');
+    setReadingComment('');
+    setReview('');
+    setValue('readingComment', '');
+    setValue('review', '');
   }, [reset, setValue]);
 
-  const formatarData = (data) => {
-    const dia = String(data.getDate()).padStart(2, '0');
-    const mes = String(data.getMonth() + 1).padStart(2, '0');
-    const ano = data.getFullYear();
-    return `${dia}/${mes}/${ano}`;
-  };
+  const openStartDatePicker = useCallback(() => {
+    Keyboard.dismiss();
 
-  const showDatePicker = () => setDatePickerVisibility(true);
-  const hideDatePicker = () => setDatePickerVisibility(false);
-  const handleConfirm = (date) => {
-    setValue('publishedDate', formatarData(date));
-    hideDatePicker();
-  };
+    DateTimePickerAndroid.open({
+      value: parseDateInputToDate(readingStartDate),
+      mode: 'date',
+      is24Hour: true,
+      onChange: (_, selectedDate) => {
+        if (selectedDate) {
+          setReadingStartDate(toApiDate(selectedDate));
+        }
+      },
+    });
+  }, [readingStartDate]);
+
+  const openEndDatePicker = useCallback(() => {
+    Keyboard.dismiss();
+
+    DateTimePickerAndroid.open({
+      value: parseDateInputToDate(readingEndDate),
+      mode: 'date',
+      is24Hour: true,
+      onChange: (_, selectedDate) => {
+        if (selectedDate) {
+          setReadingEndDate(toApiDate(selectedDate));
+        }
+      },
+    });
+  }, [readingEndDate]);
 
   const syncGenreFromValue = useCallback(
     (val) => {
@@ -238,7 +314,6 @@ const EditBooks = ({ route }) => {
     [setValue]
   );
 
-  // ✅ GALERIA
   const handleImagePick = useCallback(() => {
     ImagePicker.openPicker({
       width: 600,
@@ -284,7 +359,6 @@ const EditBooks = ({ route }) => {
     return await ref.getDownloadURL();
   }, []);
 
-  // Carrega prateleiras
   useEffect(() => {
     let alive = true;
 
@@ -331,6 +405,8 @@ const EditBooks = ({ route }) => {
       setValue('rating', data.rating || 0);
       setValue('status', data.status || 'não lido');
       setValue('currentPage', data.currentPage || '');
+      setValue('readingComment', data.readingComment || '');
+      setValue('review', data.review || '');
 
       const shelf = String(data.prateleira || '').trim();
       setValue('prateleira', shelf);
@@ -347,9 +423,13 @@ const EditBooks = ({ route }) => {
       setImage(url);
 
       setIsPublic((data.visibility || 'public') === 'public');
-      setIsLearn(data.status || 'não lido');
+      setIsLearn(normalizeStatus(data.status || 'não lido'));
       setRating(Number(data.rating) || 0);
       setCurrentPage(String(data.currentPage || ''));
+      setReadingStartDate(data.readingStartDate ? toApiDate(data.readingStartDate) : '');
+      setReadingEndDate(data.readingEndDate ? toApiDate(data.readingEndDate) : '');
+      setReadingComment(String(data.readingComment || ''));
+      setReview(String(data.review || ''));
     } catch (e) {
       console.error(e);
       Alert.alert('Erro', e.message || 'Erro ao buscar detalhes do livro.');
@@ -383,6 +463,21 @@ const EditBooks = ({ route }) => {
     async (data) => {
       setIsLoading(true);
       try {
+        const pageCountNum = parseInt(String(data.page_count || 0).replace(/[^\d]/g, ''), 10) || 0;
+        const currentPageNum = parseInt(String(currentPage || 0).replace(/[^\d]/g, ''), 10) || 0;
+
+        if ((isLearn === 'lendo' || isLearn === 'lido') && pageCountNum > 0 && currentPageNum > pageCountNum) {
+          Alert.alert('Atenção', 'A página atual não pode ser maior que o total de páginas do livro.');
+          setIsLoading(false);
+          return;
+        }
+
+        if (isLearn === 'lido' && pageCountNum > 0 && currentPageNum === 0) {
+          Alert.alert('Atenção', 'Informe a página final do livro.');
+          setIsLoading(false);
+          return;
+        }
+
         await deleteOldPhotoIfNeeded(originalImageUrl, image);
         const image_url = (await uploadNewPhotoIfNeeded(image, userMongoId)) ?? originalImageUrl ?? '';
 
@@ -401,8 +496,16 @@ const EditBooks = ({ route }) => {
           prateleira: (data.prateleira || '').trim(),
 
           status: isLearn,
-          currentPage: isLearn === 'lendo' ? currentPage : '',
+          currentPage:
+            isLearn === 'lendo' || isLearn === 'lido'
+              ? currentPageNum
+              : 0,
           rating,
+
+          readingStartDate: readingStartDate ? toApiDate(readingStartDate) : null,
+          readingEndDate: isLearn === 'lido' && readingEndDate ? toApiDate(readingEndDate) : null,
+          readingComment: String(getValues('readingComment') || readingComment || '').trim(),
+          review: isLearn === 'lido' ? String(getValues('review') || review || '').trim() : '',
         };
 
         const url = bookId ? `${API_BASE_URL}/books/${bookId}` : `${API_BASE_URL}/books`;
@@ -442,6 +545,11 @@ const EditBooks = ({ route }) => {
       navigation,
       deleteOldPhotoIfNeeded,
       uploadNewPhotoIfNeeded,
+      readingStartDate,
+      readingEndDate,
+      readingComment,
+      review,
+      getValues,
     ]
   );
 
@@ -507,12 +615,10 @@ const EditBooks = ({ route }) => {
   const tile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
 
   return (
-    // ✅ pinta statusbar e safe top com amarelo
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary }} edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
 
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]} edges={['left', 'right', 'bottom']}>
-        {/* HERO */}
         <View style={[styles.hero, { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' }]}>
           <View style={styles.heroRow}>
             <TouchableOpacity
@@ -547,7 +653,6 @@ const EditBooks = ({ route }) => {
             ]}
             keyboardShouldPersistTaps="handled"
           >
-            {/* ✅ AdMob (banner no topo do conteúdo) */}
             <View style={[styles.adWrap, { maxWidth: cardMaxWidth }]}>
               <BannerAd
                 unitId={adUnitId}
@@ -558,7 +663,6 @@ const EditBooks = ({ route }) => {
               />
             </View>
 
-            {/* Capa */}
             <View
               style={[
                 styles.card,
@@ -594,7 +698,6 @@ const EditBooks = ({ route }) => {
               </View>
             </View>
 
-            {/* Form */}
             <View
               style={[
                 styles.card,
@@ -681,7 +784,6 @@ const EditBooks = ({ route }) => {
                 )}
               />
 
-              {/* Gênero */}
               <Text style={[styles.label, { color: theme.textSecondary }]}>Gênero</Text>
 
               <View style={styles.rowBetween}>
@@ -734,7 +836,6 @@ const EditBooks = ({ route }) => {
                 />
               )}
 
-              {/* Prateleira */}
               <Text style={[styles.label, { color: theme.textSecondary }]}>Prateleira</Text>
 
               <View style={styles.rowBetween}>
@@ -873,25 +974,17 @@ const EditBooks = ({ route }) => {
                 name="publishedDate"
                 defaultValue=""
                 render={({ field: { value } }) => (
-                  <TouchableOpacity onPress={showDatePicker} activeOpacity={0.8}>
-                    <TextInput
-                      style={[
-                        styles.input,
-                        { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
-                      ]}
-                      placeholder="Data de publicação"
-                      placeholderTextColor={theme.label}
-                      value={value}
-                      editable={false}
-                    />
-                  </TouchableOpacity>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                    ]}
+                    placeholder="Data de publicação"
+                    placeholderTextColor={theme.label}
+                    value={value}
+                    editable
+                  />
                 )}
-              />
-              <DateTimePickerModal
-                isVisible={isDatePickerVisible}
-                mode="date"
-                onConfirm={handleConfirm}
-                onCancel={hideDatePicker}
               />
 
               <Text style={[styles.label, { color: theme.textSecondary }]}>Descrição</Text>
@@ -916,7 +1009,6 @@ const EditBooks = ({ route }) => {
               />
             </View>
 
-            {/* Opções */}
             <View
               style={[
                 styles.card,
@@ -924,7 +1016,7 @@ const EditBooks = ({ route }) => {
                 { backgroundColor: theme.card, borderColor: theme.border, maxWidth: cardMaxWidth },
               ]}
             >
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Opções</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Progresso da leitura</Text>
 
               <Text style={[styles.label, { color: theme.textSecondary }]}>Visibilidade</Text>
               <View style={styles.radioGroup}>
@@ -957,37 +1049,178 @@ const EditBooks = ({ route }) => {
                     <RadioButton
                       value={opt}
                       status={isLearn === opt ? 'checked' : 'unchecked'}
-                      onPress={() => setIsLearn(opt)}
+                      onPress={() => {
+                        setIsLearn(opt);
+
+                        if (opt === 'lendo' && !readingStartDate) {
+                          setReadingStartDate(toApiDate(new Date()));
+                        }
+
+                        if (opt === 'lido') {
+                          const today = toApiDate(new Date());
+
+                          if (!readingStartDate) setReadingStartDate(today);
+                          if (!readingEndDate) setReadingEndDate(today);
+
+                          const pageCountNum = parseInt(String(getValues('page_count') || 0).replace(/[^\d]/g, ''), 10) || 0;
+                          if (!currentPage && pageCountNum > 0) {
+                            setCurrentPage(String(pageCountNum));
+                          }
+                        }
+
+                        if (opt === 'não lido') {
+                          setCurrentPage('');
+                          setReadingStartDate('');
+                          setReadingEndDate('');
+                        }
+                      }}
                       color={theme.primary}
                       uncheckedColor={theme.label}
                     />
                     <Text style={[styles.radioLabel, { color: theme.text }]}>
-                      {opt[0].toUpperCase() + opt.slice(1)}
+                      {opt === 'não lido' ? 'Não lido' : opt[0].toUpperCase() + opt.slice(1)}
                     </Text>
                   </View>
                 ))}
               </View>
 
               {isLearn === 'lendo' && (
-                <View style={styles.pageInputContainer}>
+                <>
+                  <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início da leitura</Text>
+                  <TouchableOpacity
+                    style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
+                    onPress={openStartDatePicker}
+                    activeOpacity={0.85}
+                  >
+                    <Icon name="calendar-month" size={18} color={theme.textSecondary} />
+                    <Text
+                      style={[
+                        styles.inputFakeText,
+                        { color: readingStartDate ? theme.text : theme.label },
+                      ]}
+                    >
+                      {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar data'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              {isLearn === 'lido' && (
+                <View style={styles.dateRow}>
+                  <View style={styles.dateCol}>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início</Text>
+                    <TouchableOpacity
+                      style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
+                      onPress={openStartDatePicker}
+                      activeOpacity={0.85}
+                    >
+                      <Icon name="calendar-month" size={18} color={theme.textSecondary} />
+                      <Text
+                        style={[
+                          styles.inputFakeText,
+                          { color: readingStartDate ? theme.text : theme.label },
+                        ]}
+                      >
+                        {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.dateCol}>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de conclusão</Text>
+                    <TouchableOpacity
+                      style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
+                      onPress={openEndDatePicker}
+                      activeOpacity={0.85}
+                    >
+                      <Icon name="event" size={18} color={theme.textSecondary} />
+                      <Text
+                        style={[
+                          styles.inputFakeText,
+                          { color: readingEndDate ? theme.text : theme.label },
+                        ]}
+                      >
+                        {readingEndDate ? formatDateBR(readingEndDate) : 'Selecionar'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {(isLearn === 'lendo' || isLearn === 'lido') && (
+                <>
+                  <Text style={[styles.fieldLabel, { color: theme.text }]}>
+                    {isLearn === 'lido' ? 'Páginas lidas / página final' : 'Página atual'}
+                  </Text>
                   <TextInput
                     style={[
                       styles.input,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder="Página atual"
+                    placeholder={isLearn === 'lido' ? 'Ex.: 320' : 'Ex.: 120'}
                     placeholderTextColor={theme.label}
                     keyboardType="numeric"
                     value={currentPage}
                     onChangeText={setCurrentPage}
                   />
-                </View>
+
+                  <Text style={[styles.fieldLabel, { color: theme.text }]}>Comentários sobre a leitura</Text>
+                  <Controller
+                    control={control}
+                    name="readingComment"
+                    defaultValue=""
+                    render={({ field: { onChange, value } }) => (
+                      <TextInput
+                        style={[
+                          styles.textArea,
+                          { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                        ]}
+                        placeholder="Escreva comentários, impressões ou observações"
+                        placeholderTextColor={theme.label}
+                        value={value ?? readingComment}
+                        onChangeText={(txt) => {
+                          setReadingComment(txt);
+                          onChange(txt);
+                        }}
+                        multiline
+                        numberOfLines={5}
+                      />
+                    )}
+                  />
+                </>
+              )}
+
+              {isLearn === 'lido' && (
+                <>
+                  <Text style={[styles.fieldLabel, { color: theme.text }]}>Resenha</Text>
+                  <Controller
+                    control={control}
+                    name="review"
+                    defaultValue=""
+                    render={({ field: { onChange, value } }) => (
+                      <TextInput
+                        style={[
+                          styles.textArea,
+                          { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
+                        ]}
+                        placeholder="Escreva sua opinião sobre o livro"
+                        placeholderTextColor={theme.label}
+                        value={value ?? review}
+                        onChangeText={(txt) => {
+                          setReview(txt);
+                          onChange(txt);
+                        }}
+                        multiline
+                        numberOfLines={5}
+                      />
+                    )}
+                  />
+                </>
               )}
 
               {renderRating()}
             </View>
 
-            {/* Ações */}
             <View style={[styles.actionsWrap, { maxWidth: cardMaxWidth }]}>
               <View style={[styles.actionsRow, isNarrow && { flexDirection: 'column' }]}>
                 <TouchableOpacity
@@ -1039,7 +1272,6 @@ const EditBooks = ({ route }) => {
 
 export default EditBooks;
 
-/* ===================== STYLES ===================== */
 const styles = StyleSheet.create({
   root: { flex: 1 },
 
@@ -1054,7 +1286,6 @@ const styles = StyleSheet.create({
 
   scroll: { padding: 16, width: '100%' },
 
-  // ✅ AdMob wrapper
   adWrap: {
     width: '100%',
     alignItems: 'center',
@@ -1103,6 +1334,8 @@ const styles = StyleSheet.create({
 
   sectionTitle: { fontSize: 14, fontWeight: '800', marginBottom: 8 },
   label: { fontSize: 12, fontWeight: '800', marginTop: 8, marginBottom: 6 },
+  fieldLabel: { fontSize: 13, fontWeight: '800', marginTop: 12, marginBottom: 6 },
+
   input: {
     borderWidth: 1,
     borderRadius: 10,
@@ -1110,8 +1343,22 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     width: '100%',
   },
+  inputFake: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  inputFakeText: {
+    fontWeight: '700',
+    fontSize: 14,
+  },
   textArea: {
-    height: 120,
+    minHeight: 120,
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -1171,10 +1418,17 @@ const styles = StyleSheet.create({
   radioItem: { flexDirection: 'row', alignItems: 'center', marginRight: 16, marginBottom: 4 },
   radioLabel: { fontSize: 13 },
 
+  dateRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 4,
+  },
+  dateCol: {
+    width: '48%',
+  },
+
   ratingContainer: { marginTop: 14 },
   stars: { flexDirection: 'row', marginTop: 6, flexWrap: 'wrap' },
-
-  pageInputContainer: { marginTop: 8 },
 
   actionsWrap: {
     width: '100%',

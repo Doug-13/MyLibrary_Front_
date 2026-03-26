@@ -13,19 +13,28 @@ import {
   ScrollView,
   RefreshControl,
   SafeAreaView,
-  Alert, // ✅ add
+  Alert,
 } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native'; // ✅ add useRoute
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { AuthContext } from '../../../context/AuthContext.js';
 import Feather from 'react-native-vector-icons/Feather';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import LottieView from 'lottie-react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-import auth from '@react-native-firebase/auth';
+
+// ✅ @react-native-firebase modular API (v22+)
+import { getApp } from '@react-native-firebase/app';
+import {
+  getAuth,
+  signInWithCredential,
+  GoogleAuthProvider,
+} from '@react-native-firebase/auth';
+
+// ✅ Auth instance — created once at module level
+const firebaseAuth = getAuth(getApp());
 
 export default function Login() {
   const navigation = useNavigation();
-  const route = useRoute(); // ✅ add
+  const route = useRoute();
   const { signIn, loading } = useContext(AuthContext);
 
   const [userMail, setUserMail] = useState('');
@@ -34,10 +43,9 @@ export default function Login() {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // ✅ evita mostrar o alert mais de uma vez
   const didShowRegisterMsg = useRef(false);
 
-  // ✅ Mostra a mensagem que veio do Register (Opção A-1) e preenche o e-mail
+  // Mostra a mensagem que veio do Register e preenche o e-mail
   useEffect(() => {
     const p = route?.params;
 
@@ -55,18 +63,9 @@ export default function Login() {
         [{ text: 'OK' }]
       );
 
-      // limpa o param para não repetir se voltar/abrir novamente
       navigation.setParams({ justRegistered: false });
     }
   }, [route?.params, navigation]);
-
-  useEffect(() => {
-    GoogleSignin.configure({
-      webClientId: '920349589094-v6t2gasjo44s877lo0mp1tm9krbldok5.apps.googleusercontent.com',
-      offlineAccess: false,
-      forceCodeForRefreshToken: false,
-    });
-  }, []);
 
   const handleSignIn = async () => {
     if (!userMail || !userPass) {
@@ -75,6 +74,7 @@ export default function Login() {
     }
 
     try {
+      // ✅ signIn comes from AuthContext, which already uses the modular API internally
       await signIn(userMail, userPass);
       setErrorMessage('');
     } catch (error) {
@@ -109,11 +109,12 @@ export default function Login() {
       const { idToken } = await GoogleSignin.getTokens();
       if (!idToken) throw new Error('Sem idToken do Google');
 
-      const googleCredential = auth.GoogleAuthProvider.credential(idToken);
-      const userCredential = await auth().signInWithCredential(googleCredential);
-      const user = userCredential.user;
+      // ✅ Modular API: GoogleAuthProvider.credential(idToken)
+      const googleCredential = GoogleAuthProvider.credential(idToken);
+      // ✅ Modular API: signInWithCredential(authInstance, credential)
+      const userCredential = await signInWithCredential(firebaseAuth, googleCredential);
 
-      console.log('=> Google sign-in OK', user.uid, user.email);
+      console.log('=> Google sign-in OK', userCredential.user.uid, userCredential.user.email);
       setErrorMessage('');
     } catch (error) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -258,8 +259,6 @@ export default function Login() {
   );
 }
 
-// 
-// const BRAND_YELLOW = '#f9f5a2ff';
 const BRAND_YELLOW = '#a1faf3ff';
 const TEXT_PRIMARY = '#111111';
 const TEXT_SECONDARY = '#555';
@@ -345,7 +344,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: BORDER,
-    backgroundColor:"#B42318",
+    backgroundColor: '#B42318',
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -369,6 +368,3 @@ const styles = StyleSheet.create({
 
   footerNote: { textAlign: 'center', color: TEXT_SECONDARY, fontSize: 12, marginTop: 18 },
 });
-
-
-

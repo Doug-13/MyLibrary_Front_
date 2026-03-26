@@ -1,4 +1,3 @@
-// components/CustomDrawerContent.js
 import React, { useState, useEffect, useContext, useMemo, useCallback } from 'react';
 import {
   View,
@@ -11,57 +10,89 @@ import {
 import { DrawerContentScrollView } from '@react-navigation/drawer';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import IconCommunity from 'react-native-vector-icons/MaterialCommunityIcons';
 import { AuthContext } from '../../context/AuthContext';
-
-// ✅ SafeArea correto (resolve “Sair” sumindo em alguns celulares com barra de gestos)
+import { ThemeContext } from '../../context/ThemeContext';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-
-// ====== Design System (MyLibrary App) ======
-const COLORS = {
-  primary: '#F3D00F',
-  secondary: '#4E8CFF',
-  bg: '#F8F9FA',
-  card: '#FFFFFF',
-  text: '#2D3436',
-  textSecondary: '#636E72',
-  label: '#B2BEC3',
-  border: '#E0E0E0',
-  error: '#DC3545',
-  success: '#28A745',
-};
+import { useDarkMode } from '../../src/hooks/useDarkMode.js'; // ✅ ajuste o caminho se necessário
+import { APP_VERSION } from '../config/appConfig.js';
 
 const RADIUS = 12;
-const ELEV = 2;
-const SP = 16;
+const ELEV   = 2;
+const SP     = 16;
+const AVATAR = 72;
 
-// ====== Atoms ======
-const MenuItem = React.memo(function MenuItem({ icon, label, onPress, active = false }) {
+// ── Cores dinâmicas baseadas no modo ─────────────────────────────────────────
+const getColors = (isDark) => ({
+  primary:       '#F3D00F',
+  secondary:     '#4E8CFF',
+  bg:            isDark ? '#121212' : '#F8F9FA',
+  card:          isDark ? '#1E1E1E' : '#FFFFFF',
+  cardAlt:       isDark ? '#2A2A2A' : '#FFFFFF',  // cards de menu
+  text:          isDark ? '#FFFFFF' : '#2D3436',
+  textSecondary: isDark ? '#B0B0B0' : '#636E72',
+  label:         isDark ? '#555555' : '#B2BEC3',
+  border:        isDark ? '#2C2C2C' : '#E0E0E0',
+  borderActive:  '#F3D00F',
+  itemActive:    isDark ? '#2C2200' : '#FFF7CC',
+  iconBg:        isDark ? '#2A2A2A' : '#F1F5F9',
+  iconBgActive:  isDark ? '#4A3A00' : '#FDE68A',
+  headerBorder:  isDark ? '#3A3208' : '#F6E68B',
+  headerBg:      '#F3D00F',
+  footerBg:      isDark ? '#1E1E1E' : '#FFFFFF',
+  footerBorder:  isDark ? '#2C2C2C' : '#E0E0E0',
+  error:         '#DC3545',
+  success:       '#28A745',
+  logoutBorder:  '#E9CC16',
+});
+
+// ── MenuItem com cores dinâmicas ──────────────────────────────────────────────
+const MenuItem = React.memo(function MenuItem({
+  icon, label, onPress, active = false, isCommunity = false, colors,
+}) {
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.9}
       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-      style={[styles.item, active && styles.itemActive]}
+      style={[
+        styles.item,
+        {
+          backgroundColor: active ? colors.itemActive  : colors.cardAlt,
+          borderColor:     active ? colors.borderActive : colors.border,
+        },
+      ]}
     >
-      <View style={[styles.itemIconWrap, active && styles.itemIconWrapActive]}>
-        <Icon name={icon} size={20} color={active ? COLORS.text : COLORS.textSecondary} />
+      <View style={[
+        styles.itemIconWrap,
+        { backgroundColor: active ? colors.iconBgActive : colors.iconBg },
+      ]}>
+        {isCommunity ? (
+          <IconCommunity name={icon} size={20} color={active ? colors.text : colors.textSecondary} />
+        ) : (
+          <Icon name={icon} size={20} color={active ? colors.text : colors.textSecondary} />
+        )}
       </View>
 
-      <Text style={[styles.itemLabel, active && styles.itemLabelActive]} numberOfLines={1}>
+      <Text style={[styles.itemLabel, { color: colors.text }]} numberOfLines={1}>
         {label}
       </Text>
 
-      <Icon name="chevron-right" size={20} color={active ? COLORS.text : '#9CA3AF'} />
+      <Icon name="chevron-right" size={20} color={active ? colors.text : colors.textSecondary} />
     </TouchableOpacity>
   );
 });
 
-// ====== Drawer ======
+// ─────────────────────────────────────────────────────────────────────────────
 const CustomDrawerContent = (props) => {
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+  const insets     = useSafeAreaInsets();
 
   const { logout, user } = useContext(AuthContext);
+  const { theme }        = useContext(ThemeContext);
+  const isDarkMode       = useDarkMode();                    // ✅
+  const colors           = useMemo(() => getColors(isDarkMode), [isDarkMode]);
+
   const [userName, setUserName] = useState('');
 
   const currentRoute = useMemo(() => {
@@ -75,11 +106,13 @@ const CustomDrawerContent = (props) => {
 
   const fotoUrl = user?.data?.foto_url;
 
-  const goHome = useCallback(() => props.navigation.navigate('HomeTabs'), [props.navigation]);
-  const goBibliotech = useCallback(() => props.navigation.navigate('Bibliotech'), [props.navigation]);
-  const goStats = useCallback(() => props.navigation.navigate('Estatisticas'), [props.navigation]);
-  const goDomain = useCallback(() => props.navigation.navigate('PublicDomainBooks'), [props.navigation]);
-  const goSett = useCallback(() => props.navigation.navigate('Settings'), [props.navigation]);
+  const goHome        = useCallback(() => props.navigation.navigate('HomeTabs'),       [props.navigation]);
+  const goBibliotech  = useCallback(() => props.navigation.navigate('Bibliotech'),     [props.navigation]);
+  const goStats       = useCallback(() => props.navigation.navigate('Estatisticas'),   [props.navigation]);
+  const goRanking     = useCallback(() => props.navigation.navigate('Ranking'),        [props.navigation]);
+  const goChallenges  = useCallback(() => props.navigation.navigate('ChallengesHome'), [props.navigation]);
+  const goCommunities = useCallback(() => props.navigation.navigate('CommunitiesHome'),[props.navigation]);
+  const goSett        = useCallback(() => props.navigation.navigate('Settings'),       [props.navigation]);
 
   const handleLogout = useCallback(() => {
     Alert.alert(
@@ -93,202 +126,249 @@ const CustomDrawerContent = (props) => {
           onPress: () => logout(() => navigation.navigate('Login')),
         },
       ],
-      { cancelable: true }
+      { cancelable: true },
     );
   }, [logout, navigation]);
 
-  // ✅ “respiro” mínimo no rodapé + safe area (barra de gestos)
   const bottomPad = Math.max(insets.bottom, 12);
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.avatarWrap}>
+    <SafeAreaView style={[styles.root, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
+
+      {/* ── HEADER ── */}
+      <View style={[styles.header, {
+        backgroundColor: colors.headerBg,
+        borderBottomColor: colors.headerBorder,
+      }]}>
+        <View style={[styles.avatarWrap, { borderColor: colors.border }]}>
           <Image
             source={fotoUrl ? { uri: fotoUrl } : require('../../assets/logo_Preto.png')}
             style={styles.avatar}
           />
-          <View style={styles.statusDot} />
+          <View style={[styles.statusDot, {
+            backgroundColor: colors.success,
+            borderColor:     colors.headerBg,
+          }]} />
         </View>
 
         <View style={{ alignItems: 'center', marginTop: 8, paddingHorizontal: SP }}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
             {userName || 'Olá!'}
           </Text>
-          <Text style={styles.caption} numberOfLines={1}>
+          <Text style={[styles.caption, { color: colors.text }]} numberOfLines={1}>
             {user?.data?.email || 'Bem-vindo(a) 👋'}
           </Text>
         </View>
       </View>
 
-      {/* ✅ Conteúdo: agora ocupa o espaço restante (evita empurrar o footer pra fora da tela) */}
+      {/* ── SCROLL ── */}
       <DrawerContentScrollView
         {...props}
-        style={{ flex: 1 }} // ✅ CRUCIAL
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: 10 }, // só um respiro leve; o footer já tem safe area
-        ]}
+        style={{ flex: 1, backgroundColor: colors.bg }}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 10 }]}
       >
+        {/* Seção Geral */}
         <View style={styles.sectionTitleWrap}>
-          <Text style={styles.sectionTitle}>Geral</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Geral</Text>
         </View>
 
         <View style={styles.itemsWrap}>
-          <MenuItem icon="home" label="Início" active={currentRoute === 'HomeTabs'} onPress={goHome} />
+          <MenuItem
+            icon="home"
+            label="Início"
+            active={currentRoute === 'HomeTabs'}
+            onPress={goHome}
+            colors={colors}
+          />
           <MenuItem
             icon="library-books"
             label="Bibliotech"
             active={currentRoute === 'Bibliotech'}
             onPress={goBibliotech}
+            colors={colors}
           />
           <MenuItem
             icon="insert-chart-outlined"
             label="Estatísticas"
             active={currentRoute === 'Estatisticas'}
             onPress={goStats}
+            colors={colors}
           />
-          {/* <MenuItem
-            icon="insert-chart-outlined"
-            label="Dominio Publico"
-            active={currentRoute === 'PublicDomainBooks'}
-            onPress={goDomain}
-          /> */}
+          <MenuItem
+            icon="leaderboard"
+            label="Ranking"
+            active={currentRoute === 'Ranking'}
+            onPress={goRanking}
+            colors={colors}
+          />
+          <MenuItem
+            icon="emoji-events"
+            label="Desafios"
+            active={
+              currentRoute === 'ChallengesHome'   ||
+              currentRoute === 'CreateChallenge'  ||
+              currentRoute === 'ChallengeDetail'  ||
+              currentRoute === 'ChallengeInvites' ||
+              currentRoute === 'NewChallengePost'
+            }
+            onPress={goChallenges}
+            colors={colors}
+          />
+        </View>
+
+        {/* Seção Comunidade */}
+        <View style={styles.sectionTitleWrap}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Comunidade</Text>
+        </View>
+
+        <View style={styles.itemsWrap}>
+          <MenuItem
+            icon="account-multiple"
+            label="Comunidades"
+            active={
+              currentRoute === 'Communities'              ||
+              currentRoute === 'CommunitiesHome'          ||
+              currentRoute === 'CommunityDetail'          ||
+              currentRoute === 'CreateCommunity'          ||
+              currentRoute === 'CommunityMembers'         ||
+              currentRoute === 'CreateCommunityPost'      ||
+              currentRoute === 'CommunityPendingRequests'
+            }
+            onPress={goCommunities}
+            isCommunity
+            colors={colors}
+          />
+        </View>
+
+        {/* Seção Outros */}
+        <View style={styles.sectionTitleWrap}>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Outros</Text>
+        </View>
+
+        <View style={styles.itemsWrap}>
           <MenuItem
             icon="settings"
             label="Configurações"
-            active={currentRoute === 'Configurações'}
+            active={currentRoute === 'Settings'}
             onPress={goSett}
+            colors={colors}
           />
         </View>
       </DrawerContentScrollView>
 
-      {/* ✅ Footer sempre visível + respeita barra de gestos */}
-      <View style={[styles.footer, { paddingBottom: 14 + bottomPad }]}>
+      {/* ── FOOTER ── */}
+      <View style={[styles.footer, {
+        paddingBottom:   14 + bottomPad,
+        backgroundColor: colors.footerBg,
+        borderTopColor:  colors.footerBorder,
+      }]}>
         <TouchableOpacity
           onPress={handleLogout}
-          style={styles.logoutBtn}
+          style={[styles.logoutBtn, { borderColor: colors.logoutBorder }]}
           activeOpacity={0.9}
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         >
-          <Icon name="logout" size={20} color={COLORS.text} />
-          <Text style={styles.logoutTxt}>Sair</Text>
+          <Icon name="logout" size={20} color={colors.text} />
+          <Text style={[styles.logoutTxt, { color: colors.text }]}>Sair</Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>Versão 2026.25.02.18</Text>
+          <Text style={[styles.version, { color: colors.label }]}>Versão {APP_VERSION}</Text>
+
+
       </View>
     </SafeAreaView>
   );
 };
 
-const AVATAR = 72;
-
+// ─────────────────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg },
+  root: { flex: 1 },
 
-  // Header
   header: {
-    alignItems: 'center',
-    paddingTop: 18,
-    paddingBottom: 14,
-    backgroundColor: COLORS.primary,
+    alignItems:      'center',
+    paddingTop:      18,
+    paddingBottom:   14,
     borderBottomWidth: 1,
-    borderBottomColor: '#F6E68B',
   },
 
   avatarWrap: {
-    width: AVATAR,
-    height: AVATAR,
+    width:        AVATAR,
+    height:       AVATAR,
     borderRadius: AVATAR / 2,
-    backgroundColor: COLORS.card,
-    borderWidth: 2,
-    borderColor: COLORS.border,
-    elevation: ELEV,
-    shadowColor: '#000',
+    backgroundColor: '#FFFFFF',
+    borderWidth:  2,
+    elevation:    ELEV,
+    shadowColor:  '#000',
     shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    position: 'relative',
+    shadowRadius:  8,
+    shadowOffset:  { width: 0, height: 4 },
+    position:     'relative',
   },
-  avatar: { width: '100%', height: '100%', borderRadius: AVATAR / 2, resizeMode: 'cover' },
+  avatar: {
+    width:        '100%',
+    height:       '100%',
+    borderRadius: AVATAR / 2,
+    resizeMode:   'cover',
+  },
   statusDot: {
-    position: 'absolute',
-    bottom: -2,
-    right: -2,
-    width: 16,
-    height: 16,
+    position:     'absolute',
+    bottom:       -2,
+    right:        -2,
+    width:        16,
+    height:       16,
     borderRadius: 8,
-    backgroundColor: COLORS.success,
-    borderWidth: 2,
-    borderColor: COLORS.primary,
+    borderWidth:  2,
   },
 
-  name: { marginTop: 8, fontSize: 16, fontWeight: '800', color: COLORS.text },
-  caption: { fontSize: 18, color: COLORS.text },
+  name:    { marginTop: 8, fontSize: 16, fontWeight: '800' },
+  caption: { fontSize: 13 },
 
-  // Conteúdo
-  scrollContent: { paddingTop: 8 },
+  scrollContent:    { paddingTop: 8 },
   sectionTitleWrap: { paddingHorizontal: SP, paddingVertical: 8 },
-  sectionTitle: { color: COLORS.textSecondary, fontWeight: '800', fontSize: 12, letterSpacing: 0.4 },
+  sectionTitle:     { fontWeight: '800', fontSize: 12, letterSpacing: 0.4 },
 
   itemsWrap: { paddingHorizontal: 12, paddingBottom: 8, gap: 8 },
 
   item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    paddingVertical: 12,
+    flexDirection:  'row',
+    alignItems:     'center',
+    gap:            12,
+    borderWidth:    1,
+    paddingVertical:   12,
     paddingHorizontal: 12,
-    borderRadius: RADIUS,
-    elevation: ELEV,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-  },
-  itemActive: {
-    backgroundColor: '#FFF7CC',
-    borderColor: COLORS.primary,
+    borderRadius:   RADIUS,
+    elevation:      ELEV,
+    shadowColor:    '#000',
+    shadowOpacity:  0.05,
+    shadowRadius:   6,
+    shadowOffset:   { width: 0, height: 2 },
   },
   itemIconWrap: {
-    width: 34,
-    height: 34,
+    width:        34,
+    height:       34,
     borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
+    alignItems:   'center',
     justifyContent: 'center',
   },
-  itemIconWrapActive: {
-    backgroundColor: '#FDE68A',
-  },
-  itemLabel: { flex: 1, color: COLORS.text, fontWeight: '700' },
-  itemLabelActive: { color: COLORS.text },
+  itemLabel: { flex: 1, fontWeight: '700' },
 
-  // Footer
   footer: {
-    paddingTop: 14,
+    paddingTop:       14,
     paddingHorizontal: SP,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    backgroundColor: COLORS.card,
+    borderTopWidth:   1,
   },
   logoutBtn: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: COLORS.primary,
-    borderColor: '#E9CC16',
-    borderWidth: 1,
+    alignItems:    'center',
+    gap:           10,
+    backgroundColor: '#F3D00F',
+    borderWidth:   1,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: RADIUS,
+    paddingVertical:   10,
+    borderRadius:  RADIUS,
   },
-  logoutTxt: { color: COLORS.text, fontWeight: '800' },
-  version: { marginTop: 8, fontSize: 11, color: COLORS.label, textAlign: 'center' },
+  logoutTxt: { fontWeight: '800' },
+  version:   { marginTop: 8, fontSize: 11, textAlign: 'center' },
 });
 
 export default CustomDrawerContent;

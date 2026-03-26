@@ -35,6 +35,9 @@ import { API_BASE_URL } from '../../config/api.js';
 import { pick, types, keepLocalCopy, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
 import { viewDocument } from '@react-native-documents/viewer';
 
+// ✅ Date picker Android
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+
 // ✅ Firebase Storage
 import storage from '@react-native-firebase/storage';
 
@@ -266,6 +269,55 @@ const sanitizeFileName = (name) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// ✅ data BR para exibição
+const formatDateBR = (date) => {
+  if (!date) return '';
+  try {
+    return new Intl.DateTimeFormat('pt-BR').format(date instanceof Date ? date : new Date(date));
+  } catch {
+    const d = date instanceof Date ? date : new Date(date);
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    return `${day}/${month}/${year}`;
+  }
+};
+
+// ✅ aceita yyyy-mm-dd e dd/mm/yyyy
+const parseDateInputToDate = (value) => {
+  if (!value) return new Date();
+
+  if (value instanceof Date) return value;
+
+  const str = String(value).trim();
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [year, month, day] = str.split('-').map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+    const [day, month, year] = str.split('/').map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+};
+
+// ✅ envia para API em formato seguro yyyy-mm-dd
+const toApiDate = (date) => {
+  if (!date) return undefined;
+  const d = date instanceof Date ? date : parseDateInputToDate(date);
+  if (Number.isNaN(d.getTime())) return undefined;
+
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
 // ✅ aguarda app ficar ativo (evita Activity null)
 async function waitAppActive() {
   if (AppState.currentState === 'active') return;
@@ -279,7 +331,7 @@ async function waitAppActive() {
   });
 }
 
-// ✅ aguarda terminar transições/animações (evita abrir picker durante dismiss)
+// ✅ aguarda terminar transições/animações
 async function waitInteractions() {
   await new Promise((resolve) => InteractionManager.runAfterInteractions(resolve));
   await new Promise((r) => setTimeout(r, 120));
@@ -300,7 +352,7 @@ const AdMid = React.memo(function AdMid({ unitId, styles }) {
   );
 });
 
-// ✅ AdMob Banner fixo (rodapé) — opcional
+// ✅ AdMob Banner fixo (rodapé)
 const AdFooter = React.memo(function AdFooter({ unitId, styles }) {
   return (
     <View style={styles.adFooter}>
@@ -342,7 +394,7 @@ export default function AddBooks() {
   // ✅ AdMob
   const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
   const [showAdMid] = useState(true);
-  const [showAdFooter] = useState(false); // se quiser rodapé fixo, mude para true
+  const [showAdFooter] = useState(false);
   const adFooterHeight = showAdFooter ? 60 : 0;
 
   const coverHeight = useMemo(() => {
@@ -356,7 +408,13 @@ export default function AddBooks() {
   );
 
   const { control, handleSubmit, setValue, getValues, reset } = useForm({
-    defaultValues: { shelf: '', bookType: '', notes: '' },
+    defaultValues: {
+      shelf: '',
+      bookType: '',
+      notes: '',
+      readingComment: '',
+      review: '',
+    },
   });
 
   const [bookDetails, setBookDetails] = useState(null);
@@ -381,6 +439,11 @@ export default function AddBooks() {
   const [rating, setRating] = useState(0);
   const [currentPage, setCurrentPage] = useState('');
 
+  const [readingStartDate, setReadingStartDate] = useState('');
+  const [readingEndDate, setReadingEndDate] = useState('');
+  const [readingComment, setReadingComment] = useState('');
+  const [review, setReview] = useState('');
+
   const [apiAverageRating, setApiAverageRating] = useState(null);
   const [apiRatingsCount, setApiRatingsCount] = useState(0);
 
@@ -394,7 +457,7 @@ export default function AddBooks() {
   const [savingMsg, setSavingMsg] = useState('Salvando…');
   const [isSaving, setIsSaving] = useState(false);
 
-  // ✅ trava para não abrir picker 2x e evitar Activity null
+  // ✅ trava para não abrir picker 2x
   const [isPickingPdf, setIsPickingPdf] = useState(false);
 
   const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
@@ -436,9 +499,6 @@ export default function AddBooks() {
       setLoadingDetails(false);
 
       setImage('');
-      setShelves([]);
-      setShelvesLoading(false);
-      setShelvesError(null);
 
       setShelfMode('select');
       setSelectedShelf('');
@@ -455,6 +515,11 @@ export default function AddBooks() {
       setRating(0);
       setCurrentPage('');
 
+      setReadingStartDate('');
+      setReadingEndDate('');
+      setReadingComment('');
+      setReview('');
+
       setApiAverageRating(null);
       setApiRatingsCount(0);
 
@@ -463,6 +528,8 @@ export default function AddBooks() {
 
       setNotes('');
       setValue('notes', '');
+      setValue('readingComment', '');
+      setValue('review', '');
 
       setSavingMsg('Salvando…');
       setIsSaving(false);
@@ -471,7 +538,7 @@ export default function AddBooks() {
     return unsub;
   }, [navigation, reset, setValue]);
 
-  // ✅ Picker seguro (evita "Current activity is null")
+  // ✅ Picker seguro
   const handlePickPdf = useCallback(async () => {
     if (isSaving || isPickingPdf) return;
 
@@ -479,7 +546,6 @@ export default function AddBooks() {
       setIsPickingPdf(true);
       Keyboard.dismiss();
 
-      // garante tela focada e app ativo
       if (!isFocusedRef.current) return;
       await waitAppActive();
       await waitInteractions();
@@ -495,7 +561,6 @@ export default function AddBooks() {
 
       const name = sanitizeFileName(file.name || 'livro.pdf');
 
-      // mantém uma cópia local que o app pode ler depois (principalmente Android)
       const [copy] = await keepLocalCopy({
         destination: 'documentDirectory',
         files: [{ uri: file.uri, fileName: name }],
@@ -516,7 +581,6 @@ export default function AddBooks() {
         storagePath: null,
       });
 
-      // joga o alert pro próximo tick pra não conflitar com UI nativa
       setTimeout(() => Alert.alert('PDF selecionado', name), 0);
     } catch (err) {
       if (isErrorWithCode(err)) {
@@ -551,6 +615,36 @@ export default function AddBooks() {
     }
   }, [pdfFile]);
 
+  const openStartDatePicker = useCallback(() => {
+    Keyboard.dismiss();
+
+    DateTimePickerAndroid.open({
+      value: parseDateInputToDate(readingStartDate),
+      mode: 'date',
+      is24Hour: true,
+      onChange: (_, selectedDate) => {
+        if (selectedDate) {
+          setReadingStartDate(toApiDate(selectedDate));
+        }
+      },
+    });
+  }, [readingStartDate]);
+
+  const openEndDatePicker = useCallback(() => {
+    Keyboard.dismiss();
+
+    DateTimePickerAndroid.open({
+      value: parseDateInputToDate(readingEndDate),
+      mode: 'date',
+      is24Hour: true,
+      onChange: (_, selectedDate) => {
+        if (selectedDate) {
+          setReadingEndDate(toApiDate(selectedDate));
+        }
+      },
+    });
+  }, [readingEndDate]);
+
   const stripFileScheme = (uri) => {
     if (!uri) return '';
     return uri.startsWith('file://') ? uri.replace('file://', '') : uri;
@@ -579,7 +673,6 @@ export default function AddBooks() {
       const key = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
       const path = `users/${userMongoId}/books_pdfs/${key}_${safeName}`;
 
-      // Use SEMPRE localUri (keepLocalCopy)
       const uri = fileObj.localUri || fileObj.uri;
       const localPath = stripFileScheme(uri);
 
@@ -588,7 +681,6 @@ export default function AddBooks() {
 
       const ref = storage().ref(path);
 
-      // putFile + progresso
       const task = ref.putFile(localPath, {
         contentType: 'application/pdf',
       });
@@ -642,6 +734,19 @@ export default function AddBooks() {
             return 'não lido';
         }
       };
+
+      const currentPageNum = digitsToInt(currentPage);
+      const pageCountFromApi = digitsToInt(bookDetails?.volumeInfo?.pageCount || 0);
+
+      if ((statusUi === 'Lendo' || statusUi === 'Lido') && pageCountFromApi > 0 && currentPageNum > pageCountFromApi) {
+        Alert.alert('Atenção', 'A página atual não pode ser maior que o total de páginas do livro.');
+        return;
+      }
+
+      if (statusUi === 'Lido' && pageCountFromApi > 0 && currentPageNum === 0) {
+        Alert.alert('Atenção', 'Informe a página final do livro.');
+        return;
+      }
 
       let pdfPayload = null;
       if (bookFormat === 'pdf') {
@@ -711,6 +816,8 @@ export default function AddBooks() {
         bookDetails?.openLibrary?.workPath || bookDetails?.openLibrary?.rawWork ? 'openlibrary' : 'google_books';
 
       const notesFromForm = String(getValues('notes') || notes || '').trim();
+      const readingCommentFromForm = String(getValues('readingComment') || readingComment || '').trim();
+      const reviewFromForm = String(getValues('review') || review || '').trim();
 
       const payloadBase = {
         title: title || 'Título Desconhecido',
@@ -732,10 +839,15 @@ export default function AddBooks() {
         api_average_rating: undefined,
         api_ratings_count: undefined,
 
-        book_format: bookFormat, // 'physical' | 'pdf'
+        book_format: bookFormat,
         ...(pdfPayload || {}),
 
         notes: notesFromForm || undefined,
+        readingComment: readingCommentFromForm || undefined,
+        review: reviewFromForm || undefined,
+        readingStartDate: readingStartDate ? toApiDate(readingStartDate) : undefined,
+        readingEndDate:
+          statusUi === 'Lido' && readingEndDate ? toApiDate(readingEndDate) : undefined,
 
         source: {
           provider,
@@ -753,9 +865,12 @@ export default function AddBooks() {
       const ratingNum = digitsToInt(rating);
       if (ratingNum >= 1) payloadBase.rating = ratingNum;
 
-      const currentPageNum = digitsToInt(currentPage);
-      if (statusUi === 'Lendo' && currentPageNum > 0) {
+      if ((statusUi === 'Lendo' || statusUi === 'Lido') && currentPageNum > 0) {
         payloadBase.currentPage = pageCount > 0 ? Math.min(currentPageNum, pageCount) : currentPageNum;
+      }
+
+      if (statusUi === 'Lido' && pageCount > 0 && !payloadBase.currentPage) {
+        payloadBase.currentPage = pageCount;
       }
 
       console.log(payloadBase);
@@ -818,6 +933,10 @@ export default function AddBooks() {
     navigation,
     userMongoId,
     notes,
+    readingStartDate,
+    readingEndDate,
+    readingComment,
+    review,
   ]);
 
   useFocusEffect(
@@ -914,59 +1033,88 @@ export default function AddBooks() {
     };
   }, [rawParam, route.params?.apiRating, route.params?.apiRatingsCount, setValue]);
 
-  useEffect(() => {
-    const normalizeShelf = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
 
-    const pickList = (data) => {
-      if (Array.isArray(data)) return data;
-      if (Array.isArray(data?.shelves)) return data.shelves;
-      if (Array.isArray(data?.data)) return data.data;
-      if (Array.isArray(data?.result)) return data.result;
-      return [];
-    };
+      const normalizeShelf = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 
-    const fetchShelves = async () => {
-      if (!userMongoId) {
-        setShelves([]);
-        return;
-      }
+      const pickList = (data) => {
+        if (Array.isArray(data)) return data;
+        if (Array.isArray(data?.shelves)) return data.shelves;
+        if (Array.isArray(data?.data)) return data.data;
+        if (Array.isArray(data?.result)) return data.result;
+        return [];
+      };
 
-      setShelvesLoading(true);
-      setShelvesError(null);
-
-      try {
-        const url = `${API_BASE_URL}/books/${userMongoId}/shelves`;
-        const res = await fetch(url);
-        const txt = await res.text();
-
-        if (!res.ok) {
+      const fetchShelves = async () => {
+        if (!userMongoId) {
+          if (!isActive) return;
           setShelves([]);
-          setShelvesError(`Erro ao carregar prateleiras (${res.status})`);
+          setSelectedShelf('');
           return;
         }
 
-        const data = safeJsonParse(txt);
-        const list = pickList(data);
+        if (!isActive) return;
+        setShelvesLoading(true);
+        setShelvesError(null);
 
-        const normalized = list
-          .map(normalizeShelf)
-          .filter(Boolean)
-          .filter((s, i, arr) => arr.findIndex((x) => x.toLowerCase() === s.toLowerCase()) === i)
-          .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        try {
+          const url = `${API_BASE_URL}/books/${userMongoId}/shelves`;
+          const res = await fetch(url);
+          const txt = await res.text();
 
-        setShelves(normalized);
+          if (!isActive) return;
 
-        if (normalized.length === 0) setShelfMode('create');
-      } catch (e) {
-        setShelves([]);
-        setShelvesError('Falha ao carregar prateleiras');
-      } finally {
-        setShelvesLoading(false);
-      }
-    };
+          if (!res.ok) {
+            setShelves([]);
+            setSelectedShelf('');
+            setShelvesError(`Erro ao carregar prateleiras (${res.status})`);
+            return;
+          }
 
-    fetchShelves();
-  }, [userMongoId]);
+          const data = safeJsonParse(txt);
+          const list = pickList(data);
+
+          const normalized = list
+            .map(normalizeShelf)
+            .filter(Boolean)
+            .filter((s, i, arr) => arr.findIndex((x) => x.toLowerCase() === s.toLowerCase()) === i)
+            .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+          setShelves(normalized);
+
+          if (normalized.length === 0) {
+            setShelfMode('create');
+            setSelectedShelf('');
+            setValue('shelf', '');
+          } else {
+            setShelfMode('select');
+
+            setSelectedShelf((prev) => {
+              const exists = normalized.some((s) => s === prev);
+              const nextShelf = exists ? prev : normalized[0];
+              setValue('shelf', nextShelf);
+              return nextShelf;
+            });
+          }
+        } catch (e) {
+          if (!isActive) return;
+          setShelves([]);
+          setSelectedShelf('');
+          setShelvesError('Falha ao carregar prateleiras');
+        } finally {
+          if (isActive) setShelvesLoading(false);
+        }
+      };
+
+      fetchShelves();
+
+      return () => {
+        isActive = false;
+      };
+    }, [userMongoId, setValue])
+  );
 
   const vi = bookDetails?.volumeInfo || {};
   const title = String(vi.title || '').trim();
@@ -1227,7 +1375,7 @@ export default function AddBooks() {
               </TouchableOpacity>
             </View>
 
-            <Text style 도움이={styles.smallMuted}>
+            <Text style={styles.smallMuted}>
               {bookFormat === 'pdf' ? 'Você poderá anexar um PDF para leitura.' : 'Registro do livro físico (sem arquivo).'}
             </Text>
           </View>
@@ -1391,7 +1539,7 @@ export default function AddBooks() {
             {shelvesLoading && (
               <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <ActivityIndicator color={styles.secondary.color} />
-                <Text style={styles.smallMuted}>Carregando prateleiras…</Text>
+                <Text style={styles.smallMuted}>Carregando estante/prateleiras…</Text>
               </View>
             )}
 
@@ -1399,14 +1547,14 @@ export default function AddBooks() {
 
             {!shelvesLoading && shelfMode === 'select' && shelves.length === 0 && (
               <View style={{ marginTop: 10 }}>
-                <Text style={styles.smallMuted}>Você ainda não tem prateleiras cadastradas.</Text>
+                <Text style={styles.smallMuted}>Você ainda não tem estantes cadastradas.</Text>
                 <TouchableOpacity
                   style={[styles.btn, styles.secondaryBtn]}
                   onPress={() => setShelfMode('create')}
                   activeOpacity={0.85}
                 >
                   <Icon name="add" size={18} color={styles.text.color} />
-                  <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>Criar prateleira</Text>
+                  <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>Criar estante/prateleira</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1423,7 +1571,7 @@ export default function AddBooks() {
                         selectedValue={selectedShelf ?? ''}
                         enabled={!shelvesLoading && shelves.length > 0}
                         mode={Platform.OS === 'android' ? 'dropdown' : undefined}
-                        prompt="Selecione uma prateleira"
+                        prompt="Selecione uma estante/prateleira"
                         onValueChange={(val) => {
                           setSelectedShelf(val);
                           onChange(val);
@@ -1431,7 +1579,7 @@ export default function AddBooks() {
                         style={styles.pickerStyle}
                         dropdownIconColor={styles.text.color}
                       >
-                        <Picker.Item label="Selecione uma prateleira" value="" />
+                        <Picker.Item label="Selecione uma estante/prateleira" value="" />
                         {shelves.map((s) => (
                           <Picker.Item key={s} label={s} value={s} />
                         ))}
@@ -1441,7 +1589,7 @@ export default function AddBooks() {
                     <View style={{ marginTop: 10 }}>
                       <TextInput
                         style={styles.input}
-                        placeholder="Nome da nova prateleira (ex.: Favoritos)"
+                        placeholder="Nome da nova estante/prateleira (ex.: Favoritos)"
                         value={newShelfName}
                         onChangeText={(txt) => {
                           setNewShelfName(txt);
@@ -1466,7 +1614,6 @@ export default function AddBooks() {
               )}
             />
           </View>
-
 
           {/* ✅ AdMob (meio) */}
           {showAdMid && !isSaving && <AdMid unitId={adUnitId} styles={styles} />}
@@ -1527,7 +1674,25 @@ export default function AddBooks() {
             <RadioButton.Group
               onValueChange={(val) => {
                 setStatusUi(val);
-                if (val === 'Não lido') setCurrentPage('');
+
+                if (val === 'Não lido') {
+                  setCurrentPage('');
+                  setReadingStartDate('');
+                  setReadingEndDate('');
+                }
+
+                if (val === 'Lendo' && !readingStartDate) {
+                  const today = new Date().toISOString().split('T')[0];
+                  setReadingStartDate(today);
+                }
+
+                if (val === 'Lido') {
+                  const today = new Date().toISOString().split('T')[0];
+
+                  if (!readingStartDate) setReadingStartDate(today);
+                  if (!readingEndDate) setReadingEndDate(today);
+                  if (!currentPage && pageCount > 0) setCurrentPage(String(pageCount));
+                }
               }}
               value={statusUi}
             >
@@ -1542,14 +1707,126 @@ export default function AddBooks() {
             </RadioButton.Group>
 
             {statusUi === 'Lendo' && (
-              <TextInput
-                style={[styles.input, { marginTop: 6 }]}
-                placeholder="Página atual"
-                keyboardType="numeric"
-                value={currentPage}
-                onChangeText={setCurrentPage}
-                placeholderTextColor={styles.label.color}
-              />
+              <>
+                <Text style={styles.fieldLabel}>Data de início da leitura</Text>
+                <TouchableOpacity
+                  style={styles.inputFake}
+                  onPress={openStartDatePicker}
+                  activeOpacity={0.85}
+                >
+                  <Icon name="calendar-month" size={18} color={styles.textSecondary.color} />
+                  <Text
+                    style={[
+                      styles.inputFakeText,
+                      !readingStartDate && { color: styles.label.color },
+                    ]}
+                  >
+                    {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar data'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {statusUi === 'Lido' && (
+              <View style={styles.dateRow}>
+                <View style={styles.dateCol}>
+                  <Text style={styles.fieldLabel}>Data de início</Text>
+                  <TouchableOpacity
+                    style={styles.inputFake}
+                    onPress={openStartDatePicker}
+                    activeOpacity={0.85}
+                  >
+                    <Icon name="calendar-month" size={18} color={styles.textSecondary.color} />
+                    <Text
+                      style={[
+                        styles.inputFakeText,
+                        !readingStartDate && { color: styles.label.color },
+                      ]}
+                    >
+                      {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.dateCol}>
+                  <Text style={styles.fieldLabel}>Data de conclusão</Text>
+                  <TouchableOpacity
+                    style={styles.inputFake}
+                    onPress={openEndDatePicker}
+                    activeOpacity={0.85}
+                  >
+                    <Icon name="event" size={18} color={styles.textSecondary.color} />
+                    <Text
+                      style={[
+                        styles.inputFakeText,
+                        !readingEndDate && { color: styles.label.color },
+                      ]}
+                    >
+                      {readingEndDate ? formatDateBR(readingEndDate) : 'Selecionar'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {(statusUi === 'Lendo' || statusUi === 'Lido') && (
+              <>
+                <Text style={styles.fieldLabel}>
+                  {statusUi === 'Lido' ? 'Páginas lidas / página final' : 'Página atual'}
+                </Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder={statusUi === 'Lido' ? 'Ex.: 320' : 'Ex.: 120'}
+                  keyboardType="numeric"
+                  value={currentPage}
+                  onChangeText={setCurrentPage}
+                  placeholderTextColor={styles.label.color}
+                />
+
+                <Text style={styles.fieldLabel}>Comentários sobre a leitura</Text>
+                <Controller
+                  control={control}
+                  name="readingComment"
+                  render={({ field: { onChange, value } }) => (
+                    <TextInput
+                      style={[styles.input, styles.textArea]}
+                      placeholder="Escreva comentários, impressões ou observações"
+                      value={value ?? readingComment}
+                      onChangeText={(txt) => {
+                        setReadingComment(txt);
+                        onChange(txt);
+                      }}
+                      placeholderTextColor={styles.label.color}
+                      multiline
+                      textAlignVertical="top"
+                    />
+                  )}
+                />
+              </>
+            )}
+
+            {statusUi === 'Lido' && (
+              <>
+                <Text style={styles.fieldLabel}>Resenha</Text>
+                <Controller
+                  control={control}
+                  name="review"
+                  render={({ field: { onChange, value } }) => (
+                    <TextInput
+                      style={[styles.input, styles.textArea]}
+                      placeholder="Escreva sua opinião sobre o livro"
+                      value={value ?? review}
+                      onChangeText={(txt) => {
+                        setReview(txt);
+                        onChange(txt);
+                      }}
+                      placeholderTextColor={styles.label.color}
+                      multiline
+                      textAlignVertical="top"
+                    />
+                  )}
+                />
+              </>
             )}
 
             <Text style={[styles.labelText, { marginTop: 10 }]}>Avaliação</Text>
@@ -1600,7 +1877,7 @@ export default function AddBooks() {
         </View>
       )}
 
-      {/* ✅ AdMob (rodapé fixo) — opcional */}
+      {/* ✅ AdMob (rodapé fixo) */}
       {showAdFooter && !isSaving && <AdFooter unitId={adUnitId} styles={styles} />}
     </SafeAreaView>
   );
@@ -1772,6 +2049,25 @@ function makeStyles(theme, isDark, insets, coverHeight) {
       fontWeight: '700',
     },
 
+    inputFake: {
+      marginTop: 10,
+      borderWidth: 1,
+      borderColor: border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 14,
+      backgroundColor: card,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+
+    inputFakeText: {
+      color: text,
+      fontWeight: '700',
+      fontSize: 14,
+    },
+
     textArea: {
       minHeight: 120,
       lineHeight: 18,
@@ -1860,6 +2156,23 @@ function makeStyles(theme, isDark, insets, coverHeight) {
       backgroundColor: bg,
       borderTopWidth: 1,
       borderTopColor: border,
+    },
+    fieldLabel: {
+      marginTop: 12,
+      marginBottom: 6,
+      color: text,
+      fontWeight: '800',
+      fontSize: 13,
+    },
+
+    dateRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 4,
+    },
+
+    dateCol: {
+      width: '48%',
     },
   });
 }

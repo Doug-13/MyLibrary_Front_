@@ -11,15 +11,29 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
-import auth from '@react-native-firebase/auth';
-import { API_BASE_URL } from '../src/config/api';
 
+// ✅ @react-native-firebase modular API (v22+)
+import { getApp } from '@react-native-firebase/app';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInWithCredential,
+  signOut,
+  GoogleAuthProvider,
+} from '@react-native-firebase/auth';
+
+import { API_BASE_URL } from '../src/config/api';
 import { registerPushToken } from '../src/service/push/registerPush';
 
 // ========= Axios base =========
 axios.defaults.baseURL = API_BASE_URL;
 axios.defaults.headers.common['Accept'] = 'application/json';
 axios.defaults.headers.post['Content-Type'] = 'application/json';
+
+// ✅ Firebase Auth instance — created once at module level
+const firebaseAuth = getAuth(getApp());
 
 // ========= Contexto =========
 export const AuthContext = createContext({});
@@ -74,39 +88,30 @@ function safeJsonParse(str, fallback) {
 export function AuthProvider({ children }) {
   const [signed, setSigned] = useState(false);
 
-  // ✅ Separação correta:
   // booting = só o bootstrap inicial do app (1ª execução do onAuthStateChanged)
-  // busy = ações do usuário (login/logout/google etc.)
+  // busy    = ações do usuário (login/logout/google etc.)
   const [booting, setBooting] = useState(true);
   const [busy, setBusy] = useState(false);
 
-  // evita "finalizar boot" múltiplas vezes
   const didBootRef = useRef(false);
-
-  // ✅ lock para impedir navegação automática/efeitos em momentos críticos
   const authLockRef = useRef(false);
-
-  // evita escrever userToken repetidamente
   const lastTokenUidRef = useRef('');
 
-  // cache em memória do último persistLocalPrefs (evita multiSet redundante)
   const prefsLastSavedRef = useRef({
     theme: null,
     language: null,
     visibilidade_biblioteca: null,
-    notifications: null, // string
+    notifications: null,
   });
 
-  // cooldown quando AppState volta "active" (evita refetch spam)
   const lastActiveSyncAtRef = useRef(0);
   const ACTIVE_SYNC_TTL_MS = 5 * 60 * 1000; // 5 min
 
-  // ✅ Push: guardar unsubscribe do onTokenRefresh para não duplicar listeners
   const pushUnsubRef = useRef(null);
 
   // ======== ESTADO =========
-  const [userId, setUserId] = useState(''); // Firebase UID
-  const [userMongoId, setUserMongoId] = useState(''); // _id Mongo
+  const [userId, setUserId] = useState('');
+  const [userMongoId, setUserMongoId] = useState('');
 
   const [nome_completo, setNomeCompleto] = useState('');
   const [primeiro_nome, setPrimeiroNome] = useState('');
@@ -142,11 +147,7 @@ export function AuthProvider({ children }) {
   const [recommendationsCachedAt, setRecommendationsCachedAt] = useState('');
 
   const recoInFlightRef = useRef(false);
-  const recoCacheRef = useRef({
-    items: [],
-    cachedAt: '',
-    profile: null,
-  });
+  const recoCacheRef = useRef({ items: [], cachedAt: '', profile: null });
 
   // ======== USER SYNC =========
   const userInFlightRef = useRef(false);
@@ -181,20 +182,12 @@ export function AuthProvider({ children }) {
 
       if (prefs.theme !== undefined) {
         const v = String(prefs.theme);
-        if (cache.theme !== v) {
-          cache.theme = v;
-          ops.push(['settings.theme', v]);
-        }
+        if (cache.theme !== v) { cache.theme = v; ops.push(['settings.theme', v]); }
       }
-
       if (prefs.language !== undefined) {
         const v = String(prefs.language);
-        if (cache.language !== v) {
-          cache.language = v;
-          ops.push(['settings.language', v]);
-        }
+        if (cache.language !== v) { cache.language = v; ops.push(['settings.language', v]); }
       }
-
       if (prefs.visibilidade_biblioteca !== undefined) {
         const v = String(prefs.visibilidade_biblioteca);
         if (cache.visibilidade_biblioteca !== v) {
@@ -202,13 +195,9 @@ export function AuthProvider({ children }) {
           ops.push(['settings.libraryVisibility', v]);
         }
       }
-
       if (prefs.notifications !== undefined) {
         const v = JSON.stringify(prefs.notifications);
-        if (cache.notifications !== v) {
-          cache.notifications = v;
-          ops.push(['settings.notifications', v]);
-        }
+        if (cache.notifications !== v) { cache.notifications = v; ops.push(['settings.notifications', v]); }
       }
 
       if (!ops.length) return;
@@ -237,17 +226,14 @@ export function AuthProvider({ children }) {
           setTheme(map['settings.theme']);
           prefsLastSavedRef.current.theme = map['settings.theme'];
         }
-
         if (map['settings.language']) {
           setLanguage(map['settings.language']);
           prefsLastSavedRef.current.language = map['settings.language'];
         }
-
         if (map['settings.libraryVisibility']) {
           setVisibilidadeBiblioteca(map['settings.libraryVisibility']);
           prefsLastSavedRef.current.visibilidade_biblioteca = map['settings.libraryVisibility'];
         }
-
         if (map['settings.notifications']) {
           prefsLastSavedRef.current.notifications = map['settings.notifications'];
           const parsed = safeJsonParse(map['settings.notifications'], null);
@@ -259,10 +245,7 @@ export function AuthProvider({ children }) {
         console.log('[AuthContext] bootstrapLocalPrefs erro:', e?.message);
       }
     })();
-
-    return () => {
-      mounted = false;
-    };
+    return () => { mounted = false; };
   }, []);
 
   const applyUserToState = useCallback((u) => {
@@ -282,29 +265,17 @@ export function AuthProvider({ children }) {
     setTheme(u.theme || 'system');
     setLanguage(u.language || 'pt-BR');
     setNotifications(
-      u.notifications || {
-        push: true,
-        email: false,
-        loanRequests: true,
-        returns: true,
-        friends: true,
-      }
+      u.notifications || { push: true, email: false, loanRequests: true, returns: true, friends: true }
     );
     setSobreMim(u.sobremim || '');
   }, []);
 
   const clearState = useCallback(async () => {
-    try {
-      await AsyncStorage.multiRemove(['userToken']);
-    } catch {}
+    try { await AsyncStorage.multiRemove(['userToken']); } catch { }
 
-    // ✅ limpa listener do token refresh ao deslogar
     try {
-      if (pushUnsubRef.current) {
-        pushUnsubRef.current();
-        pushUnsubRef.current = null;
-      }
-    } catch {}
+      if (pushUnsubRef.current) { pushUnsubRef.current(); pushUnsubRef.current = null; }
+    } catch { }
 
     setSigned(false);
     setUserId('');
@@ -326,7 +297,6 @@ export function AuthProvider({ children }) {
     setLanguage('pt-BR');
     setNotifications({ push: true, email: false, loanRequests: true, returns: true, friends: true });
 
-    // recomendações
     setRecommendationsLoading(false);
     setRecommendationsError('');
     setRecommendationsProfile(null);
@@ -335,20 +305,10 @@ export function AuthProvider({ children }) {
     recoInFlightRef.current = false;
     recoCacheRef.current = { items: [], cachedAt: '', profile: null };
 
-    // cache user sync
     userInFlightRef.current = false;
     userLastFetchedAtRef.current = 0;
-
-    // caches de escrita
     lastTokenUidRef.current = '';
-    prefsLastSavedRef.current = {
-      theme: null,
-      language: null,
-      visibilidade_biblioteca: null,
-      notifications: null,
-    };
-
-    // cooldown
+    prefsLastSavedRef.current = { theme: null, language: null, visibilidade_biblioteca: null, notifications: null };
     lastActiveSyncAtRef.current = 0;
   }, []);
 
@@ -393,12 +353,8 @@ export function AuthProvider({ children }) {
         if (fotoNow && fotoNow !== existing.foto_perfil) changes.foto_perfil = fotoNow;
 
         if (Object.keys(changes).length > 0) {
-          try {
-            return await patchUser(existing._id, changes);
-          } catch (e) {
-            console.log('[AuthContext] patchUser sync google erro:', e?.message);
-            return existing;
-          }
+          try { return await patchUser(existing._id, changes); }
+          catch (e) { console.log('[AuthContext] patchUser sync google erro:', e?.message); return existing; }
         }
         return existing;
       }
@@ -437,16 +393,13 @@ export function AuthProvider({ children }) {
 
   // ======== LISTENER de Autenticação =========
   useEffect(() => {
-    const unsubscribe = auth().onAuthStateChanged(async (firebaseUser) => {
-      console.log('[AuthContext] onAuthStateChanged →', !!firebaseUser, firebaseUser?.uid);
+    // ✅ Modular API: onAuthStateChanged(authInstance, callback)
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (firebaseUser) => {
+      console.log('[AuthContext] 🔥 onAuthStateChanged FIRED →', !!firebaseUser, firebaseUser?.uid);
 
-      // se auth está travado, ignora mudança (mas finaliza boot se for a 1ª vez)
       if (authLockRef.current) {
         console.log('[AuthContext] ⚠️ Auth travado - ignorando onAuthStateChanged');
-        if (!didBootRef.current) {
-          didBootRef.current = true;
-          setBooting(false);
-        }
+        if (!didBootRef.current) { didBootRef.current = true; setBooting(false); }
         return;
       }
 
@@ -460,7 +413,6 @@ export function AuthProvider({ children }) {
         if (!uid) throw new Error('UID vazio após autenticação.');
         setUserId(uid);
 
-        // grava token local apenas se mudou
         if (lastTokenUidRef.current !== uid) {
           lastTokenUidRef.current = uid;
           await AsyncStorage.setItem('userToken', uid);
@@ -496,55 +448,39 @@ export function AuthProvider({ children }) {
         userLastFetchedAtRef.current = Date.now();
         setSigned(true);
       } catch (e) {
-        console.log('[AuthContext] onAuthStateChanged erro:', e?.message);
-        setSigned(!!auth().currentUser);
+        console.log('[AuthContext] ❌ onAuthStateChanged CATCH:', e?.code, e?.message, e);
+
+        // ✅ Modular API: firebaseAuth.currentUser
+        setSigned(!!firebaseAuth.currentUser);
       } finally {
-        if (!didBootRef.current) {
-          didBootRef.current = true;
-          setBooting(false);
-        }
+        if (!didBootRef.current) { didBootRef.current = true; setBooting(false); }
       }
     });
 
     return unsubscribe;
-  }, [
-    applyUserToState,
-    clearState,
-    createOrUpdateGoogleUser,
-    fetchUserByFirebaseId,
-    persistLocalPrefs,
-  ]);
+  }, [applyUserToState, clearState, createOrUpdateGoogleUser, fetchUserByFirebaseId, persistLocalPrefs]);
 
-  // ✅ PUSH: registrar token FCM após login (quando já temos Mongo _id)
+  // ✅ PUSH: registrar token FCM após login
   useEffect(() => {
     if (!signed) return;
     if (!userMongoId) return;
     if (notifications?.push === false) return;
 
-    // limpa listener anterior (se trocar de usuário, por exemplo)
     try {
-      if (pushUnsubRef.current) {
-        pushUnsubRef.current();
-        pushUnsubRef.current = null;
-      }
-    } catch {}
+      if (pushUnsubRef.current) { pushUnsubRef.current(); pushUnsubRef.current = null; }
+    } catch { }
 
     registerPushToken(userMongoId)
       .then((unsub) => {
         pushUnsubRef.current = unsub || null;
         console.log('[Push] ✅ Token registrado para userMongoId:', userMongoId);
       })
-      .catch((e) => {
-        console.log('[Push] ❌ registerPushToken erro:', e?.message);
-      });
+      .catch((e) => { console.log('[Push] ❌ registerPushToken erro:', e?.message); });
 
     return () => {
       try {
-        if (pushUnsubRef.current) {
-          pushUnsubRef.current();
-          pushUnsubRef.current = null;
-        }
-      } catch {}
+        if (pushUnsubRef.current) { pushUnsubRef.current(); pushUnsubRef.current = null; }
+      } catch { }
     };
   }, [signed, userMongoId, notifications?.push]);
 
@@ -552,16 +488,11 @@ export function AuthProvider({ children }) {
   const fetchRecommendations = useCallback(async (mongoId, opts = {}) => {
     const { force = false } = opts;
     if (!mongoId) return null;
-
     if (recoInFlightRef.current) return null;
 
     const cachedItems = recoCacheRef.current?.items || [];
     if (!force && Array.isArray(cachedItems) && cachedItems.length > 0) {
-      return {
-        profile: recoCacheRef.current.profile,
-        recommendations: cachedItems,
-        cachedAt: recoCacheRef.current.cachedAt,
-      };
+      return { profile: recoCacheRef.current.profile, recommendations: cachedItems, cachedAt: recoCacheRef.current.cachedAt };
     }
 
     recoInFlightRef.current = true;
@@ -570,7 +501,6 @@ export function AuthProvider({ children }) {
 
     try {
       const { data } = await axios.get(`/recommendations/user/${mongoId}`);
-
       const items = Array.isArray(data?.recommendations) ? data.recommendations : [];
       const profile = data?.profile ?? null;
       const cachedAt = data?.cachedAt ?? '';
@@ -578,19 +508,16 @@ export function AuthProvider({ children }) {
       setRecommendations(items);
       setRecommendationsProfile(profile);
       setRecommendationsCachedAt(cachedAt);
-
       recoCacheRef.current = { items, profile, cachedAt };
       return data;
     } catch (e) {
       const status = e?.response?.status;
       console.log('[AuthContext] fetchRecommendations erro:', status, e?.message);
-
       setRecommendationsError(status ? `Erro ${status} ao buscar recomendações` : 'Erro ao buscar recomendações');
       setRecommendations([]);
       setRecommendationsProfile(null);
       setRecommendationsCachedAt('');
       recoCacheRef.current = { items: [], profile: null, cachedAt: '' };
-
       return null;
     } finally {
       setRecommendationsLoading(false);
@@ -605,20 +532,18 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!signed || !userMongoId) return;
-    fetchRecommendations(userMongoId).catch(() => {});
+    fetchRecommendations(userMongoId).catch(() => { });
   }, [signed, userMongoId, fetchRecommendations]);
 
   // ======== USER REFRESH =========
   const refreshUser = useCallback(
     async (opts = {}) => {
       const { force = false } = opts;
-
       if (!userId) return null;
       if (userInFlightRef.current) return null;
 
       const now = Date.now();
       const elapsed = now - (userLastFetchedAtRef.current || 0);
-
       if (!force && elapsed < USER_FETCH_TTL_MS) return null;
 
       userInFlightRef.current = true;
@@ -628,14 +553,12 @@ export function AuthProvider({ children }) {
           applyUserToState(u);
           setSigned(true);
           userLastFetchedAtRef.current = Date.now();
-
           await persistLocalPrefs({
             theme: u.theme,
             language: u.language,
             visibilidade_biblioteca: u.visibilidade_biblioteca,
             notifications: u.notifications,
           });
-
           return u;
         }
         return null;
@@ -658,13 +581,10 @@ export function AuthProvider({ children }) {
       if (now - lastActiveSyncAtRef.current < ACTIVE_SYNC_TTL_MS) return;
       lastActiveSyncAtRef.current = now;
 
-      refreshUser({ force: false }).catch(() => {});
-      if (userMongoId) fetchRecommendations(userMongoId, { force: false }).catch(() => {});
+      refreshUser({ force: false }).catch(() => { });
+      if (userMongoId) fetchRecommendations(userMongoId, { force: false }).catch(() => { });
     });
-
-    return () => {
-      sub?.remove?.();
-    };
+    return () => { sub?.remove?.(); };
   }, [fetchRecommendations, refreshUser, signed, userId, userMongoId]);
 
   const refreshAll = useCallback(async () => {
@@ -678,8 +598,10 @@ export function AuthProvider({ children }) {
     setBusy(true);
     try {
       console.log('[AuthContext] signIn start', emailInput);
-      const cred = await auth().signInWithEmailAndPassword(emailInput.trim(), pass);
-      console.log('[AuthContext] signIn OK', cred.user.uid);
+      // ✅ Modular API: signInWithEmailAndPassword(authInstance, email, password)
+      const cred = await signInWithEmailAndPassword(firebaseAuth, emailInput.trim(), pass);
+      console.log('[AuthContext] ✅ signIn OK uid:', cred.user.uid);
+      console.log('[AuthContext] 🔍 firebaseAuth.currentUser após signIn:', firebaseAuth.currentUser?.uid);
       return cred.user;
     } catch (e) {
       console.log('[AuthContext] signIn ERROR', e?.code, e?.message);
@@ -693,7 +615,8 @@ export function AuthProvider({ children }) {
     setBusy(true);
     try {
       console.log('[AuthContext] register start', emailInput);
-      const cred = await auth().createUserWithEmailAndPassword(emailInput.trim(), pass);
+      // ✅ Modular API: createUserWithEmailAndPassword(authInstance, email, password)
+      const cred = await createUserWithEmailAndPassword(firebaseAuth, emailInput.trim(), pass);
       console.log('[AuthContext] register OK', cred.user.uid);
       return cred.user;
     } finally {
@@ -707,8 +630,10 @@ export function AuthProvider({ children }) {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const { idToken } = await GoogleSignin.signIn();
       if (!idToken) throw new Error('Google idToken ausente.');
-      const googleCredential = auth.GoogleAuthProvider.credential(idToken);
-      await auth().signInWithCredential(googleCredential);
+      // ✅ Modular API: GoogleAuthProvider.credential(idToken)
+      const googleCredential = GoogleAuthProvider.credential(idToken);
+      // ✅ Modular API: signInWithCredential(authInstance, credential)
+      await signInWithCredential(firebaseAuth, googleCredential);
     } finally {
       setBusy(false);
     }
@@ -717,8 +642,9 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     setBusy(true);
     try {
-      await GoogleSignin.signOut().catch(() => {});
-      await auth().signOut();
+      await GoogleSignin.signOut().catch(() => { });
+      // ✅ Modular API: signOut(authInstance)
+      await signOut(firebaseAuth);
     } finally {
       await clearState();
       setBusy(false);
@@ -755,22 +681,12 @@ export function AuthProvider({ children }) {
   const updateProfile = useCallback(
     async (partial) => {
       const allowed = [
-        'nome_completo',
-        'username',
-        'telefone',
-        'foto_perfil',
-        'endereco',
-        'data_nascimento',
-        'sobremim',
-        'generos_favoritos',
+        'nome_completo', 'username', 'telefone', 'foto_perfil',
+        'endereco', 'data_nascimento', 'sobremim', 'generos_favoritos',
       ];
       const payload = {};
-      allowed.forEach((k) => {
-        if (partial[k] !== undefined) payload[k] = partial[k];
-      });
-
-      const updated = await patchAndApply(payload);
-      return updated;
+      allowed.forEach((k) => { if (partial[k] !== undefined) payload[k] = partial[k]; });
+      return patchAndApply(payload);
     },
     [patchAndApply]
   );
@@ -800,7 +716,6 @@ export function AuthProvider({ children }) {
     () => ({
       signed,
       booting,
-      // ✅ compat com seu Routes (que usa "loading")
       loading: booting,
       busy,
 
@@ -871,52 +786,17 @@ export function AuthProvider({ children }) {
       updateUser: updateProfile,
     }),
     [
-      signed,
-      booting,
-      busy,
-
-      userId,
-      userMongoId,
-
-      nome_completo,
-      primeiro_nome,
-      username,
-      email,
-      telefone,
-      foto_perfil,
-      endereco,
-      data_nascimento,
-      sobremim,
-      generos_favoritos,
-      cod_usuario,
-      data_cadastro,
-      visibilidade_biblioteca,
-      theme,
-      language,
-      notifications,
-      timeStamp,
-
-      recommendations,
-      recommendationsProfile,
-      recommendationsCachedAt,
-      recommendationsLoading,
-      recommendationsError,
-      refreshRecommendations,
-
-      refreshUser,
-      refreshAll,
-      refreshUserLegacy,
-
-      signIn,
-      register,
-      signInWithGoogle,
-      logout,
-      updateSettings,
-      updateProfile,
-      toggleNotification,
-
-      lockAuth,
-      unlockAuth,
+      signed, booting, busy,
+      userId, userMongoId,
+      nome_completo, primeiro_nome, username, email, telefone, foto_perfil,
+      endereco, data_nascimento, sobremim, generos_favoritos, cod_usuario,
+      data_cadastro, visibilidade_biblioteca, theme, language, notifications, timeStamp,
+      recommendations, recommendationsProfile, recommendationsCachedAt,
+      recommendationsLoading, recommendationsError, refreshRecommendations,
+      refreshUser, refreshAll, refreshUserLegacy,
+      signIn, register, signInWithGoogle, logout,
+      updateSettings, updateProfile, toggleNotification,
+      lockAuth, unlockAuth,
     ]
   );
 

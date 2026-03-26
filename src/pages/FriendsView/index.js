@@ -14,11 +14,13 @@ import {
   FlatList,
   StatusBar,
   useWindowDimensions,
+  Share,
 } from 'react-native';
 import { Card } from 'react-native-paper';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { useNavigation } from '@react-navigation/native';
+import { APP_LINK, SHARE_CONFIG } from '../../config/appConfig.js';
 import { TabView, TabBar } from 'react-native-tab-view';
 import LottieView from 'lottie-react-native';
 import { API_BASE_URL } from '../../config/api.js';
@@ -32,10 +34,10 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 // ✅ AdMob
 import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
-const RADIUS = 12;
-const ELEV = 2;
+const RADIUS = 16;
+const ELEV = 4;
 
-// Hook “seguro” (não quebra se a tela não estiver dentro de BottomTabs)
+// Hook "seguro" (não quebra se a tela não estiver dentro de BottomTabs)
 function useMaybeTabBarHeight() {
   try {
     return useBottomTabBarHeight();
@@ -44,7 +46,7 @@ function useMaybeTabBarHeight() {
   }
 }
 
-// ✅ “Item” de anúncio (para inserir no meio da FlatList)
+// ✅ "Item" de anúncio (para inserir no meio da FlatList)
 const AdItem = React.memo(function AdItem({ styles }) {
   return (
     <View style={styles.adItemWrap}>
@@ -101,12 +103,12 @@ const FriendsView = () => {
   const isSmall = width < 360;
   const isTablet = width >= 768;
 
-  const AVATAR = isSmall ? 44 : isTablet ? 56 : 50;
-  const FAB_SIZE = isSmall ? 52 : isTablet ? 64 : 56;
+  const AVATAR = isSmall ? 48 : isTablet ? 60 : 54;
+  const FAB_SIZE = isSmall ? 56 : isTablet ? 68 : 60;
 
   // ✅ anúncios
-  const [showAdMid, setShowAdMid] = useState(true);        // anúncio no meio
-  const [showAdFooter, setShowAdFooter] = useState(false); // rodapé fixo
+  const [showAdMid, setShowAdMid] = useState(true);
+  const [showAdFooter, setShowAdFooter] = useState(false);
 
   // ✅ Se existe BottomTab, use a altura dele. Se não, use o safe-area bottom.
   const baseBottom = tabBarHeight > 0 ? tabBarHeight : insets.bottom;
@@ -114,6 +116,9 @@ const FriendsView = () => {
 
   // ✅ altura do rodapé do AdMob (aprox). BANNER costuma ~50px (+ padding)
   const adFooterHeight = showAdFooter ? 60 : 0;
+
+  // ✅ FAB de convite fica acima do FAB principal
+  const inviteFabBottom = fabBottom + FAB_SIZE + 12;
 
   const styles = useMemo(
     () => createStyles(theme, { isSmall, isTablet, AVATAR, FAB_SIZE }),
@@ -134,6 +139,18 @@ const FriendsView = () => {
   const [routes, setRoutes] = useState(baseRoutes);
 
   const handleAddFriend = () => navigation.navigate('SearchFriends');
+
+  const handleInvite = useCallback(async () => {
+    try {
+      await Share.share({
+        title: SHARE_CONFIG.INVITE_TITLE,
+        message: `${SHARE_CONFIG.INVITE_TEXT}\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\n${APP_LINK}`,
+        url: APP_LINK, // iOS utiliza o campo `url`
+      });
+    } catch (e) {
+      console.warn('Share erro', e);
+    }
+  }, []);
 
   const removeDuplicatesById = useCallback((arr, keyPath) => {
     const seen = new Set();
@@ -219,15 +236,16 @@ const FriendsView = () => {
         navigation.navigate('FriendsProfile', { friendId: u._id });
       };
 
-      const visibilityStyle =
-        u.visibilidade_biblioteca === 'public'
-          ? styles.publicLibrary
-          : u.visibilidade_biblioteca === 'private'
-          ? styles.privateLibrary
-          : styles.friendsLibrary;
+      const visibilityConfig = {
+        public: { label: 'Aberto ao Público', color: '#10B981', icon: 'public' },
+        private: { label: 'Biblioteca Privada', color: '#EF4444', icon: 'lock' },
+        friends: { label: 'Visível para Amigos', color: '#F59E0B', icon: 'group' },
+      };
+
+      const config = visibilityConfig[u.visibilidade_biblioteca] || visibilityConfig.friends;
 
       return (
-        <TouchableOpacity onPress={onPress} activeOpacity={0.9}>
+        <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
           <Card style={styles.friendCard}>
             <View style={styles.friendInfo}>
               <View style={styles.avatarWrap}>
@@ -235,6 +253,7 @@ const FriendsView = () => {
                   source={u.foto_perfil ? { uri: u.foto_perfil } : require('../../../assets/logo_Preto.png')}
                   style={styles.friendImage}
                 />
+                <View style={styles.onlineBadge} />
               </View>
 
               <View style={styles.friendDetails}>
@@ -246,13 +265,12 @@ const FriendsView = () => {
                     {u.email}
                   </Text>
                 )}
-                <Text style={[styles.friendVisibility, visibilityStyle]} numberOfLines={1}>
-                  {u.visibilidade_biblioteca === 'public'
-                    ? 'Aberto ao Público'
-                    : u.visibilidade_biblioteca === 'private'
-                    ? 'Esta biblioteca é privada.'
-                    : 'Visível para amigos'}
-                </Text>
+                <View style={styles.visibilityBadgeWrap}>
+                  <Icon name={config.icon} size={12} color={config.color} />
+                  <Text style={[styles.friendVisibility, { color: config.color }]} numberOfLines={1}>
+                    {config.label}
+                  </Text>
+                </View>
               </View>
 
               <FollowButton
@@ -329,8 +347,8 @@ const FriendsView = () => {
       // ✅ injeta anúncio no meio
       uniqueData = withMidAd(uniqueData, type);
 
-      // ✅ paddingBottom dinâmico: FAB + TabBar + (opcional) AdFooter
-      const listBottomPad = fabBottom + FAB_SIZE + 16 + adFooterHeight;
+      // ✅ paddingBottom dinâmico: 2 FABs + TabBar + (opcional) AdFooter
+      const listBottomPad = inviteFabBottom + FAB_SIZE + 16 + adFooterHeight;
 
       return (
         <FlatList
@@ -349,7 +367,7 @@ const FriendsView = () => {
         />
       );
     },
-    [removeDuplicatesById, renderUserCard, styles, loading, fabBottom, FAB_SIZE, withMidAd, adFooterHeight]
+    [removeDuplicatesById, renderUserCard, styles, loading, inviteFabBottom, FAB_SIZE, withMidAd, adFooterHeight]
   );
 
   const renderScene = useCallback(
@@ -380,7 +398,7 @@ const FriendsView = () => {
           <View style={{ flex: 1 }}>
             {/* Search */}
             <View style={styles.searchWrap}>
-              <Icon name="search" size={18} color={theme.textSecondary} />
+              <Icon name="search" size={20} color={theme.secondary} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Pesquise pelo nome..."
@@ -394,7 +412,7 @@ const FriendsView = () => {
                   onPress={() => setSearchText('')}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Icon name="close" size={18} color={theme.textSecondary} />
+                  <Icon name="close" size={20} color={theme.textSecondary} />
                 </TouchableOpacity>
               )}
             </View>
@@ -411,14 +429,14 @@ const FriendsView = () => {
                   style={styles.tabBar}
                   indicatorStyle={styles.indicator}
                   tabStyle={styles.tabStyle}
-                  activeColor={theme.text}
-                  inactiveColor={theme.newText}
+                  activeColor="#111827"
+                  inactiveColor="rgba(0,0,0,0.45)"
                   pressColor="transparent"
                   renderLabel={({ route, focused, color }) => (
                     <Text
                       style={[
                         styles.tabLabel,
-                        focused && { fontWeight: '900' },
+                        focused && { fontWeight: '900', fontSize: 14 },
                         { color },
                       ]}
                       numberOfLines={1}
@@ -430,12 +448,12 @@ const FriendsView = () => {
               )}
             />
 
-            {/* ✅ FAB */}
+            {/* ✅ FAB principal — adicionar amigo */}
             <TouchableOpacity
               style={[
                 styles.fab,
                 {
-                  bottom: fabBottom + adFooterHeight, // ✅ sobe se o footer estiver ativo
+                  bottom: fabBottom + adFooterHeight,
                   right: 16,
                   width: FAB_SIZE,
                   height: FAB_SIZE,
@@ -445,9 +463,26 @@ const FriendsView = () => {
                 },
               ]}
               onPress={handleAddFriend}
-              activeOpacity={0.9}
+              activeOpacity={0.85}
             >
-              <Icon name="person-add-alt-1" size={24} color={theme.newText} />
+              <Icon name="person-add-alt-1" size={26} color={theme.newText} />
+            </TouchableOpacity>
+
+            {/* ✅ FAB de convite — fica acima do FAB principal */}
+            <TouchableOpacity
+              style={[
+                styles.fabInvite,
+                {
+                  bottom: inviteFabBottom + adFooterHeight,
+                  right: 16 + (FAB_SIZE - styles.fabInvite.width) / 2, // centralizado com o FAB principal
+                  zIndex: 998,
+                  elevation: 998,
+                },
+              ]}
+              onPress={handleInvite}
+              activeOpacity={0.85}
+            >
+              <Icon name="share" size={20} color={theme.primary} />
             </TouchableOpacity>
 
             {/* ✅ Rodapé fixo (se quiser ligar) */}
@@ -460,65 +495,74 @@ const FriendsView = () => {
 };
 
 const createStyles = (theme, opts) => {
-  const { isSmall, isTablet, AVATAR } = opts;
+  const { isSmall, isTablet, AVATAR, FAB_SIZE } = opts;
 
-  const labelSize = isSmall ? 12 : isTablet ? 14 : 13;
-  const nameSize = isSmall ? 14 : isTablet ? 17 : 16;
-  const cardPadV = isSmall ? 10 : isTablet ? 14 : 12;
-  const cardPadH = isSmall ? 10 : isTablet ? 14 : 12;
+  const labelSize = isSmall ? 13 : isTablet ? 15 : 14;
+  const nameSize = isSmall ? 15 : isTablet ? 18 : 16;
+  const cardPadV = isSmall ? 12 : isTablet ? 16 : 14;
+  const cardPadH = isSmall ? 12 : isTablet ? 16 : 14;
+
+  // ✅ FAB de convite é um pouco menor que o principal
+  const INVITE_FAB_SIZE = Math.round(FAB_SIZE * 0.78);
 
   return StyleSheet.create({
     // Search
     searchWrap: {
-      marginHorizontal: 12,
-      marginTop: 10,
-      marginBottom: 6,
-      paddingHorizontal: 12,
-      paddingVertical: isSmall ? 9 : 10,
+      marginHorizontal: 14,
+      marginTop: 12,
+      marginBottom: 8,
+      paddingHorizontal: 14,
+      paddingVertical: isSmall ? 11 : 12,
       backgroundColor: theme.card,
       borderRadius: 999,
       borderWidth: 1,
       borderColor: theme.border,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 10,
       elevation: ELEV,
       shadowColor: '#000',
-      shadowOpacity: 0.05,
-      shadowRadius: 4,
-      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
     },
     searchInput: {
       flex: 1,
       color: theme.text,
       paddingVertical: 0,
-      fontSize: isSmall ? 13 : 14,
+      fontSize: isSmall ? 14 : 15,
+      fontWeight: '500',
     },
 
     // TabBar
     tabBar: {
       backgroundColor: theme.primary,
-      borderBottomWidth: 3,
-      borderBottomColor: '#121212',
-      elevation: 0,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.border,
+      elevation: ELEV,
+      shadowColor: '#000',
+      shadowOpacity: 0.08,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
     },
     indicator: {
-      backgroundColor: theme.newText ?? '#121212',
-      height: 2.5,
-      borderRadius: 4,
+      backgroundColor: '#111827',
+      height: 3,
+      borderRadius: 2,
     },
     tabStyle: {
       width: isSmall ? 'auto' : undefined,
-      paddingHorizontal: isSmall ? 14 : 10,
+      paddingHorizontal: isSmall ? 16 : 12,
     },
     tabLabel: {
       fontSize: labelSize,
+      fontWeight: '700',
     },
 
     // Lista
     listContent: {
-      paddingHorizontal: 12,
-      paddingTop: 8,
+      paddingHorizontal: 14,
+      paddingTop: 12,
     },
 
     // Cards de usuário
@@ -529,38 +573,58 @@ const createStyles = (theme, opts) => {
       borderColor: theme.border,
       paddingVertical: cardPadV,
       paddingHorizontal: cardPadH,
-      marginBottom: 10,
+      marginBottom: 12,
       elevation: ELEV,
       shadowColor: '#000',
-      shadowOpacity: 0.05,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
     },
-    friendInfo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    friendInfo: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     avatarWrap: {
+      position: 'relative',
       width: AVATAR,
       height: AVATAR,
       borderRadius: AVATAR / 2,
-      borderWidth: 2,
-      borderColor: theme.border,
+      borderWidth: 2.5,
+      borderColor: theme.primary,
       backgroundColor: '#F1F5F9',
       overflow: 'hidden',
     },
     friendImage: { width: '100%', height: '100%' },
+    onlineBadge: {
+      position: 'absolute',
+      bottom: 0,
+      right: 0,
+      width: 16,
+      height: 16,
+      borderRadius: 8,
+      backgroundColor: '#10B981',
+      borderWidth: 2.5,
+      borderColor: theme.card,
+    },
     friendDetails: { flex: 1, minWidth: 0 },
-    friendName: { fontSize: nameSize, fontWeight: '800', color: theme.text },
-    friendEmail: { fontSize: isSmall ? 11 : 12, color: theme.textSecondary, marginTop: 2 },
+    friendName: { fontSize: nameSize, fontWeight: '800', color: theme.text, letterSpacing: 0.2 },
+    friendEmail: { fontSize: isSmall ? 12 : 13, color: theme.textSecondary, marginTop: 3, fontWeight: '500' },
 
-    friendVisibility: { fontSize: isSmall ? 11 : 12, marginTop: 6 },
-    publicLibrary: { color: theme.success ?? '#28A745', fontStyle: 'italic' },
-    privateLibrary: { color: theme.error, fontStyle: 'italic' },
-    friendsLibrary: { color: '#FF9800', fontStyle: 'italic' },
+    visibilityBadgeWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+      backgroundColor: theme.bg,
+      alignSelf: 'flex-start',
+    },
+    friendVisibility: { fontSize: isSmall ? 12 : 13, fontWeight: '600' },
 
     // Empty
-    emptyWrap: { alignItems: 'center', marginTop: 40, paddingHorizontal: 24 },
-    emptyText: { marginTop: 8, color: theme.textSecondary, fontSize: 14, textAlign: 'center' },
+    emptyWrap: { alignItems: 'center', marginTop: 50, paddingHorizontal: 24 },
+    emptyText: { marginTop: 12, color: theme.textSecondary, fontSize: 15, textAlign: 'center', fontWeight: '500' },
 
-    // FAB
+    // FAB principal
     fab: {
       position: 'absolute',
       backgroundColor: theme.primary,
@@ -569,26 +633,43 @@ const createStyles = (theme, opts) => {
       borderWidth: 1,
       borderColor: '#E9CC16',
       shadowColor: '#000',
-      shadowOpacity: 0.06,
+      shadowOpacity: 0.12,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 6 },
+    },
+
+    // ✅ FAB de convite (menor, fundo branco/card, borda primária)
+    fabInvite: {
+      position: 'absolute',
+      width: INVITE_FAB_SIZE,
+      height: INVITE_FAB_SIZE,
+      borderRadius: INVITE_FAB_SIZE / 2,
+      backgroundColor: theme.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: theme.primary,
+      shadowColor: '#000',
+      shadowOpacity: 0.10,
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 4 },
     },
 
     // ✅ anúncio no meio (card)
     adItemWrap: {
-      marginBottom: 10,
+      marginBottom: 12,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingVertical: 8,
-      borderRadius: 16,
+      paddingVertical: 10,
+      borderRadius: RADIUS,
       borderWidth: 1,
       borderColor: theme.border,
       backgroundColor: theme.card,
-      elevation: 2,
+      elevation: ELEV,
       shadowColor: '#000',
-      shadowOpacity: 0.05,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.08,
+      shadowRadius: 8,
+      shadowOffset: { width: 0, height: 3 },
     },
 
     // ✅ rodapé fixo

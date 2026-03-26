@@ -29,9 +29,11 @@ android {
     applicationId "com.doug.MyLibrary"
     minSdkVersion rootProject.ext.minSdkVersion
     targetSdkVersion 35
-    versionCode 18
-    versionName "18"
-    
+    versionCode 19
+    versionName "19"
+    ndk {
+      abiFilters "armeabi-v7a", "arm64-v8a", "x86_64"
+    }
     resValue "string", "google_mobile_ads_app_id", "ca-app-pub-2953229202202425~4592127956"
     multiDexEnabled true
   }

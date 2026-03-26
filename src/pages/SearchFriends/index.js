@@ -14,12 +14,24 @@ import {
   TouchableWithoutFeedback,
   Platform,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+import {
+  APP_NAME,
+  APP_VERSION,
+  APP_LINK,
+  APP_LOGO,
+  SHARE_CONFIG,
+} from '../../config/appConfig.js';
+
+// ✅ Substituído Share nativo por RNShare (mesmo padrão do ChallengesHome)
+import RNShare from 'react-native-share';
+import { captureRef } from 'react-native-view-shot';
 
 // componente externo de seguir
 import FollowButton from '../../components/FolowButton.js';
@@ -70,6 +82,9 @@ const SearchFriends = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
+  // ✅ Ref para captura do card de convite (mesmo padrão do ChallengesHome)
+  const inviteCardRef = useRef(null);
+
   // controller para cancelar requisições de busca
   const searchControllerRef = useRef(null);
 
@@ -81,26 +96,22 @@ const SearchFriends = ({ navigation }) => {
 
   // ===== fetch da lista base (SUGESTÕES) =====
   const fetchBaseList = useCallback(async () => {
-    // ✅ NOVO endpoint
     const url = `${API_BASE_URL}/users/id/${userMongoId}/suggestions?limit=30`;
 
     try {
       const opts = {};
-      // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
-
       const res = await fetch(url, opts);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const data = await res.json();
       const arr = Array.isArray(data) ? data : [];
 
-      // sugestões já vêm filtradas, mas garantimos aqui
       return arr.filter((u) => u._id !== userMongoId);
     } catch (e) {
       console.warn('fetchBaseList(suggestions) erro', e, url);
       return [];
     }
-  }, [userMongoId /*, authToken*/]);
+  }, [userMongoId]);
 
 
   // ===== busca server-side com cancelamento =====
@@ -124,7 +135,6 @@ const SearchFriends = ({ navigation }) => {
         setSearching(true);
 
         const opts = { signal: controller.signal };
-        // if (authToken) opts.headers = { Authorization: `Bearer ${authToken}` };
 
         const res = await fetch(url, opts);
 
@@ -145,7 +155,7 @@ const SearchFriends = ({ navigation }) => {
         if (searchControllerRef.current === controller) searchControllerRef.current = null;
       }
     },
-    [userMongoId /*, authToken*/]
+    [userMongoId]
   );
 
   // ===== patch follow status (se necessário) =====
@@ -256,7 +266,7 @@ const SearchFriends = ({ navigation }) => {
     return searchResults !== null ? searchResults : baseUsuarios;
   }, [searchResults, baseUsuarios]);
 
-  // ✅ monta a lista “intercalada” com Ads
+  // ✅ monta a lista "intercalada" com Ads
   const dataWithAds = useMemo(() => {
     const base = Array.isArray(usuariosExibir) ? usuariosExibir : [];
 
@@ -288,6 +298,58 @@ const SearchFriends = ({ navigation }) => {
         ? prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u))
         : prev
     );
+  }, []);
+
+  // ✅ helper: normaliza URI para Android (mesmo padrão do ChallengesHome)
+  const normalizeFileUrl = (uri) =>
+    !uri ? '' : uri.startsWith('file://') ? uri : `file://${uri}`;
+
+  // ✅ handler de convite — captureRef direto na View (sem componente ViewShot)
+  const handleInvite = useCallback(async () => {
+    try {
+      let shareOptions;
+
+      if (inviteCardRef.current) {
+        try {
+          // captureRef captura qualquer View pelo ref, sem precisar do componente ViewShot
+          const rawUri = await captureRef(inviteCardRef, {
+            format: 'png',
+            quality: 1,
+            result: 'tmpfile',
+          });
+          console.log('[Share] card capturado:', rawUri);
+          shareOptions = {
+            title: SHARE_CONFIG.INVITE_TITLE,
+            subject: SHARE_CONFIG.INVITE_TITLE,
+            message: `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\nBaixe o app aqui:\n${APP_LINK}`,
+            url: normalizeFileUrl(rawUri),
+            type: 'image/png',
+            filename: `${APP_NAME.toLowerCase().replace(/\s/g, '-')}-convite`,
+            failOnCancel: false,
+            ...(Platform.OS === 'android' ? { useInternalStorage: true } : {}),
+          };
+        } catch (captureErr) {
+          console.warn('[Share] captureRef falhou, usando fallback texto:', captureErr);
+          shareOptions = null;
+        }
+      }
+
+      // Fallback: só texto, se captura falhou ou ref não está pronto
+      if (!shareOptions) {
+        shareOptions = {
+          title: SHARE_CONFIG.INVITE_TITLE,
+          subject: SHARE_CONFIG.INVITE_TITLE,
+          message: `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\nBaixe o app aqui:\n${APP_LINK}`,
+          failOnCancel: false,
+        };
+      }
+
+      await RNShare.open(shareOptions);
+    } catch (e) {
+      if (String(e?.message || '').toLowerCase().includes('cancel')) return;
+      console.warn('[Share] erro:', e);
+      Alert.alert('Erro', 'Não foi possível compartilhar o convite.');
+    }
   }, []);
 
   // ✅ Row amigo
@@ -347,6 +409,24 @@ const SearchFriends = ({ navigation }) => {
     );
   });
 
+  // ✅ Banner de convite (fixo na parte inferior da tela)
+  const InviteBanner = (
+    <TouchableOpacity
+      style={styles.inviteBanner}
+      activeOpacity={0.85}
+      onPress={handleInvite}
+    >
+      <View style={styles.inviteIconWrap}>
+        <Icon name="person-add" size={22} color={theme.primary} />
+      </View>
+      <View style={styles.inviteTextWrap}>
+        <Text style={styles.inviteTitle}>Não achou seu amigo?</Text>
+        <Text style={styles.inviteSubtitle}>Convide compartilhando um link 🔗</Text>
+      </View>
+      <Icon name="share" size={20} color={theme.primary} />
+    </TouchableOpacity>
+  );
+
   const renderMixedItem = useCallback(
     ({ item }) => {
       if (item.type === 'ad') return <AdRow item={item} />;
@@ -403,9 +483,42 @@ const SearchFriends = ({ navigation }) => {
   );
 
   return (
-    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        {Header}
+    <>
+      {/*
+        ✅ Card de captura FORA do TouchableWithoutFeedback e fora do SafeAreaView.
+        - opacity: 1 é obrigatório — opacity < 1 impede renderização nativa no Android
+        - left: -9999 garante que fica invisível ao usuário
+        - pointerEvents="none" para não interceptar toques
+        - collapsable={false} obrigatório para captureRef funcionar no Android
+      */}
+      <View pointerEvents="none" style={styles.shareCaptureRoot}>
+        <View ref={inviteCardRef} collapsable={false} style={styles.shareInviteCard}>
+          <View style={styles.shareInviteHeader}>
+            <Image source={APP_LOGO} style={styles.shareInviteLogo} resizeMode="contain" />
+            <View style={styles.shareInviteHeaderText}>
+              <Text style={styles.shareInviteAppName}>{APP_NAME}</Text>
+              <Text style={styles.shareInviteAppTag}>{SHARE_CONFIG.INVITE_CARD_TAG}</Text>
+            </View>
+          </View>
+          <View style={styles.shareInviteBadge}>
+            <Text style={styles.shareInviteBadgeText}>Convite especial</Text>
+          </View>
+          <Text style={styles.shareInviteTitle}>{SHARE_CONFIG.INVITE_CARD_TITLE}</Text>
+          <Text style={styles.shareInviteDescription}>{SHARE_CONFIG.INVITE_CARD_DESCRIPTION}</Text>
+          <View style={styles.shareInviteLinkBox}>
+            <Text style={styles.shareInviteLinkLabel}>Baixe o app</Text>
+            <Text style={styles.shareInviteLink}>{APP_LINK}</Text>
+          </View>
+          <View style={styles.shareInviteFooter}>
+            <Text style={styles.shareInviteFooterText}>{SHARE_CONFIG.INVITE_CARD_FOOTER} • v{APP_VERSION}</Text>
+          </View>
+        </View>
+      </View>
+
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+        <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+
+          {Header}
 
         {loadingBase && baseUsuarios.length === 0 ? (
           <View style={styles.loadingWrap}>
@@ -420,7 +533,7 @@ const SearchFriends = ({ navigation }) => {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[
               styles.listContent,
-              { paddingBottom: insets.bottom + 24 },
+              { paddingBottom: insets.bottom + 100 },
             ]}
             ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
             ListEmptyComponent={
@@ -466,8 +579,15 @@ const SearchFriends = ({ navigation }) => {
             removeClippedSubviews={Platform.OS === 'android'}
           />
         )}
-      </SafeAreaView>
-    </TouchableWithoutFeedback>
+
+        {/* ✅ Banner fixo no rodapé da tela */}
+        <View style={styles.inviteFixed}>
+          {InviteBanner}
+        </View>
+
+        </SafeAreaView>
+      </TouchableWithoutFeedback>
+    </>
   );
 };
 
@@ -476,6 +596,24 @@ function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContent
 
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: t.bg },
+
+    // ✅ Card de captura fora da tela — opacity: 1 obrigatório para o Android renderizar
+    shareCaptureRoot: { position: 'absolute', left: -9999, top: 0, width: 360 },
+    shareInviteCard: { width: 360, backgroundColor: '#FFFFFF', borderRadius: 24, padding: 22, borderWidth: 1, borderColor: '#E0E0E0' },
+    shareInviteHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
+    shareInviteLogo: { width: 68, height: 68, borderRadius: 18, marginRight: 14, backgroundColor: '#FFFFFF' },
+    shareInviteHeaderText: { flex: 1 },
+    shareInviteAppName: { fontSize: 24, fontWeight: '800', color: '#2D3436', marginBottom: 4 },
+    shareInviteAppTag: { fontSize: 13, lineHeight: 18, color: '#636E72' },
+    shareInviteBadge: { alignSelf: 'flex-start', backgroundColor: '#F3D00F', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, marginBottom: 16 },
+    shareInviteBadgeText: { fontSize: 12, fontWeight: '800', color: '#2D3436' },
+    shareInviteTitle: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: '#2D3436', marginBottom: 12 },
+    shareInviteDescription: { fontSize: 15, lineHeight: 22, color: '#636E72', marginBottom: 18 },
+    shareInviteLinkBox: { backgroundColor: '#F8F9FA', borderWidth: 1, borderColor: '#E0E0E0', borderRadius: 16, padding: 14, marginBottom: 18 },
+    shareInviteLinkLabel: { fontSize: 12, fontWeight: '700', color: '#636E72', marginBottom: 6 },
+    shareInviteLink: { fontSize: 13, lineHeight: 18, fontWeight: '700', color: '#4E8CFF' },
+    shareInviteFooter: { paddingTop: 10, borderTopWidth: 1, borderTopColor: '#E0E0E0' },
+    shareInviteFooterText: { fontSize: 13, fontWeight: '700', color: '#2D3436' },
 
     hero: {
       backgroundColor: t.primary,
@@ -566,6 +704,58 @@ function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContent
       shadowOpacity: 0.05,
       shadowRadius: 6,
       shadowOffset: { width: 0, height: 2 },
+    },
+
+    // ✅ Container fixo no rodapé
+    inviteFixed: {
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 6,
+      backgroundColor: t.bg,
+      borderTopWidth: 1,
+      borderTopColor: t.border,
+    },
+
+    // ✅ Banner de convite
+    inviteBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: t.card,
+      borderRadius: RADIUS,
+      borderWidth: 1.5,
+      borderColor: t.primary,
+      borderStyle: 'dashed',
+      padding: 14,
+      gap: 12,
+      elevation: ELEV,
+      shadowColor: '#000',
+      shadowOpacity: 0.05,
+      shadowRadius: 6,
+      shadowOffset: { width: 0, height: 2 },
+    },
+    inviteIconWrap: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: t.bg,
+      borderWidth: 1.5,
+      borderColor: t.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    inviteTextWrap: {
+      flex: 1,
+      minWidth: 0,
+    },
+    inviteTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: t.text,
+    },
+    inviteSubtitle: {
+      fontSize: 12,
+      color: t.textSecondary,
+      marginTop: 2,
     },
 
     emptyWrap: { alignItems: 'center', marginTop: 40, paddingHorizontal: 24 },

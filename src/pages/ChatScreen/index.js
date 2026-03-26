@@ -25,10 +25,7 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 
-// ✅ componente reutilizável
 import FollowButton from '../../components/FolowButton.js';
-
-// ✅ AdMob
 import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
 
 // ---------- Utils ----------
@@ -49,14 +46,95 @@ const timeAgo = (dateStr) => {
   return `${dys} d`;
 };
 
-// Helper: garante status consistente mesmo quando o backend não projeta status
 const coerceStatus = (n) => {
   if (n?.status === 'read' || n?.status === 'unread') return n.status;
   return n?.read_at ? 'read' : 'unread';
 };
 
-// ---------- Read cache (local) ----------
-const readKeyForUser = (userId) => `mylibrary/readNotifications/${userId}`;
+// ── Classificadores de tipo ───────────────────────────────────────────────────
+const isChallengeType = (t) =>
+  t === 'challengeInvite' || t === 'challengeInviteAccepted' ||
+  t === 'challengeInviteDeclined' || t === 'challengePost';
+
+const isCommunityType = (t) =>
+  t === 'communityJoined' || t === 'communityJoinRequest' ||
+  t === 'communityJoinApproved' || t === 'communityJoinRejected' ||
+  t === 'communityPost' || t === 'communityInvite' ||
+  t === 'communityModerator' || t === 'communityModeratorRemoved' ||
+  t === 'communityMemberRemoved';
+
+// ── Paleta de categorias ──────────────────────────────────────────────────────
+// Cada categoria tem: bg (card), border, chip bg, chip border, chip text, icon color, dot
+const CATEGORY_PALETTE = {
+  // 🟡 Desafios — âmbar/dourado
+  challenge: {
+    cardBg:      (dark) => dark ? 'rgba(217,119,6,0.12)'  : '#FFFBEB',
+    cardBorder:  (dark) => dark ? 'rgba(217,119,6,0.40)'  : '#FDE68A',
+    chipBg:      (dark) => dark ? 'rgba(217,119,6,0.18)'  : '#FEF3C7',
+    chipBorder:  (dark) => dark ? 'rgba(217,119,6,0.50)'  : '#FCD34D',
+    chipText:    (dark) => dark ? '#FBBF24'                : '#92400E',
+    iconColor:   (dark) => dark ? '#FBBF24'                : '#D97706',
+    dotColor:    '#F59E0B',
+    label:       'Desafio',
+  },
+  // 🟣 Comunidades — roxo
+  community: {
+    cardBg:      (dark) => dark ? 'rgba(139,92,246,0.12)' : '#F5F3FF',
+    cardBorder:  (dark) => dark ? 'rgba(139,92,246,0.40)' : '#DDD6FE',
+    chipBg:      (dark) => dark ? 'rgba(139,92,246,0.18)' : '#EDE9FE',
+    chipBorder:  (dark) => dark ? 'rgba(139,92,246,0.50)' : '#C4B5FD',
+    chipText:    (dark) => dark ? '#A78BFA'                : '#5B21B6',
+    iconColor:   (dark) => dark ? '#A78BFA'                : '#7C3AED',
+    dotColor:    '#8B5CF6',
+    label:       'Comunidade',
+  },
+  // 🔵 Social (seguidor) — azul
+  social: {
+    cardBg:      (dark) => dark ? 'rgba(59,130,246,0.12)' : '#EFF6FF',
+    cardBorder:  (dark) => dark ? 'rgba(59,130,246,0.40)' : '#BFDBFE',
+    chipBg:      (dark) => dark ? 'rgba(59,130,246,0.18)' : '#DBEAFE',
+    chipBorder:  (dark) => dark ? 'rgba(59,130,246,0.50)' : '#93C5FD',
+    chipText:    (dark) => dark ? '#60A5FA'                : '#1D4ED8',
+    iconColor:   (dark) => dark ? '#60A5FA'                : '#2563EB',
+    dotColor:    '#3B82F6',
+    label:       'Seguidor',
+  },
+  // 🟢 Livros — verde esmeralda
+  book: {
+    cardBg:      (dark) => dark ? 'rgba(16,185,129,0.12)' : '#ECFDF5',
+    cardBorder:  (dark) => dark ? 'rgba(16,185,129,0.40)' : '#A7F3D0',
+    chipBg:      (dark) => dark ? 'rgba(16,185,129,0.18)' : '#D1FAE5',
+    chipBorder:  (dark) => dark ? 'rgba(16,185,129,0.50)' : '#6EE7B7',
+    chipText:    (dark) => dark ? '#34D399'                : '#065F46',
+    iconColor:   (dark) => dark ? '#34D399'                : '#059669',
+    dotColor:    '#10B981',
+    label:       'Livro',
+  },
+  // 🔴 Empréstimo — rosa/vermelho
+  loan: {
+    cardBg:      (dark) => dark ? 'rgba(239,68,68,0.12)'  : '#FFF1F2',
+    cardBorder:  (dark) => dark ? 'rgba(239,68,68,0.40)'  : '#FECDD3',
+    chipBg:      (dark) => dark ? 'rgba(239,68,68,0.18)'  : '#FFE4E6',
+    chipBorder:  (dark) => dark ? 'rgba(239,68,68,0.50)'  : '#FCA5A5',
+    chipText:    (dark) => dark ? '#F87171'                : '#991B1B',
+    iconColor:   (dark) => dark ? '#F87171'                : '#DC2626',
+    dotColor:    '#EF4444',
+    label:       'Empréstimo',
+  },
+};
+
+// Resolve a categoria de um messageType
+const getCategory = (messageType) => {
+  if (isChallengeType(messageType))  return 'challenge';
+  if (isCommunityType(messageType))  return 'community';
+  if (messageType === 'newFollower') return 'social';
+  if (messageType === 'bookAdded')   return 'book';
+  if (messageType === 'loanRequest') return 'loan';
+  return null; // notificação genérica sem categoria especial
+};
+
+// ---------- Read cache ----------
+const readKeyForUser  = (userId) => `mylibrary/readNotifications/${userId}`;
 
 async function loadReadSet(userId) {
   try {
@@ -64,51 +142,106 @@ async function loadReadSet(userId) {
     if (!raw) return new Set();
     const arr = JSON.parse(raw);
     return new Set(Array.isArray(arr) ? arr : []);
-  } catch {
-    return new Set();
-  }
+  } catch { return new Set(); }
 }
 
 async function saveReadSet(userId, set) {
-  try {
-    await AsyncStorage.setItem(readKeyForUser(userId), JSON.stringify([...set]));
-  } catch {}
+  try { await AsyncStorage.setItem(readKeyForUser(userId), JSON.stringify([...set])); } catch {}
 }
 
-// ---------- Item memoizado ----------
+// ---------- NotificationItem ----------
 const NotificationItem = memo(function NotificationItem({
-  item,
-  status,
-  isUnread,
-  onPress,
-  onFollowChange,
-  onAfterFollowChange,
-  onAcceptLoan,
-  onDeclineLoan,
-  theme,
-  isDark,
-  styles, // ✅ recebe styles responsivos
+  item, status, isUnread, onPress,
+  onFollowChange, onAfterFollowChange,
+  onAcceptLoan, onDeclineLoan,
+  theme, isDark, styles,
 }) {
-  const isBook = item.messageType === 'bookAdded';
-  const isFollower = item.messageType === 'newFollower';
-  const isLoan = item.messageType === 'loanRequest';
+  const isBook      = item.messageType === 'bookAdded';
+  const isFollower  = item.messageType === 'newFollower';
+  const isLoan      = item.messageType === 'loanRequest';
+  const isChallenge = isChallengeType(item.messageType);
+  const isChalPost  = item.messageType === 'challengePost';
+  const isCommunity = isCommunityType(item.messageType);
 
-  const softTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
-  const unreadBg = isDark ? 'rgba(78,140,255,0.12)' : '#F8FAFF';
-  const unreadBorder = isDark ? 'rgba(78,140,255,0.45)' : '#93C5FD';
+  const category = getCategory(item.messageType);
+  const palette  = category ? CATEGORY_PALETTE[category] : null;
+
+  // ── Cores do card ──────────────────────────────────────────────────────
+  // Lida: card padrão do tema, sem cor de categoria
+  // Não lida: cor da categoria (ou azul genérico se sem categoria)
+  const genericUnreadBg     = isDark ? 'rgba(78,140,255,0.08)' : '#F8FAFF';
+  const genericUnreadBorder = isDark ? 'rgba(78,140,255,0.35)' : '#BFDBFE';
+
+  const cardBg     = isUnread
+    ? (palette ? palette.cardBg(isDark)     : genericUnreadBg)
+    : theme.card;
+  const cardBorder = isUnread
+    ? (palette ? palette.cardBorder(isDark) : genericUnreadBorder)
+    : theme.border;
+
+  // ── Cores do chip ──────────────────────────────────────────────────────
+  // Chip sempre colorido (lida ou não), para identificar a categoria
+  const softTile   = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
+  const chipBg     = palette ? palette.chipBg(isDark)     : softTile;
+  const chipBorder = palette ? palette.chipBorder(isDark) : theme.border;
+  const chipText   = palette ? palette.chipText(isDark)   : theme.text;
+  const iconColor  = palette ? palette.iconColor(isDark)  : theme.text;
+  const dotColor   = palette ? palette.dotColor           : (theme.secondary ?? '#3B82F6');
 
   const avatarUri = item.foto_perfil ? toHttps(item.foto_perfil) : null;
-  const bookUri = item.imageBook ? toHttps(item.imageBook) : null;
+  const bookUri   = item.imageBook   ? toHttps(item.imageBook)   : null;
+
+  // ── Chip label ─────────────────────────────────────────────────────────
+  const getChipLabel = () => {
+    if (isBook)      return 'Livro';
+    if (isLoan)      return 'Empréstimo';
+    if (isChalPost)  return 'Publicação';
+    if (isChallenge) return 'Desafio';
+    if (isFollower)  return 'Seguidor';
+    if (item.messageType === 'communityJoined')           return 'Entrou';
+    if (item.messageType === 'communityJoinRequest')      return 'Solicitação';
+    if (item.messageType === 'communityJoinApproved')     return 'Aprovado';
+    if (item.messageType === 'communityJoinRejected')     return 'Recusado';
+    if (item.messageType === 'communityPost')             return 'Novo post';
+    if (item.messageType === 'communityInvite')           return 'Convite';
+    if (item.messageType === 'communityModerator')        return 'Moderador';
+    if (item.messageType === 'communityModeratorRemoved') return 'Moderação';
+    if (item.messageType === 'communityMemberRemoved')    return 'Removido';
+    return 'Notificação';
+  };
+
+  // ── Ícone do chip ──────────────────────────────────────────────────────
+  const renderChipIcon = () => {
+    if (isBook)      return <Ionicons name="book"          size={12} color={iconColor} />;
+    if (isLoan)      return <MaterialIcons name="swap-horiz" size={14} color={iconColor} />;
+    if (isChalPost)  return <MaterialIcons name="rate-review" size={14} color={iconColor} />;
+    if (isChallenge) return <MaterialIcons name="emoji-events" size={14} color={iconColor} />;
+    if (isCommunity) return <MaterialIcons name="groups"   size={14} color={iconColor} />;
+    // Seguidor
+    return <Ionicons name="person-add" size={12} color={iconColor} />;
+  };
+
+  // ── Texto da notificação ───────────────────────────────────────────────
+  const getMessageText = () => {
+    if (item.messageType === 'newFollower') return `${item.nome_completo} começou a te seguir!`;
+    if (item.messageType === 'loanRequest') return `${item.nome_completo} solicitou emprestado "${item.titleBook ?? 'seu livro'}".`;
+    if (isChalPost)  return item.message || `${item.nome_completo} publicou no desafio`;
+    if (isChallenge) return item.message || `${item.nome_completo} te convidou para um desafio`;
+    if (isBook)      return `${item.nome_completo} adicionou um novo livro`;
+    if (isCommunity) return item.message || 'Notificação da comunidade';
+    return item.message || `${item.nome_completo} enviou uma notificação`;
+  };
 
   return (
     <Pressable
-      style={[
-        styles.card,
-        { backgroundColor: theme.card, borderColor: theme.border },
-        isUnread && { backgroundColor: unreadBg, borderColor: unreadBorder },
-      ]}
+      style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}
       onPress={onPress}
     >
+      {/* Barra lateral colorida à esquerda — identifica a categoria visualmente */}
+      {palette && (
+        <View style={[styles.categoryBar, { backgroundColor: palette.dotColor }]} />
+      )}
+
       {/* Avatar */}
       <View style={styles.avatarWrap}>
         <Image
@@ -116,28 +249,18 @@ const NotificationItem = memo(function NotificationItem({
           style={[styles.avatar, { backgroundColor: softTile }]}
         />
         {isUnread && (
-          <View
-            style={[
-              styles.unreadDot,
-              { backgroundColor: theme.secondary, borderColor: theme.card },
-            ]}
-          />
+          <View style={[styles.unreadDot, { backgroundColor: dotColor, borderColor: theme.card }]} />
         )}
       </View>
 
       {/* Conteúdo */}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.titleRow}>
-          <View style={[styles.typeChip, { backgroundColor: softTile, borderColor: theme.border }]}>
-            {isBook ? (
-              <Ionicons name="book" size={12} color={theme.text} />
-            ) : isLoan ? (
-              <MaterialIcons name="swap-horiz" size={14} color={theme.text} />
-            ) : (
-              <Ionicons name="person-add" size={12} color={theme.text} />
-            )}
-            <Text style={[styles.typeChipTxt, { color: theme.text }]} numberOfLines={1}>
-              {isBook ? 'Livro' : isLoan ? 'Empréstimo' : 'Seguidor'}
+          {/* Chip sempre colorido */}
+          <View style={[styles.typeChip, { backgroundColor: chipBg, borderColor: chipBorder }]}>
+            {renderChipIcon()}
+            <Text style={[styles.typeChipTxt, { color: chipText }]} numberOfLines={1}>
+              {getChipLabel()}
             </Text>
           </View>
 
@@ -147,26 +270,34 @@ const NotificationItem = memo(function NotificationItem({
         </View>
 
         <Text style={[styles.titleTxt, { color: theme.text }]} numberOfLines={2}>
-          {item.messageType === 'newFollower'
-            ? `${item.nome_completo} começou a te seguir!`
-            : item.messageType === 'loanRequest'
-              ? `${item.nome_completo} solicitou emprestado "${item.titleBook ?? 'seu livro'}".`
-              : `${item.nome_completo} adicionou um novo livro`}
+          {getMessageText()}
         </Text>
 
-        {item.titleBook ? (
+        {item.titleBook && !isChallenge && !isCommunity ? (
           <Text style={[styles.subtitleTxt, { color: theme.textSecondary }]} numberOfLines={1}>
             Livro: {item.titleBook}
           </Text>
         ) : null}
 
-        {isLoan && <View style={styles.buttonsRow}>{/* botões se reativar */}</View>}
+        {isChallenge && item.titleChallenge ? (
+          <Text style={[styles.subtitleTxt, { color: theme.textSecondary }]} numberOfLines={1}>
+            Desafio: {item.titleChallenge}
+          </Text>
+        ) : null}
+
+        {isLoan && <View style={styles.buttonsRow} />}
       </View>
 
       {/* Trailing */}
       <View style={styles.trailing}>
         {(isBook || isLoan) && bookUri ? (
           <Image source={{ uri: bookUri }} style={[styles.bookThumb, { backgroundColor: softTile }]} />
+        ) : null}
+
+        {(isChallenge || isCommunity) ? (
+          <View style={styles.challengeIconWrap}>
+            <MaterialIcons name="chevron-right" size={22} color={palette ? palette.iconColor(isDark) : theme.textSecondary} />
+          </View>
         ) : null}
 
         {isFollower ? (
@@ -183,7 +314,7 @@ const NotificationItem = memo(function NotificationItem({
   );
 });
 
-// ✅ “Item” de anúncio (para inserir no meio da FlatList)
+// ---------- AdItem ----------
 const AdItem = memo(function AdItem({ styles }) {
   return (
     <View style={styles.adItemWrap}>
@@ -191,14 +322,12 @@ const AdItem = memo(function AdItem({ styles }) {
         unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
         size={BannerAdSize.LARGE_BANNER}
         requestOptions={{ requestNonPersonalizedAdsOnly: true }}
-        onAdLoaded={() => console.log('[AdMob] ChatScreen mid loaded')}
-        onAdFailedToLoad={(e) => console.log('[AdMob] ChatScreen mid failed:', e)}
       />
     </View>
   );
 });
 
-// ✅ Rodapé fixo (opcional)
+// ---------- AdFooter ----------
 const AdFooter = memo(function AdFooter({ styles }) {
   return (
     <View style={styles.adFooter}>
@@ -206,8 +335,6 @@ const AdFooter = memo(function AdFooter({ styles }) {
         unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
         size={BannerAdSize.BANNER}
         requestOptions={{ requestNonPersonalizedAdsOnly: true }}
-        onAdLoaded={() => console.log('[AdMob] ChatScreen footer loaded')}
-        onAdFailedToLoad={(e) => console.log('[AdMob] ChatScreen footer failed:', e)}
       />
     </View>
   );
@@ -225,30 +352,25 @@ export default function ChatScreen() {
   const onPrimary = theme?.newText ?? '#111827';
 
   const [notifications, setNotifications] = useState([]);
-  const [followStatus, setFollowStatus] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [followStatus, setFollowStatus]   = useState({});
+  const [loading, setLoading]             = useState(true);
+  const [refreshing, setRefreshing]       = useState(false);
 
-  // ✅ anúncios
-  const [showAdMid, setShowAdMid] = useState(true);       // anúncio “no meio”
-  const [showAdFooter, setShowAdFooter] = useState(false); // rodapé fixo
+  const [showAdMid, setShowAdMid]         = useState(true);
+  const [showAdFooter, setShowAdFooter]   = useState(false);
 
-  // Busca / Filtros
-  const [query, setQuery] = useState('');
+  const [query, setQuery]                 = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [filter, setFilter] = useState('all'); // all | unread | followers | books | loans
+  const [filter, setFilter]               = useState('all');
 
-  // caches
   const fetchedUsersRef = useRef(new Set());
-  const cacheRef = useRef({});
-  const pendingRef = useRef(new Set());
-  const mounted = useRef(true);
+  const cacheRef        = useRef({});
+  const pendingRef      = useRef(new Set());
+  const mounted         = useRef(true);
 
-  // ids lidos localmente (persistidos em AsyncStorage)
   const [readSet, setReadSet] = useState(new Set());
   const markingSetRef = useRef(new Set());
 
-  // debounce
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(t);
@@ -261,20 +383,16 @@ export default function ChatScreen() {
         const set = await loadReadSet(userMongoId);
         if (alive) setReadSet(set);
       })();
-      return () => {
-        alive = false;
-      };
+      return () => { alive = false; };
     }, [userMongoId])
   );
 
-  // --------- API: Notificações ---------
+  // ── Fetch notificações ──────────────────────────────────────────────────
   const fetchNotifications = useCallback(async () => {
     try {
       if (!refreshing) setLoading(true);
 
-      const res = await fetch(
-        `${API_BASE_URL}/notifications/${userMongoId}/all-friends-notifications`
-      );
+      const res  = await fetch(`${API_BASE_URL}/notifications/${userMongoId}/all-friends-notifications`);
       const data = await res.json();
 
       const dateLimit = new Date();
@@ -283,7 +401,7 @@ export default function ChatScreen() {
       const normalized = (Array.isArray(data) ? data : []).map((it) => {
         const base = { ...it, status: coerceStatus(it) };
         if (readSet.has(it._id)) {
-          base.status = 'read';
+          base.status  = 'read';
           base.read_at = base.read_at ?? new Date().toISOString();
         }
         return base;
@@ -295,7 +413,6 @@ export default function ChatScreen() {
 
       InteractionManager.runAfterInteractions(() => {
         if (!mounted.current) return;
-
         setNotifications(filtered);
 
         if (navigation?.isFocused?.()) {
@@ -334,32 +451,25 @@ export default function ChatScreen() {
     useCallback(() => {
       mounted.current = true;
       fetchNotifications();
-      return () => {
-        mounted.current = false;
-      };
+      return () => { mounted.current = false; };
     }, [fetchNotifications])
   );
 
-  // --------- API: Follow status (com cache/lote) ---------
+  // ── Follow status ───────────────────────────────────────────────────────
   const getFollowStatus = useCallback(
     async (userId) => {
       if (cacheRef.current[userId]) return cacheRef.current[userId];
       if (pendingRef.current.has(userId)) {
         return new Promise((resolve) => {
           const iv = setInterval(() => {
-            if (cacheRef.current[userId]) {
-              clearInterval(iv);
-              resolve(cacheRef.current[userId]);
-            }
+            if (cacheRef.current[userId]) { clearInterval(iv); resolve(cacheRef.current[userId]); }
           }, 100);
         });
       }
 
       pendingRef.current.add(userId);
       try {
-        const res = await fetch(
-          `${API_BASE_URL}/connections/${userMongoId}/follow-status/${userId}`
-        );
+        const res  = await fetch(`${API_BASE_URL}/connections/${userMongoId}/follow-status/${userId}`);
         const data = await res.json();
         cacheRef.current[userId] = data;
         return data;
@@ -373,7 +483,6 @@ export default function ChatScreen() {
     [userMongoId]
   );
 
-  // Lote para novos seguidores
   useEffect(() => {
     const newUsers = notifications
       .filter((it) => it.messageType === 'newFollower')
@@ -385,25 +494,19 @@ export default function ChatScreen() {
       .filter((id) => !cacheRef.current[id]);
 
     if (!unique.length) return;
-
     unique.forEach((id) => fetchedUsersRef.current.add(id));
 
     (async () => {
       const results = await Promise.all(unique.map(getFollowStatus));
       const updates = {};
       unique.forEach((id, i) => {
-        if (results[i]) {
-          updates[id] = results[i];
-          cacheRef.current[id] = results[i];
-        }
+        if (results[i]) { updates[id] = results[i]; cacheRef.current[id] = results[i]; }
       });
-      if (Object.keys(updates).length) {
-        setFollowStatus((prev) => ({ ...prev, ...updates }));
-      }
+      if (Object.keys(updates).length) setFollowStatus((prev) => ({ ...prev, ...updates }));
     })();
   }, [notifications, getFollowStatus]);
 
-  // --------- Actions: marcar como lida ---------
+  // ── Marcar como lida ────────────────────────────────────────────────────
   const markAsRead = useCallback(
     async (id) => {
       if (!id) return;
@@ -413,9 +516,7 @@ export default function ChatScreen() {
       if (current && coerceStatus(current) === 'read') return;
 
       setNotifications((prev) =>
-        prev.map((n) =>
-          n._id === id ? { ...n, status: 'read', read_at: n.read_at ?? new Date().toISOString() } : n
-        )
+        prev.map((n) => n._id === id ? { ...n, status: 'read', read_at: n.read_at ?? new Date().toISOString() } : n)
       );
       markingSetRef.current.add(id);
 
@@ -429,22 +530,18 @@ export default function ChatScreen() {
       try {
         const res = await fetch(`${API_BASE_URL}/notifications/${id}/read`, { method: 'PUT' });
         if (!res.ok) {
-          setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, status: 'unread' } : n)));
+          setNotifications((prev) => prev.map((n) => n._id === id ? { ...n, status: 'unread' } : n));
           setReadSet((prev) => {
-            const next = new Set(prev);
-            next.delete(id);
-            saveReadSet(userMongoId, next);
-            return next;
+            const next = new Set(prev); next.delete(id);
+            saveReadSet(userMongoId, next); return next;
           });
         }
       } catch (e) {
         console.log('Erro marcar como lida:', e?.message ?? e);
-        setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, status: 'unread' } : n)));
+        setNotifications((prev) => prev.map((n) => n._id === id ? { ...n, status: 'unread' } : n));
         setReadSet((prev) => {
-          const next = new Set(prev);
-          next.delete(id);
-          saveReadSet(userMongoId, next);
-          return next;
+          const next = new Set(prev); next.delete(id);
+          saveReadSet(userMongoId, next); return next;
         });
       } finally {
         markingSetRef.current.delete(id);
@@ -453,92 +550,67 @@ export default function ChatScreen() {
     [notifications, userMongoId]
   );
 
-  // Handlers FollowButton
   const onFollowChangeFactory = useCallback(
     (targetUserId) => (isFollowing) => {
       setFollowStatus((prev) => {
-        const updated = {
-          ...prev,
-          [targetUserId]: { ...(prev[targetUserId] || {}), isFollowing },
-        };
+        const updated = { ...prev, [targetUserId]: { ...(prev[targetUserId] || {}), isFollowing } };
         cacheRef.current[targetUserId] = updated[targetUserId];
         return updated;
       });
-    },
-    []
+    }, []
   );
 
   const onAfterFollowChange = useCallback(() => {}, []);
 
-  const handleAcceptLoan = useCallback(
-    async (request) => {
-      try {
-        markAsRead(request._id);
-      } catch (e) {
-        console.log('Erro aceitar empréstimo:', e?.message ?? e);
-      }
-    },
-    [markAsRead]
-  );
+  const handleAcceptLoan  = useCallback(async (request) => { try { markAsRead(request._id); } catch {} }, [markAsRead]);
+  const handleDeclineLoan = useCallback(async (request) => { try { markAsRead(request._id); } catch {} }, [markAsRead]);
 
-  const handleDeclineLoan = useCallback(
-    async (request) => {
-      try {
-        markAsRead(request._id);
-      } catch (e) {
-        console.log('Erro recusar empréstimo:', e?.message ?? e);
-      }
-    },
-    [markAsRead]
-  );
+  const onRefresh = useCallback(() => { setRefreshing(true); fetchNotifications(); }, [fetchNotifications]);
 
-  const onRefresh = useCallback(() => {
-    setRefreshing(true);
-    fetchNotifications();
-  }, [fetchNotifications]);
+  // ── Contagens para chips ────────────────────────────────────────────────
+  const communityCount  = notifications.filter((n) => isCommunityType(n.messageType)).length;
+  const challengeCount  = notifications.filter((n) => isChallengeType(n.messageType)).length;
 
-  // --------- Filtro/Busca em memória ---------
+  // ── Filtro / Busca ──────────────────────────────────────────────────────
   const filteredListRaw = useMemo(() => {
     let list = notifications;
 
-    if (filter === 'unread') list = list.filter((n) => coerceStatus(n) === 'unread');
-    if (filter === 'followers') list = list.filter((n) => n.messageType === 'newFollower');
-    if (filter === 'books') list = list.filter((n) => n.messageType === 'bookAdded');
-    if (filter === 'loans') list = list.filter((n) => n.messageType === 'loanRequest');
+    if (filter === 'unread')      list = list.filter((n) => coerceStatus(n) === 'unread');
+    if (filter === 'followers')   list = list.filter((n) => n.messageType === 'newFollower');
+    if (filter === 'books')       list = list.filter((n) => n.messageType === 'bookAdded');
+    if (filter === 'loans')       list = list.filter((n) => n.messageType === 'loanRequest');
+    if (filter === 'challenges')  list = list.filter((n) => isChallengeType(n.messageType));
+    if (filter === 'communities') list = list.filter((n) => isCommunityType(n.messageType));
 
     const q = normalize(debouncedQuery);
     if (q) {
       list = list.filter((n) => {
-        const name = normalize(n.nome_completo || '');
-        const book = normalize(n.titleBook || '');
-        return name.includes(q) || book.includes(q);
+        const name      = normalize(n.nome_completo  || '');
+        const book      = normalize(n.titleBook      || '');
+        const challenge = normalize(n.titleChallenge || '');
+        const msg       = normalize(n.message        || '');
+        return name.includes(q) || book.includes(q) || challenge.includes(q) || msg.includes(q);
       });
     }
     return list;
   }, [notifications, filter, debouncedQuery]);
 
-  // ✅ Lista final com “item” de anúncio inserido
   const filteredList = useMemo(() => {
     if (!showAdMid) return filteredListRaw;
     if (!Array.isArray(filteredListRaw) || filteredListRaw.length < 4) return filteredListRaw;
 
     const ad = { __type: 'ad', _id: 'ad-mid-1' };
-
-    // evita duplicar
     if (filteredListRaw.some((x) => x?.__type === 'ad')) return filteredListRaw;
 
     const copy = [...filteredListRaw];
-    copy.splice(3, 0, ad); // após o 3º item
+    copy.splice(3, 0, ad);
     return copy;
   }, [filteredListRaw, showAdMid]);
 
-  // --------- Renderers ----------
+  // ── Render item ─────────────────────────────────────────────────────────
   const renderItem = useCallback(
     ({ item }) => {
-      // ✅ Render de anúncio
-      if (item?.__type === 'ad') {
-        return <AdItem styles={styles} />;
-      }
+      if (item?.__type === 'ad') return <AdItem styles={styles} />;
 
       const status = followStatus[item.user_id];
       const unread = coerceStatus(item) === 'unread';
@@ -547,24 +619,44 @@ export default function ChatScreen() {
         Keyboard.dismiss();
         if (unread) markAsRead(item._id);
 
-        const img1 = item.imageBook ? toHttps(item.imageBook) : null;
-        const img2 = item.foto_perfil ? toHttps(item.foto_perfil) : null;
-
-        if (img1) {
-          try { await Image.prefetch(img1); } catch {}
-        }
-        if (img2) {
-          try { await Image.prefetch(img2); } catch {}
-        }
-
         if (item.messageType === 'newFollower') {
           navigation.navigate('FriendsProfile', { friendId: item.user_id });
+          return;
         }
+
+        if (item.messageType === 'challengePost') {
+          if (item.challenge_id) navigation.navigate('ChallengeDetail', { challengeId: item.challenge_id });
+          return;
+        }
+
+        if (isChallengeType(item.messageType)) {
+          if (item.messageType === 'challengeInvite') {
+            navigation.navigate('ChallengesHome', { initialTab: 'invites' });
+          } else if (item.challenge_id) {
+            navigation.navigate('ChallengeDetail', { challengeId: item.challenge_id });
+          }
+          return;
+        }
+
+        if (isCommunityType(item.messageType)) {
+          const communityId = item.challenge_id;
+          if (item.messageType === 'communityJoinRequest') {
+            if (communityId) navigation.navigate('CommunityPendingRequests', { communityId });
+            return;
+          }
+          if (communityId) navigation.navigate('CommunityDetail', { communityId });
+          return;
+        }
+
+        const img1 = item.imageBook   ? toHttps(item.imageBook)   : null;
+        const img2 = item.foto_perfil ? toHttps(item.foto_perfil) : null;
+        if (img1) { try { await Image.prefetch(img1); } catch {} }
+        if (img2) { try { await Image.prefetch(img2); } catch {} }
       };
 
       const onFollowChange = onFollowChangeFactory(item.user_id);
-      const onAcceptLoan = () => handleAcceptLoan(item);
-      const onDeclineLoan = () => handleDeclineLoan(item);
+      const onAcceptLoan   = () => handleAcceptLoan(item);
+      const onDeclineLoan  = () => handleDeclineLoan(item);
 
       return (
         <NotificationItem
@@ -582,30 +674,15 @@ export default function ChatScreen() {
         />
       );
     },
-    [
-      styles,
-      followStatus,
-      markAsRead,
-      navigation,
-      onFollowChangeFactory,
-      handleAcceptLoan,
-      handleDeclineLoan,
-      theme,
-      isDark,
-      onAfterFollowChange,
-    ]
+    [styles, followStatus, markAsRead, navigation, onFollowChangeFactory,
+     handleAcceptLoan, handleDeclineLoan, theme, isDark, onAfterFollowChange]
   );
 
-  // Auto “marcar como lida” ao ficar visível ≥ 60%
   const onViewableItemsChanged = useRef(({ viewableItems }) => {
     for (const vi of viewableItems) {
       const it = vi.item;
-      // ✅ não tenta marcar anúncio como lido
       if (it?.__type === 'ad') continue;
-
-      if (it && coerceStatus(it) === 'unread') {
-        markAsRead(it._id);
-      }
+      if (it && coerceStatus(it) === 'unread') markAsRead(it._id);
     }
   }).current;
 
@@ -622,7 +699,7 @@ export default function ChatScreen() {
         resizeMode="contain"
       />
       <Text style={[styles.emptyTitle, { color: theme.text }]}>Nada por aqui</Text>
-      <Text style={[styles.emptyMsg, { color: theme.textSecondary }]}>Sem mensagens recentes.</Text>
+      <Text style={[styles.emptyMsg,   { color: theme.textSecondary }]}>Sem mensagens recentes.</Text>
     </View>
   );
 
@@ -637,20 +714,13 @@ export default function ChatScreen() {
       {/* Top bar */}
       <View style={[styles.topBar, { backgroundColor: theme.primary }]}>
         <TouchableOpacity
-          style={[
-            styles.iconBtn,
-            { backgroundColor: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.05)' },
-          ]}
+          style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.05)' }]}
           onPress={() => navigation.goBack()}
           accessibilityLabel="Voltar"
         >
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-
-        <Text style={[styles.headerTitle, { color: onPrimary }]} numberOfLines={1}>
-          Mensagens
-        </Text>
-
+        <Text style={[styles.headerTitle, { color: onPrimary }]} numberOfLines={1}>Mensagens</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -660,79 +730,38 @@ export default function ChatScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Buscar por nome ou livro…"
+          placeholder="Buscar por nome, livro, desafio ou comunidade…"
           placeholderTextColor={theme.label}
           style={[styles.searchInput, { color: theme.text }]}
           returnKeyType="search"
         />
         {query.length > 0 && (
-          <TouchableOpacity onPress={() => setQuery('')} accessibilityLabel="Limpar busca">
+          <TouchableOpacity onPress={() => setQuery('')}>
             <Ionicons name="close-circle" size={18} color={theme.label} />
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Chips de filtro */}
+      {/* ── Chips de filtro com cor de categoria ───────────────────────── */}
       <View style={styles.filters}>
-        <FilterChip
-          label="Todos"
-          count={notifications.length}
-          active={filter === 'all'}
-          onPress={() => setFilter('all')}
-          theme={theme}
-          styles={styles}
-        />
-        <FilterChip
-          label="Não lidas"
-          count={notifications.filter((n) => coerceStatus(n) === 'unread').length}
-          active={filter === 'unread'}
-          onPress={() => setFilter('unread')}
-          theme={theme}
-          styles={styles}
-        />
-        <FilterChip
-          label="Seguidores"
-          count={notifications.filter((n) => n.messageType === 'newFollower').length}
-          active={filter === 'followers'}
-          onPress={() => setFilter('followers')}
-          theme={theme}
-          styles={styles}
-        />
-        <FilterChip
-          label="Livros"
-          count={notifications.filter((n) => n.messageType === 'bookAdded').length}
-          active={filter === 'books'}
-          onPress={() => setFilter('books')}
-          theme={theme}
-          styles={styles}
-        />
-        <FilterChip
-          label="Empréstimos"
-          count={notifications.filter((n) => n.messageType === 'loanRequest').length}
-          active={filter === 'loans'}
-          onPress={() => setFilter('loans')}
-          theme={theme}
-          styles={styles}
-        />
+        <FilterChip label="Todos"       count={notifications.length}                                                 active={filter==='all'}         accentColor={null}      onPress={() => setFilter('all')}         theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label="Não lidas"   count={notifications.filter((n)=>coerceStatus(n)==='unread').length}        active={filter==='unread'}      accentColor="#6366F1"   onPress={() => setFilter('unread')}      theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label="Seguidores"  count={notifications.filter((n)=>n.messageType==='newFollower').length}     active={filter==='followers'}   accentColor={CATEGORY_PALETTE.social.dotColor}    onPress={() => setFilter('followers')}   theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label="Livros"      count={notifications.filter((n)=>n.messageType==='bookAdded').length}       active={filter==='books'}       accentColor={CATEGORY_PALETTE.book.dotColor}      onPress={() => setFilter('books')}       theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label="Empréstimos" count={notifications.filter((n)=>n.messageType==='loanRequest').length}     active={filter==='loans'}       accentColor={CATEGORY_PALETTE.loan.dotColor}      onPress={() => setFilter('loans')}       theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label="Desafios"    count={challengeCount}                                                       active={filter==='challenges'}  accentColor={CATEGORY_PALETTE.challenge.dotColor} onPress={() => setFilter('challenges')}  theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label="Comunidades" count={communityCount}                                                       active={filter==='communities'} accentColor={CATEGORY_PALETTE.community.dotColor} onPress={() => setFilter('communities')} theme={theme} styles={styles} isDark={isDark} />
       </View>
 
       {/* Lista */}
       <FlatList
         data={filteredList}
-        keyExtractor={(item) => (item?.__type === 'ad' ? item._id : item._id)}
+        keyExtractor={(item) => item._id}
         renderItem={renderItem}
-        contentContainerStyle={[
-          styles.listContent,
-          showAdFooter ? { paddingBottom: 24 + 60 } : null,
-        ]}
+        contentContainerStyle={[styles.listContent, showAdFooter ? { paddingBottom: 24 + 60 } : null]}
         ListEmptyComponent={!loading ? ListEmpty : null}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.primary}
-            colors={[theme.primary]}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} colors={[theme.primary]} />
         }
         initialNumToRender={10}
         windowSize={10}
@@ -743,34 +772,52 @@ export default function ChatScreen() {
         viewabilityConfig={viewabilityConfig}
       />
 
-      {/* ✅ Rodapé fixo (se quiser ligar) */}
       {showAdFooter && <AdFooter styles={styles} />}
     </SafeAreaView>
   );
 }
 
-/* ---------- Chip reutilizável (responsivo) ---------- */
-function FilterChip({ label, count, active, onPress, theme, styles }) {
+/* ---------- FilterChip -------------------------------------------- */
+function FilterChip({ label, count, active, accentColor, onPress, theme, styles, isDark }) {
+  // Chip ativo: fundo da cor de acento da categoria; inativo: card padrão
+  const activeBg     = accentColor ?? theme.primary;
+  const activeBorder = accentColor ?? theme.primary;
+
   return (
     <Pressable
       style={[
         styles.chip,
         { backgroundColor: theme.card, borderColor: theme.border },
-        active && { backgroundColor: theme.primary, borderColor: theme.primary },
+        active && { backgroundColor: activeBg, borderColor: activeBorder },
       ]}
       onPress={onPress}
     >
-      <Text style={[styles.chipTxt, { color: theme.text }, active && { color: '#111827' }]} numberOfLines={1}>
+      {/* Ponto colorido quando inativo, para indicar cor da categoria */}
+      {!active && accentColor && (
+        <View style={[styles.chipDot, { backgroundColor: accentColor }]} />
+      )}
+      <Text
+        style={[
+          styles.chipTxt,
+          { color: theme.text },
+          active && { color: '#FFFFFF' },
+        ]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
-      <View style={[styles.badge, { backgroundColor: theme.border }, active && styles.badgeActive]}>
-        <Text style={styles.badgeTxt}>{count}</Text>
+      <View style={[
+        styles.badge,
+        { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)' },
+        active && { backgroundColor: 'rgba(255,255,255,0.25)' },
+      ]}>
+        <Text style={[styles.badgeTxt, active && { color: '#FFFFFF' }]}>{count}</Text>
       </View>
     </Pressable>
   );
 }
 
-/* ---------- Styles (responsivos) ---------- */
+/* ---------- Styles ------------------------------------------------- */
 function mkStyles(theme, isDark, width) {
   const isSmall = width < 360;
 
@@ -778,188 +825,185 @@ function mkStyles(theme, isDark, width) {
     container: { flex: 1 },
 
     topBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection:   'row',
+      alignItems:      'center',
       paddingHorizontal: isSmall ? 10 : 14,
-      paddingVertical: isSmall ? 8 : 10,
+      paddingVertical:   isSmall ? 8  : 10,
       gap: 12,
     },
     iconBtn: {
-      width: isSmall ? 40 : 44,
-      height: isSmall ? 40 : 44,
+      width:        isSmall ? 40 : 44,
+      height:       isSmall ? 40 : 44,
       borderRadius: 12,
-      alignItems: 'center',
+      alignItems:   'center',
       justifyContent: 'center',
     },
     headerTitle: {
-      flex: 1,
-      textAlign: 'center',
-      fontSize: isSmall ? 18 : 20,
+      flex:       1,
+      textAlign:  'center',
+      fontSize:   isSmall ? 18 : 20,
       fontWeight: '800',
     },
 
     searchWrap: {
-      marginTop: 8,
-      marginHorizontal: isSmall ? 12 : 16,
-      marginBottom: 6,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      borderWidth: 1,
-      borderRadius: 14,
+      marginTop:         8,
+      marginHorizontal:  isSmall ? 12 : 16,
+      marginBottom:      6,
+      flexDirection:     'row',
+      alignItems:        'center',
+      gap:               8,
+      borderWidth:       1,
+      borderRadius:      14,
       paddingHorizontal: 12,
-      paddingVertical: isSmall ? 8 : 10,
+      paddingVertical:   isSmall ? 8 : 10,
     },
     searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
 
     filters: {
-      flexDirection: 'row',
-      gap: 8,
+      flexDirection:     'row',
+      gap:               8,
       paddingHorizontal: isSmall ? 12 : 16,
-      paddingVertical: 8,
-      flexWrap: 'wrap',
+      paddingVertical:   8,
+      flexWrap:          'wrap',
     },
     chip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      borderWidth: 1,
+      flexDirection:     'row',
+      alignItems:        'center',
+      gap:               6,
+      borderWidth:       1,
       paddingHorizontal: isSmall ? 10 : 12,
-      paddingVertical: 8,
-      borderRadius: 999,
-      maxWidth: '100%',
+      paddingVertical:   7,
+      borderRadius:      999,
+      maxWidth:          '100%',
     },
-    chipTxt: { fontWeight: '700', fontSize: isSmall ? 12 : 13 },
-    badge: {
-      minWidth: 22,
-      height: 22,
-      borderRadius: 11,
-      paddingHorizontal: 6,
-      alignItems: 'center',
-      justifyContent: 'center',
+    // ✅ Ponto colorido no chip inativo para indicar categoria
+    chipDot: {
+      width:        8,
+      height:       8,
+      borderRadius: 4,
     },
-    badgeActive: { backgroundColor: '#111827' },
-    badgeTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
+    chipTxt:     { fontWeight: '700', fontSize: isSmall ? 12 : 13 },
+    badge:       { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
+    badgeActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
+    badgeTxt:    { color: '#fff', fontSize: 12, fontWeight: '800' },
 
-    listContent: {
-      padding: isSmall ? 12 : 16,
-      paddingBottom: 24,
-    },
+    listContent: { padding: isSmall ? 12 : 16, paddingBottom: 24 },
 
+    // ✅ Card com barra lateral colorida
     card: {
-      borderRadius: 16,
-      padding: isSmall ? 10 : 12,
-      marginBottom: 10,
+      borderRadius:  16,
+      paddingVertical:   isSmall ? 10 : 12,
+      paddingRight:      isSmall ? 10 : 12,
+      paddingLeft:       0,   // a barra lateral ocupa o left
+      marginBottom:  10,
       flexDirection: 'row',
-      gap: isSmall ? 10 : 12,
-      alignItems: 'center',
-      borderWidth: 1,
-      elevation: 2,
-      shadowColor: '#000',
+      gap:           isSmall ? 10 : 12,
+      alignItems:    'center',
+      borderWidth:   1,
+      elevation:     2,
+      shadowColor:   '#000',
       shadowOpacity: 0.06,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 4 },
+      shadowRadius:  8,
+      shadowOffset:  { width: 0, height: 4 },
+      overflow:      'hidden',
+    },
+    // ✅ Barra lateral colorida à esquerda
+    categoryBar: {
+      width:  4,
+      alignSelf: 'stretch',
+      borderTopLeftRadius:    16,
+      borderBottomLeftRadius: 16,
+      marginRight: 10,
     },
 
     avatarWrap: { position: 'relative' },
     avatar: {
-      width: isSmall ? 44 : 52,
-      height: isSmall ? 44 : 52,
+      width:        isSmall ? 44 : 52,
+      height:       isSmall ? 44 : 52,
       borderRadius: isSmall ? 22 : 26,
     },
     unreadDot: {
-      position: 'absolute',
-      right: -2,
-      top: -2,
-      width: 12,
-      height: 12,
+      position:     'absolute',
+      right:        -2,
+      top:          -2,
+      width:        12,
+      height:       12,
       borderRadius: 6,
-      borderWidth: 2,
+      borderWidth:  2,
     },
 
-    titleRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: 8,
-    },
+    titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     typeChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
+      flexDirection:     'row',
+      alignItems:        'center',
+      gap:               6,
       paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 999,
-      borderWidth: 1,
-      maxWidth: isSmall ? 140 : 200,
+      paddingVertical:   4,
+      borderRadius:      999,
+      borderWidth:       1,
+      maxWidth:          isSmall ? 140 : 200,
     },
     typeChipTxt: { fontSize: 11, fontWeight: '800' },
-    timeTxt: { fontSize: 11 },
+    timeTxt:     { fontSize: 11 },
 
-    titleTxt: { fontSize: isSmall ? 13 : 14, fontWeight: '800', marginTop: 6 },
+    titleTxt:    { fontSize: isSmall ? 13 : 14, fontWeight: '800', marginTop: 6 },
     subtitleTxt: { fontSize: 12, marginTop: 2 },
 
-    buttonsRow: {
-      flexDirection: 'row',
-      gap: 8,
-      marginTop: 10,
-      flexWrap: 'wrap',
-    },
-    actionBtn: {
-      paddingVertical: 8,
-      paddingHorizontal: 14,
-      borderRadius: 999,
-    },
+    buttonsRow:   { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+    actionBtn:    { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
     actionBtnTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
 
     trailing: {
-      alignItems: 'flex-end',
+      alignItems:     'flex-end',
       justifyContent: 'center',
-      gap: 8,
-      marginLeft: 8,
-      minWidth: isSmall ? 54 : 64,
+      gap:            8,
+      marginLeft:     8,
+      minWidth:       isSmall ? 54 : 64,
     },
     bookThumb: {
-      width: isSmall ? 40 : 48,
-      height: isSmall ? 54 : 64,
+      width:        isSmall ? 40 : 48,
+      height:       isSmall ? 54 : 64,
       borderRadius: 6,
     },
-
-    emptyWrap: { alignItems: 'center', paddingTop: 40, paddingHorizontal: 24 },
-    emptyImg: { width: isSmall ? 160 : 200, height: isSmall ? 160 : 200, marginBottom: 8 },
-    emptyTitle: { fontSize: 18, fontWeight: '800' },
-    emptyMsg: { fontSize: 14, textAlign: 'center' },
-
-    // ✅ anúncio no meio
-    adItemWrap: {
-      marginBottom: 10,
-      alignItems: 'center',
+    challengeIconWrap: {
+      width:          isSmall ? 40 : 48,
+      alignItems:     'center',
       justifyContent: 'center',
-      paddingVertical: 8,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.card,
-      elevation: 2,
-      shadowColor: '#000',
-      shadowOpacity: 0.05,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 2 },
     },
 
-    // ✅ rodapé fixo
+    emptyWrap:  { alignItems: 'center', paddingTop: 40, paddingHorizontal: 24 },
+    emptyImg:   { width: isSmall ? 160 : 200, height: isSmall ? 160 : 200, marginBottom: 8 },
+    emptyTitle: { fontSize: 18, fontWeight: '800' },
+    emptyMsg:   { fontSize: 14, textAlign: 'center' },
+
+    adItemWrap: {
+      marginBottom:    10,
+      alignItems:      'center',
+      justifyContent:  'center',
+      paddingVertical: 8,
+      borderRadius:    16,
+      borderWidth:     1,
+      borderColor:     theme.border,
+      backgroundColor: theme.card,
+      elevation:       2,
+      shadowColor:     '#000',
+      shadowOpacity:   0.05,
+      shadowRadius:    6,
+      shadowOffset:    { width: 0, height: 2 },
+    },
+
     adFooter: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      bottom: 0,
-      paddingBottom: 8,
-      paddingTop: 8,
-      alignItems: 'center',
-      justifyContent: 'center',
+      position:        'absolute',
+      left:            0,
+      right:           0,
+      bottom:          0,
+      paddingBottom:   8,
+      paddingTop:      8,
+      alignItems:      'center',
+      justifyContent:  'center',
       backgroundColor: theme.bg,
-      borderTopWidth: 1,
-      borderTopColor: theme.border,
+      borderTopWidth:  1,
+      borderTopColor:  theme.border,
     },
   });
 }

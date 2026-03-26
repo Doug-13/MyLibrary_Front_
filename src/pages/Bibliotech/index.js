@@ -15,6 +15,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { APP_VERSION } from '../../config/appConfig.js';
 
 // ✅ AdMob
 import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
@@ -388,7 +389,9 @@ export default function AboutScreen() {
             </View>
           </View>
 
-          <Text style={styles.version}>Versão 2026.25.02.18</Text>
+          <Text style={styles.version}>Versão {APP_VERSION}</Text>
+
+
         </ScrollView>
 
         {/* ✅ AdMob (rodapé fixo) — opcional */}

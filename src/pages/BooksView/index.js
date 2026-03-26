@@ -20,49 +20,71 @@ import {
   KeyboardAvoidingView,
   Platform,
   Keyboard,
+  Animated,
+  Easing,
 } from 'react-native';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { RadioButton } from 'react-native-paper';
 import LottieView from 'lottie-react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import IconCommunity from 'react-native-vector-icons/MaterialCommunityIcons';
+import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
-
-// ✅ SafeArea "de verdade"
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-
-// ✅ AdMob
 import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import ReadingJournal from './../Readingjournal';
 
 const RADIUS = 12;
-const ELEV = 2;
+const ELEV   = 2;
 
-/**
- * ✅ Normaliza status vindo do backend
- * e garante que o estado fique SEMPRE em:
- *  - 'lido' | 'lendo' | 'não lido'
- */
+// ─── Utils ────────────────────────────────────────────────────────────────────
 const normalizeStatus = (value) => {
-  const raw = String(value || '').trim().toLowerCase();
+  const raw   = String(value || '').trim().toLowerCase();
   const plain = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-  if (plain === 'lido') return 'lido';
-  if (plain === 'lendo') return 'lendo';
-
-  if (
-    plain === 'nao lido' ||
-    plain === 'naolido' ||
-    plain === 'nao-lido' ||
-    plain === 'nao_lido'
-  ) {
-    return 'não lido';
-  }
-
+  if (plain === 'lido')   return 'lido';
+  if (plain === 'lendo')  return 'lendo';
+  if (['nao lido','naolido','nao-lido','nao_lido'].includes(plain)) return 'não lido';
   return 'não lido';
 };
 
-// ✅ ScreenShell FORA do componente (evita remount e perda de foco)
+const formatDateBR = (date) => {
+  if (!date) return '';
+  try {
+    return new Intl.DateTimeFormat('pt-BR').format(date instanceof Date ? date : new Date(date));
+  } catch {
+    const d     = date instanceof Date ? date : new Date(date);
+    const day   = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${day}/${month}/${d.getFullYear()}`;
+  }
+};
+
+const parseDateInputToDate = (value) => {
+  if (!value) return new Date();
+  if (value instanceof Date) return value;
+  const str = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    const [y, m, d] = str.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(str)) {
+    const [d, m, y] = str.split('/').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+};
+
+const toApiDate = (date) => {
+  if (!date) return undefined;
+  const d = date instanceof Date ? date : parseDateInputToDate(date);
+  if (Number.isNaN(d.getTime())) return undefined;
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+
+// ─── Shell ────────────────────────────────────────────────────────────────────
 const ScreenShell = React.memo(function ScreenShell({ children, theme, isDark }) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary }} edges={['top']}>
@@ -71,66 +93,165 @@ const ScreenShell = React.memo(function ScreenShell({ children, theme, isDark })
         backgroundColor={theme.primary}
         translucent={false}
       />
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['left', 'right', 'bottom']}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['left','right','bottom']}>
         {children}
       </SafeAreaView>
     </SafeAreaView>
   );
 });
 
+// ─── Tab bar ──────────────────────────────────────────────────────────────────
+const TABS = [
+  { key: 'details', label: 'Detalhes', icon: 'book-open-page-variant-outline' },
+  { key: 'journal', label: 'Diário',   icon: 'notebook-edit-outline' },
+];
+
+function BookTabBar({ active, onChange, theme, isDark, journalCount }) {
+  const indicatorAnim = useRef(new Animated.Value(0)).current;
+
+  const switchTab = (key) => {
+    onChange(key);
+    Animated.spring(indicatorAnim, {
+      toValue: key === 'details' ? 0 : 1,
+      useNativeDriver: false,
+      tension: 130,
+      friction: 11,
+    }).start();
+  };
+
+  const indicatorLeft = indicatorAnim.interpolate({
+    inputRange:  [0, 1],
+    outputRange: ['0%', '50%'],
+  });
+
+  return (
+    <View style={[tabStyles.wrap, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {/* Indicador deslizante */}
+      <Animated.View
+        style={[
+          tabStyles.indicator,
+          { left: indicatorLeft, backgroundColor: theme.primary },
+        ]}
+      />
+
+      {TABS.map((tab) => {
+        const isActive = active === tab.key;
+        const color    = isActive ? '#111827' : theme.textSecondary;
+        return (
+          <TouchableOpacity
+            key={tab.key}
+            style={tabStyles.tab}
+            onPress={() => switchTab(tab.key)}
+            activeOpacity={0.8}
+          >
+            <IconCommunity name={tab.icon} size={16} color={color} />
+            <Text style={[tabStyles.label, { color }, isActive && tabStyles.labelActive]}>
+              {tab.label}
+            </Text>
+            {/* Badge de contagem no Diário */}
+            {tab.key === 'journal' && journalCount > 0 && (
+              <View style={[tabStyles.badge, { backgroundColor: isActive ? '#11182720' : theme.border }]}>
+                <Text style={[tabStyles.badgeText, { color }]}>{journalCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+const tabStyles = StyleSheet.create({
+  wrap: {
+    flexDirection: 'row',
+    marginBottom: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    height: 48,
+    position: 'relative',
+  },
+  indicator: {
+    position: 'absolute',
+    top: 0, bottom: 0,
+    width: '50%',
+    borderRadius: 13,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    zIndex: 1,
+  },
+  label: { fontSize: 14, fontWeight: '700' },
+  labelActive: { fontWeight: '900' },
+  badge: {
+    minWidth: 18, height: 18,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  badgeText: { fontSize: 10, fontWeight: '900' },
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tela principal
+// ─────────────────────────────────────────────────────────────────────────────
 const BooksView = () => {
-  const route = useRoute();
+  const route      = useRoute();
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+  const insets     = useSafeAreaInsets();
 
-  const { timeStamp } = useContext(AuthContext);
+  const { timeStamp, userMongoId }  = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
-  const isDark = !!navTheme?.dark;
+  const isDark              = !!navTheme?.dark;
+  const onPrimary           = '#111827';
+  const { bookId }          = route.params;
 
-  const onPrimary = '#111827';
-  const { bookId } = route.params;
-
+  // ── Book state ────────────────────────────────────────────────────────────
   const [bookDetails, setBookDetails] = useState(null);
   const [loanDetails, setLoanDetails] = useState([]);
-  const [loading, setLoading] = useState(true); // ✅ só no primeiro load
-  const [error, setError] = useState(null);
+  const [loading, setLoading]         = useState(true);
+  const [error, setError]             = useState(null);
 
-  const [currentPage, setCurrentPage] = useState('');
-  const [isLearn, setIsLearn] = useState('não lido');
-  const [isModalVisible, setModalVisible] = useState(false);
-  const [selectedLoanId, setSelectedLoanId] = useState(null);
-  const [showFullDescription, setShowFullDescription] = useState(false);
+  const [currentPage,      setCurrentPage]      = useState('');
+  const [isLearn,          setIsLearn]          = useState('não lido');
+  const [readingStartDate, setReadingStartDate] = useState('');
+  const [readingEndDate,   setReadingEndDate]   = useState('');
+  const [readingComment,   setReadingComment]   = useState('');
+  const [review,           setReview]           = useState('');
 
-  // ✅ AdMob
-  // DEV: TestIds.BANNER | PROD: troque pelo seu unit id real
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
+  const [isModalVisible,     setModalVisible]      = useState(false);
+  const [selectedLoanId,     setSelectedLoanId]    = useState(null);
+  const [showFullDescription,setShowFullDescription] = useState(false);
+
+  // ── Tab state ─────────────────────────────────────────────────────────────
+  const [activeTab,    setActiveTab]    = useState('details');
+  const [journalCount, setJournalCount] = useState(0); // badge do Diário
+
+  const adUnitId     = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
   const [showBanner] = useState(true);
   const bannerHeight = showBanner ? 60 : 0;
 
-  // ✅ evita “roubar” o foco do input ao revalidar/refetch
   const editingPageRef = useRef(false);
-
-  // ✅ impede que o fetch sobrescreva status/página quando o usuário já mexeu
-  const dirtyRef = useRef({ status: false, page: false });
-
-  // ✅ controla loading somente no primeiro carregamento (não desmonta a tela nos refresh)
+  const dirtyRef       = useRef({
+    status: false, page: false, startDate: false,
+    endDate: false, comment: false, review: false,
+  });
   const firstLoadRef = useRef(true);
-
-  // ✅ para focar o input ao selecionar "lendo"
   const pageInputRef = useRef(null);
 
-  const pendingLoans = useMemo(
-    () => loanDetails.filter((loan) => loan.status === 'Pendente'),
-    [loanDetails]
-  );
+  const pendingLoans = useMemo(() => loanDetails.filter((l) => l.status === 'Pendente'), [loanDetails]);
   const isBookLoaned = pendingLoans.length > 0;
 
+  // ── Fetch livro ───────────────────────────────────────────────────────────
   const fetchBookDetails = useCallback(async () => {
     try {
-      // ✅ só mostra loading no primeiro load
       if (firstLoadRef.current) setLoading(true);
       setError(null);
-
       const response = await fetch(`${API_BASE_URL}/books/${bookId}/loans`);
       if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
       const data = await response.json();
@@ -138,160 +259,144 @@ const BooksView = () => {
       setBookDetails(data.book);
       setLoanDetails(data.loans || []);
 
-      const statusFromApi = normalizeStatus(data.book?.status || 'não lido');
-
-      // ✅ só atualiza status/página automaticamente se o usuário NÃO mexeu ainda
-      if (!dirtyRef.current.status) {
-        setIsLearn(statusFromApi);
-      }
-
-      const pageFromApi =
-        data.book?.currentPage !== undefined && data.book?.currentPage !== null
-          ? String(data.book.currentPage)
-          : '';
-
-      if (!dirtyRef.current.page && !editingPageRef.current) {
-        setCurrentPage(pageFromApi);
-      }
-    } catch (err) {
+      if (!dirtyRef.current.status)
+        setIsLearn(normalizeStatus(data.book?.status || 'não lido'));
+      if (!dirtyRef.current.page && !editingPageRef.current)
+        setCurrentPage(data.book?.currentPage != null ? String(data.book.currentPage) : '');
+      if (!dirtyRef.current.startDate)
+        setReadingStartDate(data.book?.readingStartDate ? toApiDate(data.book.readingStartDate) : '');
+      if (!dirtyRef.current.endDate)
+        setReadingEndDate(data.book?.readingEndDate ? toApiDate(data.book.readingEndDate) : '');
+      if (!dirtyRef.current.comment)
+        setReadingComment(String(data.book?.readingComment || ''));
+      if (!dirtyRef.current.review)
+        setReview(String(data.book?.review || ''));
+    } catch {
       setError('Falha ao carregar os detalhes do livro');
     } finally {
-      if (firstLoadRef.current) {
-        firstLoadRef.current = false;
-        setLoading(false);
-      }
+      if (firstLoadRef.current) { firstLoadRef.current = false; setLoading(false); }
     }
   }, [bookId]);
 
   useFocusEffect(
     useCallback(() => {
-      // ao entrar, reseta “dirty” (mas mantém enquanto estiver na tela)
-      dirtyRef.current = { status: false, page: false };
+      dirtyRef.current = { status: false, page: false, startDate: false, endDate: false, comment: false, review: false };
       editingPageRef.current = false;
-
       fetchBookDetails();
       setShowFullDescription(false);
-
-      return () => {
-        editingPageRef.current = false;
-      };
+      return () => { editingPageRef.current = false; };
     }, [fetchBookDetails])
   );
 
-  // ✅ evita double fetch no mount (porque useFocusEffect já chama)
   useEffect(() => {
     if (firstLoadRef.current) return;
     fetchBookDetails();
   }, [timeStamp, fetchBookDetails]);
 
+  // ── Datas ─────────────────────────────────────────────────────────────────
+  const openStartDatePicker = useCallback(() => {
+    Keyboard.dismiss();
+    DateTimePickerAndroid.open({
+      value: parseDateInputToDate(readingStartDate), mode: 'date', is24Hour: true,
+      onChange: (_, d) => { if (d) { dirtyRef.current.startDate = true; setReadingStartDate(toApiDate(d)); } },
+    });
+  }, [readingStartDate]);
+
+  const openEndDatePicker = useCallback(() => {
+    Keyboard.dismiss();
+    DateTimePickerAndroid.open({
+      value: parseDateInputToDate(readingEndDate), mode: 'date', is24Hour: true,
+      onChange: (_, d) => { if (d) { dirtyRef.current.endDate = true; setReadingEndDate(toApiDate(d)); } },
+    });
+  }, [readingEndDate]);
+
+  // ── Atualizar progresso ───────────────────────────────────────────────────
   const handleUpdateProgress = useCallback(async () => {
     const normalized = normalizeStatus(isLearn);
+    let parsedPage   = parseInt(String(currentPage || '').trim(), 10);
 
-    let parsedPage = parseInt(String(currentPage || '').trim(), 10);
-
-    if (normalized === 'lendo' && (isNaN(parsedPage) || parsedPage <= 0)) {
-      alert('Por favor, insira um número válido para a página.');
-      return;
+    if ((normalized === 'lendo' || normalized === 'lido') && (isNaN(parsedPage) || parsedPage <= 0)) {
+      alert('Por favor, insira um número válido para a página.'); return;
+    }
+    if (bookDetails?.page_count && Number.isFinite(parsedPage) && parsedPage > Number(bookDetails.page_count)) {
+      alert('A página atual não pode ser maior que o total de páginas do livro.'); return;
     }
 
     let statusToSave = normalized;
-    let pageToSave = 0;
-
+    let pageToSave   = 0;
     if (normalized === 'lido') {
       statusToSave = 'lido';
-      pageToSave = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 0;
+      pageToSave   = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : Number(bookDetails?.page_count || 0);
     } else if (normalized === 'lendo') {
       statusToSave = 'lendo';
-      pageToSave = Number.isFinite(parsedPage) ? parsedPage : 0;
-    } else {
-      statusToSave = 'não lido';
-      pageToSave = 0;
+      pageToSave   = Number.isFinite(parsedPage) ? parsedPage : 0;
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/books/${bookId}`, {
-        method: 'PUT',
+      const payload = {
+        currentPage:      pageToSave,
+        status:           statusToSave,
+        readingStartDate: readingStartDate ? toApiDate(readingStartDate) : null,
+        readingEndDate:   statusToSave === 'lido' && readingEndDate ? toApiDate(readingEndDate) : null,
+        readingComment:   readingComment?.trim() || '',
+        review:           statusToSave === 'lido' ? review?.trim() || '' : '',
+      };
+
+      const response = await fetch(`${API_BASE_URL}/reading-progress/book/${bookId}`, {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currentPage: pageToSave, status: statusToSave }),
+        body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error('Erro ao atualizar progresso');
 
-      const updatedBook = await response.json();
-      setBookDetails(updatedBook);
+      const raw  = await response.text();
+      let data   = null;
+      try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+      if (!response.ok) throw new Error(data?.message || data?.error || raw || 'Erro ao atualizar progresso');
 
-      // ✅ depois de salvar, permite “voltar a sincronizar” com backend
-      dirtyRef.current.page = false;
-      dirtyRef.current.status = false;
-
+      const u = data;
+      setBookDetails(u);
+      setCurrentPage(String(u?.currentPage ?? pageToSave));
+      setIsLearn(normalizeStatus(u?.status ?? statusToSave));
+      setReadingStartDate(u?.readingStartDate ? toApiDate(u.readingStartDate) : '');
+      setReadingEndDate(u?.readingEndDate ? toApiDate(u.readingEndDate) : '');
+      setReadingComment(String(u?.readingComment || ''));
+      setReview(String(u?.review || ''));
+      dirtyRef.current = { status: false, page: false, startDate: false, endDate: false, comment: false, review: false };
+      await fetchBookDetails();
       alert('Progresso atualizado com sucesso!');
     } catch (err) {
-      console.error('Erro ao atualizar progresso:', err);
-      alert('Erro ao atualizar progresso.');
+      alert(`Erro ao atualizar progresso.\n${String(err?.message || err)}`);
     }
-  }, [bookId, currentPage, isLearn]);
+  }, [bookId, currentPage, isLearn, readingStartDate, readingEndDate, readingComment, review, bookDetails, fetchBookDetails]);
 
+  // ── Empréstimo ────────────────────────────────────────────────────────────
   const handleLoanOrReturn = useCallback(() => {
     if (!bookDetails) return;
-
     if (isBookLoaned) {
-      const firstPending = pendingLoans[0];
-      if (firstPending) {
-        setSelectedLoanId(firstPending._id);
-        setModalVisible(true);
-      }
+      const fp = pendingLoans[0];
+      if (fp) { setSelectedLoanId(fp._id); setModalVisible(true); }
     } else {
-      navigation.navigate('Loan', {
-        bookId: bookDetails._id,
-        title: bookDetails.title,
-        imageUrl: bookDetails.image_url,
-      });
+      navigation.navigate('Loan', { bookId: bookDetails._id, title: bookDetails.title, imageUrl: bookDetails.image_url });
     }
   }, [bookDetails, isBookLoaned, pendingLoans, navigation]);
 
   const handleReturn = useCallback(async () => {
     if (!selectedLoanId) return;
-
-    const url = `${API_BASE_URL}/loans/${String(selectedLoanId)}`;
-
     try {
-      const response = await fetch(url, {
+      const response = await fetch(`${API_BASE_URL}/loans/${String(selectedLoanId)}`, {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          status: 'Devolvido',
-          returnedAt: new Date().toISOString(),
-        }),
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ status: 'Devolvido', returnedAt: new Date().toISOString() }),
       });
-
       const rawText = await response.text();
-      let payload = null;
-      try {
-        payload = rawText ? JSON.parse(rawText) : null;
-      } catch {}
-
-      if (!response.ok) {
-        const msg =
-          (payload && (payload.message || payload.error)) ||
-          rawText ||
-          `HTTP ${response.status} (${response.statusText})`;
-        throw new Error(msg);
-      }
-
-      setLoanDetails((prev) =>
-        prev.map((loan) =>
-          loan._id === selectedLoanId ? { ...loan, status: 'Devolvido' } : loan
-        )
-      );
-
+      let payload   = null;
+      try { payload = rawText ? JSON.parse(rawText) : null; } catch {}
+      if (!response.ok) throw new Error((payload?.message || payload?.error) || rawText || `HTTP ${response.status}`);
+      setLoanDetails((prev) => prev.map((l) => l._id === selectedLoanId ? { ...l, status: 'Devolvido' } : l));
       setModalVisible(false);
       setSelectedLoanId(null);
-
       fetchBookDetails();
     } catch (error) {
-      console.error('Erro ao registrar devolução:', error);
       alert(`Erro ao registrar devolução.\n${String(error?.message || error)}`);
     }
   }, [selectedLoanId, fetchBookDetails]);
@@ -301,17 +406,16 @@ const BooksView = () => {
     navigation.navigate('EditBooks', { bookId: bookDetails._id });
   }, [bookDetails, navigation]);
 
+  // ── Derivados ─────────────────────────────────────────────────────────────
   const softTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
-  const coverBg = isDark ? '#1B1B1B' : '#F1F5F9';
+  const coverBg  = isDark ? '#1B1B1B' : '#F1F5F9';
 
-  const descriptionPreview =
-    bookDetails?.description
-      ? bookDetails.description.length > 300
-        ? `${bookDetails.description.substring(0, 300)}…`
-        : bookDetails.description
-      : 'Sem descrição disponível.';
+  const descriptionPreview = bookDetails?.description
+    ? bookDetails.description.length > 300
+      ? `${bookDetails.description.substring(0, 300)}…`
+      : bookDetails.description
+    : 'Sem descrição disponível.';
 
-  // ✅ detecta PDF
   const isPdf = useMemo(() => {
     const fmt = String(bookDetails?.book_format || '').toLowerCase();
     return fmt === 'pdf' || (!!bookDetails?.pdf_url && String(bookDetails.pdf_url).trim().length > 0);
@@ -319,50 +423,29 @@ const BooksView = () => {
 
   const prettyPdfSize = useMemo(() => {
     const s = Number(bookDetails?.pdf_size);
-    if (!s || Number.isNaN(s)) return '';
-    return `${(s / (1024 * 1024)).toFixed(2)} MB`;
+    return (!s || Number.isNaN(s)) ? '' : `${(s / (1024 * 1024)).toFixed(2)} MB`;
   }, [bookDetails]);
 
   const goReadPdf = useCallback(() => {
-    if (!bookDetails?.pdf_url) {
-      alert('PDF indisponível.');
-      return;
-    }
-
+    if (!bookDetails?.pdf_url) { alert('PDF indisponível.'); return; }
     navigation.navigate('PdfReader', {
-      bookId: bookDetails._id,
-      title: bookDetails.title,
-      pdf_url: bookDetails.pdf_url,
-      pdf_name: bookDetails.pdf_name,
+      bookId:   bookDetails._id, title:    bookDetails.title,
+      pdf_url:  bookDetails.pdf_url, pdf_name: bookDetails.pdf_name,
       pdf_size: bookDetails.pdf_size,
     });
   }, [navigation, bookDetails]);
 
-  // ✅ “guarda” de navegação inferior (tab bar / botões do sistema)
-  const TAB_BAR_GUARD = 60;
+  const TAB_BAR_GUARD       = 60;
+  const fabBottom           = 24 + (insets.bottom || 0) + TAB_BAR_GUARD + bannerHeight + 40;
+  const scrollBottomPadding = 24 + (insets.bottom || 0) + TAB_BAR_GUARD + bannerHeight + 110;
 
-  // ✅ reserva espaço do banner (pra nada ficar atrás)
-  const BANNER_GUARD = bannerHeight;
-
-  const fabBottom = 16 + (insets.bottom || 0) + TAB_BAR_GUARD + BANNER_GUARD;
-
-  // ✅ scroll com espaço pra banner + FAB
-  const scrollBottomPadding =
-    24 + (insets.bottom || 0) + TAB_BAR_GUARD + BANNER_GUARD + 110;
-
+  // ── Loading / Error ───────────────────────────────────────────────────────
   if (loading) {
     return (
       <ScreenShell theme={theme} isDark={isDark}>
         <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
-          <LottieView
-            source={require('../../../assets/animation3.json')}
-            autoPlay
-            loop
-            style={{ width: 200, height: 200 }}
-          />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
-            Carregando livro, aguarde…
-          </Text>
+          <LottieView source={require('../../../assets/animation3.json')} autoPlay loop style={{ width: 200, height: 200 }} />
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Carregando livro, aguarde…</Text>
         </View>
       </ScreenShell>
     );
@@ -374,10 +457,7 @@ const BooksView = () => {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 }}>
           <Text style={{ color: theme.error }}>{error}</Text>
           <TouchableOpacity
-            style={[
-              styles.btn,
-              { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 },
-            ]}
+            style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 }]}
             onPress={fetchBookDetails}
           >
             <Text style={styles.btnText}>Tentar novamente</Text>
@@ -397,28 +477,26 @@ const BooksView = () => {
     );
   }
 
+  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <ScreenShell theme={theme} isDark={isDark}>
-      {/* AppBar */}
+
+      {/* Top bar */}
       <View style={[styles.hero, { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' }]}>
         <View style={styles.heroRow}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
+          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Icon name="arrow-back" size={26} color={onPrimary} />
           </TouchableOpacity>
-
-          <Text style={[styles.heroTitle, { color: onPrimary }]}>Detalhes do Livro</Text>
-
-          <TouchableOpacity
-            onPress={handleEditPress}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
+          <Text style={[styles.heroTitle, { color: onPrimary }]} numberOfLines={1}>
+            {bookDetails.title || 'Detalhes do Livro'}
+          </Text>
+          <TouchableOpacity onPress={handleEditPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Icon name="edit" size={22} color={onPrimary} />
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* ── Tabs ── ficam dentro do ScrollView após a capa */}
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -430,7 +508,8 @@ const BooksView = () => {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode={Platform.OS === 'ios' ? 'on-drag' : 'none'}
         >
-          {/* Card: capa + título/autor */}
+
+          {/* ── Capa — sempre visível, acima das abas ── */}
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Image
               source={
@@ -440,253 +519,283 @@ const BooksView = () => {
               }
               style={[styles.bookImage, { backgroundColor: coverBg }]}
             />
-            <Text style={[styles.bookTitle, { color: theme.text }]} numberOfLines={2}>
-              {bookDetails.title}
-            </Text>
-
+            <Text style={[styles.bookTitle, { color: theme.text }]} numberOfLines={2}>{bookDetails.title}</Text>
             {!!bookDetails.author && (
-              <Text style={[styles.bookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
-                {bookDetails.author}
-              </Text>
+              <Text style={[styles.bookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>{bookDetails.author}</Text>
             )}
-
             <View style={styles.metaRow}>
               {!!bookDetails.genre && (
                 <View style={[styles.chip, { backgroundColor: softTile, borderColor: theme.border }]}>
                   <Icon name="category" size={14} color={theme.text} />
-                  <Text style={[styles.chipText, { color: theme.text }]} numberOfLines={1}>
-                    {bookDetails.genre}
-                  </Text>
+                  <Text style={[styles.chipText, { color: theme.text }]} numberOfLines={1}>{bookDetails.genre}</Text>
                 </View>
               )}
-
               {!!bookDetails.publisher && (
                 <View style={[styles.chip, { backgroundColor: softTile, borderColor: theme.border }]}>
                   <Icon name="apartment" size={14} color={theme.text} />
-                  <Text style={[styles.chipText, { color: theme.text }]} numberOfLines={1}>
-                    {bookDetails.publisher}
-                  </Text>
+                  <Text style={[styles.chipText, { color: theme.text }]} numberOfLines={1}>{bookDetails.publisher}</Text>
                 </View>
               )}
             </View>
           </View>
 
-          {/* Detalhes */}
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Detalhes</Text>
+          {/* ── Tab bar — abaixo da capa, dentro do scroll ── */}
+          <BookTabBar
+            active={activeTab}
+            onChange={setActiveTab}
+            theme={theme}
+            isDark={isDark}
+            journalCount={journalCount}
+          />
 
-            <View style={styles.kvRow}>
-              <Text style={[styles.kvKey, { color: theme.textSecondary }]}>Prateleira</Text>
-              <Text style={[styles.kvVal, { color: theme.text }]} numberOfLines={1}>
-                {bookDetails.prateleira || '—'}
-              </Text>
-            </View>
-
-            <View style={styles.kvRow}>
-              <Text style={[styles.kvKey, { color: theme.textSecondary }]}>ISBN</Text>
-              <Text style={[styles.kvVal, { color: theme.text }]} numberOfLines={1}>
-                {bookDetails.isbn || '—'}
-              </Text>
-            </View>
-
-            <View style={styles.kvRow}>
-              <Text style={[styles.kvKey, { color: theme.textSecondary }]}>Publicado</Text>
-              <Text style={[styles.kvVal, { color: theme.text }]} numberOfLines={1}>
-                {bookDetails.publishedDate || '—'}
-              </Text>
-            </View>
-
-            <View style={styles.kvRow}>
-              <Text style={[styles.kvKey, { color: theme.textSecondary }]}>Páginas</Text>
-              <Text style={[styles.kvVal, { color: theme.text }]} numberOfLines={1}>
-                {bookDetails.page_count != null ? String(bookDetails.page_count) : '—'}
-              </Text>
-            </View>
-
-            <View style={styles.kvRow}>
-              <Text style={[styles.kvKey, { color: theme.textSecondary }]}>Visibilidade</Text>
-              <Text style={[styles.kvVal, { color: theme.text }]} numberOfLines={1}>
-                {bookDetails.visibility || '—'}
-              </Text>
-            </View>
-
-            {!!bookDetails.notes && (
-              <View style={{ marginTop: 10 }}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Anotações</Text>
-                <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>
-                  {bookDetails.notes}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {/* Card PDF */}
-          {isPdf && (
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Arquivo</Text>
-
-              <View style={styles.fileRow}>
-                <View style={[styles.fileIcon, { backgroundColor: softTile, borderColor: theme.border }]}>
-                  <Icon name="picture-as-pdf" size={20} color={theme.text} />
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: theme.text, fontWeight: '900' }} numberOfLines={1}>
-                    {bookDetails.pdf_name || 'PDF do livro'}
-                  </Text>
-                  <Text style={{ color: theme.textSecondary, fontWeight: '700', marginTop: 2 }}>
-                    {prettyPdfSize || '—'}
-                  </Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={[
-                  styles.btn,
-                  { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 },
-                ]}
-                onPress={goReadPdf}
-              >
-                <Text style={styles.btnText}>Ler PDF</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-
-          {/* Descrição */}
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Descrição</Text>
-            <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>
-              {showFullDescription ? bookDetails.description : descriptionPreview}
-            </Text>
-
-            {bookDetails.description && bookDetails.description.length > 300 && (
-              <TouchableOpacity onPress={() => setShowFullDescription(!showFullDescription)} style={styles.linkBtn}>
-                <Text style={[styles.linkBtnText, { color: theme.secondary }]}>
-                  {showFullDescription ? 'Ver menos' : 'Ver mais'}
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {/* Empréstimos pendentes */}
-          {isBookLoaned && (
-            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Empréstimo (Pendente)</Text>
-
-              {pendingLoans.map((loan) => (
-                <View key={loan._id} style={styles.loanRow}>
-                  <Icon name="person" size={16} color={theme.textSecondary} />
-                  <Text style={[styles.loanText, { color: theme.textSecondary }]}>
-                    Solicitante: {loan.borrowerName}
-                  </Text>
-                  <Text style={[styles.loanText, { color: theme.textSecondary }]}>
-                    Empréstimo: {new Date(loan.loanDate).toLocaleDateString()}
-                  </Text>
-                  <Text style={[styles.loanText, { color: theme.textSecondary }]}>
-                    Devolução: {new Date(loan.returnDate).toLocaleDateString()}
-                  </Text>
-
-                  <View style={styles.badgeWarn}>
-                    <Text style={styles.badgeWarnTxt}>{loan.status}</Text>
+          {/* ══════════════════════════════════════════
+              ABA DETALHES
+          ══════════════════════════════════════════ */}
+          {activeTab === 'details' && (
+            <>
+              {/* Detalhes */}
+              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>Detalhes</Text>
+                {[
+                  { label: 'Prateleira',   val: bookDetails.prateleira },
+                  { label: 'ISBN',         val: bookDetails.isbn },
+                  { label: 'Publicado',    val: bookDetails.publishedDate },
+                  { label: 'Páginas',      val: bookDetails.page_count != null ? String(bookDetails.page_count) : null },
+                  { label: 'Visibilidade', val: bookDetails.visibility },
+                ].map((row) => (
+                  <View key={row.label} style={styles.kvRow}>
+                    <Text style={[styles.kvKey, { color: theme.textSecondary }]}>{row.label}</Text>
+                    <Text style={[styles.kvVal, { color: theme.text }]} numberOfLines={1}>{row.val || '—'}</Text>
                   </View>
+                ))}
+                {!!bookDetails.notes && (
+                  <View style={{ marginTop: 10 }}>
+                    <Text style={[styles.sectionTitle, { color: theme.text }]}>Anotações</Text>
+                    <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>{bookDetails.notes}</Text>
+                  </View>
+                )}
+              </View>
 
+              {/* PDF */}
+              {isPdf && (
+                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>Arquivo</Text>
+                  <View style={styles.fileRow}>
+                    <View style={[styles.fileIcon, { backgroundColor: softTile, borderColor: theme.border }]}>
+                      <Icon name="picture-as-pdf" size={20} color={theme.text} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: theme.text, fontWeight: '900' }} numberOfLines={1}>{bookDetails.pdf_name || 'PDF do livro'}</Text>
+                      <Text style={{ color: theme.textSecondary, fontWeight: '700', marginTop: 2 }}>{prettyPdfSize || '—'}</Text>
+                    </View>
+                  </View>
                   <TouchableOpacity
-                    style={[
-                      styles.btn,
-                      { backgroundColor: '#FF9800', borderWidth: 1, borderColor: '#E58D00', marginTop: 8 },
-                    ]}
-                    onPress={() => {
-                      setSelectedLoanId(loan._id);
-                      setModalVisible(true);
-                    }}
+                    style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 }]}
+                    onPress={goReadPdf}
                   >
-                    <Text style={styles.btnText}>Registrar devolução</Text>
+                    <Text style={styles.btnText}>Ler PDF</Text>
                   </TouchableOpacity>
                 </View>
-              ))}
-            </View>
+              )}
+
+              {/* Descrição */}
+              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>Descrição</Text>
+                <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>
+                  {showFullDescription ? bookDetails.description : descriptionPreview}
+                </Text>
+                {bookDetails.description && bookDetails.description.length > 300 && (
+                  <TouchableOpacity onPress={() => setShowFullDescription(!showFullDescription)} style={styles.linkBtn}>
+                    <Text style={[styles.linkBtnText, { color: theme.secondary }]}>
+                      {showFullDescription ? 'Ver menos' : 'Ver mais'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              {/* Empréstimo pendente */}
+              {isBookLoaned && (
+                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>Empréstimo (Pendente)</Text>
+                  {pendingLoans.map((loan) => (
+                    <View key={loan._id} style={styles.loanRow}>
+                      <Icon name="person" size={16} color={theme.textSecondary} />
+                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>Solicitante: {loan.borrowerName}</Text>
+                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>Empréstimo: {new Date(loan.loanDate).toLocaleDateString()}</Text>
+                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>Devolução: {new Date(loan.returnDate).toLocaleDateString()}</Text>
+                      <View style={styles.badgeWarn}><Text style={styles.badgeWarnTxt}>{loan.status}</Text></View>
+                      <TouchableOpacity
+                        style={[styles.btn, { backgroundColor: '#FF9800', borderWidth: 1, borderColor: '#E58D00', marginTop: 8 }]}
+                        onPress={() => { setSelectedLoanId(loan._id); setModalVisible(true); }}
+                      >
+                        <Text style={styles.btnText}>Registrar devolução</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {/* Progresso da leitura */}
+              <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>Progresso da leitura</Text>
+
+                <View style={styles.radioGroup}>
+                  {['lido', 'lendo', 'não lido'].map((opt) => (
+                    <View key={opt} style={styles.radioItem}>
+                      <RadioButton
+                        value={opt}
+                        status={normalizeStatus(isLearn) === opt ? 'checked' : 'unchecked'}
+                        onPress={() => {
+                          dirtyRef.current.status = true;
+                          setIsLearn(opt);
+                          if (opt === 'lendo') {
+                            if (!readingStartDate) { dirtyRef.current.startDate = true; setReadingStartDate(toApiDate(new Date())); }
+                            requestAnimationFrame(() => { pageInputRef.current?.focus?.(); });
+                          }
+                          if (opt === 'lido') {
+                            const today = toApiDate(new Date());
+                            if (!readingStartDate) { dirtyRef.current.startDate = true; setReadingStartDate(today); }
+                            if (!readingEndDate)   { dirtyRef.current.endDate   = true; setReadingEndDate(today); }
+                            if (!currentPage && Number(bookDetails?.page_count || 0) > 0) {
+                              dirtyRef.current.page = true; setCurrentPage(String(bookDetails.page_count));
+                            }
+                          }
+                          if (opt === 'não lido') {
+                            dirtyRef.current.page = true; dirtyRef.current.startDate = true; dirtyRef.current.endDate = true;
+                            setCurrentPage(''); setReadingStartDate(''); setReadingEndDate('');
+                            Keyboard.dismiss();
+                          }
+                        }}
+                        color={theme.primary}
+                        uncheckedColor={theme.label}
+                      />
+                      <Text style={[styles.radioLabel, { color: theme.text }]}>
+                        {opt === 'não lido' ? 'Não lido' : opt[0].toUpperCase() + opt.slice(1)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+
+                {normalizeStatus(isLearn) === 'lendo' && (
+                  <>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início da leitura</Text>
+                    <TouchableOpacity
+                      style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
+                      onPress={openStartDatePicker} activeOpacity={0.85}
+                    >
+                      <Icon name="calendar-month" size={18} color={theme.textSecondary} />
+                      <Text style={[styles.inputFakeText, { color: readingStartDate ? theme.text : theme.label }]}>
+                        {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar data'}
+                      </Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+
+                {normalizeStatus(isLearn) === 'lido' && (
+                  <View style={styles.dateRow}>
+                    <View style={styles.dateCol}>
+                      <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início</Text>
+                      <TouchableOpacity
+                        style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
+                        onPress={openStartDatePicker} activeOpacity={0.85}
+                      >
+                        <Icon name="calendar-month" size={18} color={theme.textSecondary} />
+                        <Text style={[styles.inputFakeText, { color: readingStartDate ? theme.text : theme.label }]}>
+                          {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.dateCol}>
+                      <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de conclusão</Text>
+                      <TouchableOpacity
+                        style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
+                        onPress={openEndDatePicker} activeOpacity={0.85}
+                      >
+                        <Icon name="event" size={18} color={theme.textSecondary} />
+                        <Text style={[styles.inputFakeText, { color: readingEndDate ? theme.text : theme.label }]}>
+                          {readingEndDate ? formatDateBR(readingEndDate) : 'Selecionar'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                {(normalizeStatus(isLearn) === 'lendo' || normalizeStatus(isLearn) === 'lido') && (
+                  <>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>
+                      {normalizeStatus(isLearn) === 'lido' ? 'Páginas lidas / página final' : 'Página atual'}
+                    </Text>
+                    <TextInput
+                      ref={pageInputRef}
+                      style={[styles.input, { borderColor: theme.border, backgroundColor: theme.card, color: theme.text }]}
+                      placeholder={normalizeStatus(isLearn) === 'lido' ? 'Ex.: 320' : 'Ex.: 120'}
+                      keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
+                      value={currentPage}
+                      onFocus={() => { editingPageRef.current = true; }}
+                      onBlur={() =>  { editingPageRef.current = false; }}
+                      onChangeText={(txt) => {
+                        dirtyRef.current.page = true;
+                        setCurrentPage(String(txt || '').replace(/[^\d]/g, ''));
+                      }}
+                      placeholderTextColor={theme.label}
+                      returnKeyType="done"
+                      blurOnSubmit={false}
+                      selectionColor={theme.primary}
+                    />
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Comentários sobre a leitura</Text>
+                    <TextInput
+                      style={[styles.input, styles.textArea, { borderColor: theme.border, backgroundColor: theme.card, color: theme.text }]}
+                      placeholder="Escreva comentários, impressões ou observações"
+                      value={readingComment}
+                      onChangeText={(txt) => { dirtyRef.current.comment = true; setReadingComment(txt); }}
+                      placeholderTextColor={theme.label}
+                      multiline textAlignVertical="top"
+                    />
+                  </>
+                )}
+
+                {normalizeStatus(isLearn) === 'lido' && (
+                  <>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Resenha</Text>
+                    <TextInput
+                      style={[styles.input, styles.textArea, { borderColor: theme.border, backgroundColor: theme.card, color: theme.text }]}
+                      placeholder="Escreva sua opinião sobre o livro"
+                      value={review}
+                      onChangeText={(txt) => { dirtyRef.current.review = true; setReview(txt); }}
+                      placeholderTextColor={theme.label}
+                      multiline textAlignVertical="top"
+                    />
+                  </>
+                )}
+
+                <TouchableOpacity
+                  style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 }]}
+                  onPress={handleUpdateProgress}
+                >
+                  <Text style={styles.btnText}>Atualizar progresso</Text>
+                </TouchableOpacity>
+              </View>
+            </>
           )}
 
-          {/* Status de leitura */}
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Status de leitura</Text>
+          {/* ══════════════════════════════════════════
+              ABA DIÁRIO
+          ══════════════════════════════════════════ */}
+          {activeTab === 'journal' && (
+            <ReadingJournal
+              bookId={bookId}
+              userId={userMongoId}
+              theme={theme}
+              isDark={isDark}
+              API_BASE_URL={API_BASE_URL}
+              onCountChange={setJournalCount}
+            />
+          )}
 
-            <View style={styles.radioGroup}>
-              {['lido', 'lendo', 'não lido'].map((opt) => (
-                <View key={opt} style={styles.radioItem}>
-                  <RadioButton
-                    value={opt}
-                    status={normalizeStatus(isLearn) === opt ? 'checked' : 'unchecked'}
-                    onPress={() => {
-                      dirtyRef.current.status = true;
-                      setIsLearn(opt);
-
-                      if (opt === 'lendo') {
-                        requestAnimationFrame(() => {
-                          pageInputRef.current?.focus?.();
-                        });
-                      }
-
-                      if (opt === 'não lido') {
-                        dirtyRef.current.page = true;
-                        setCurrentPage('');
-                        Keyboard.dismiss();
-                      }
-                    }}
-                    color={theme.primary}
-                    uncheckedColor={theme.label}
-                  />
-                  <Text style={[styles.radioLabel, { color: theme.text }]}>
-                    {opt === 'não lido' ? 'Não lido' : opt[0].toUpperCase() + opt.slice(1)}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {normalizeStatus(isLearn) === 'lendo' && (
-              <View style={{ marginTop: 6 }}>
-                <TextInput
-                  ref={pageInputRef}
-                  style={[
-                    styles.input,
-                    { borderColor: theme.border, backgroundColor: theme.card, color: theme.text },
-                  ]}
-                  placeholder="Digite a página atual"
-                  keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
-                  value={currentPage}
-                  onFocus={() => {
-                    editingPageRef.current = true;
-                  }}
-                  onBlur={() => {
-                    editingPageRef.current = false;
-                  }}
-                  onChangeText={(txt) => {
-                    const onlyDigits = String(txt || '').replace(/[^\d]/g, '');
-                    dirtyRef.current.page = true;
-                    setCurrentPage(onlyDigits);
-                  }}
-                  placeholderTextColor={theme.label}
-                  returnKeyType="done"
-                  blurOnSubmit={false}
-                  selectionColor={theme.primary}
-                />
-              </View>
-            )}
-
-            <TouchableOpacity
-              style={[
-                styles.btn,
-                { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 10 },
-              ]}
-              onPress={handleUpdateProgress}
-            >
-              <Text style={styles.btnText}>Atualizar progresso</Text>
-            </TouchableOpacity>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      {/* ✅ AdMob Banner fixo no rodapé (acima do tab bar / safe area) */}
+      {/* Banner AdMob */}
       {showBanner && (
         <View style={[styles.adFixed, { paddingBottom: insets.bottom || 0 }]}>
           <BannerAd
@@ -699,54 +808,38 @@ const BooksView = () => {
         </View>
       )}
 
-      {/* ✅ FAB (agora nunca fica atrás do banner/tab bar/botões do sistema) */}
+      {/* FAB Empréstimo */}
       <TouchableOpacity
         style={[
           styles.fab,
-          { backgroundColor: theme.primary, borderColor: '#E9CC16', bottom: fabBottom },
+          {
+            backgroundColor: theme.primary,
+            borderColor: '#E9CC16',
+            bottom: (insets.bottom || 0) + bannerHeight + 8,
+          },
         ]}
         onPress={handleLoanOrReturn}
         activeOpacity={0.9}
       >
-        <Icon
-          name={isBookLoaned ? 'assignment-turned-in' : 'volunteer-activism'}
-          size={22}
-          color={onPrimary}
-        />
-        <Text style={[styles.fabText, { color: onPrimary }]}>
-          {isBookLoaned ? 'Devolução' : 'Emprestar'}
-        </Text>
+        <Icon name={isBookLoaned ? 'assignment-turned-in' : 'volunteer-activism'} size={22} color={onPrimary} />
+        <Text style={[styles.fabText, { color: onPrimary }]}>{isBookLoaned ? 'Devolução' : 'Emprestar'}</Text>
       </TouchableOpacity>
 
-      {/* Modal Devolução */}
-      <Modal
-        transparent
-        animationType="fade"
-        visible={isModalVisible}
-        onRequestClose={() => setModalVisible(false)}
-      >
+      {/* Modal devolução */}
+      <Modal transparent animationType="fade" visible={isModalVisible} onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>Confirmar devolução?</Text>
-
             <View style={styles.modalRow}>
               <TouchableOpacity
-                style={[
-                  styles.btn,
-                  { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', flex: 1 },
-                ]}
+                style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', flex: 1 }]}
                 onPress={handleReturn}
               >
                 <Text style={styles.btnText}>Sim</Text>
               </TouchableOpacity>
-
               <View style={{ width: 10 }} />
-
               <TouchableOpacity
-                style={[
-                  styles.btn,
-                  { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, flex: 1 },
-                ]}
+                style={[styles.btn, { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, flex: 1 }]}
                 onPress={() => setModalVisible(false)}
               >
                 <Text style={{ fontWeight: '800', color: theme.text }}>Cancelar</Text>
@@ -761,162 +854,74 @@ const BooksView = () => {
 
 export default BooksView;
 
-/* ============================ STYLES ============================ */
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-
-  // AppBar
-  hero: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-  },
+  hero: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, borderBottomWidth: 1 },
   heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  heroTitle: { fontSize: 18, fontWeight: '800' },
-
+  heroTitle: { fontSize: 17, fontWeight: '800', flex: 1, textAlign: 'center', marginHorizontal: 8 },
   scroll: { padding: 16 },
-
-  // Cards
   card: {
-    borderRadius: RADIUS,
-    borderWidth: 1,
-    padding: 14,
-    marginBottom: 12,
-    elevation: ELEV,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
+    borderRadius: RADIUS, borderWidth: 1, padding: 14, marginBottom: 12,
+    elevation: ELEV, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-
-  // Capa e textos
-  bookImage: {
-    width: '60%',
-    height: 280,
-    borderRadius: 10,
-    alignSelf: 'center',
-    marginBottom: 12,
-    resizeMode: 'cover',
-  },
-  bookTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  bookImage: { width: '60%', height: 280, borderRadius: 10, alignSelf: 'center', marginBottom: 12, resizeMode: 'cover' },
+  bookTitle:  { fontSize: 20, fontWeight: '800', textAlign: 'center' },
   bookAuthor: { fontSize: 14, textAlign: 'center', marginTop: 4 },
-
   metaRow: { flexDirection: 'row', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 10 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   chipText: { fontWeight: '700', fontSize: 12 },
-
-  // Detalhes
   kvRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   kvKey: { fontSize: 12, fontWeight: '800' },
   kvVal: { fontSize: 12, fontWeight: '900', maxWidth: '60%' },
-
-  // Arquivo PDF
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 },
-  fileIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  // Descrição
+  fileIcon: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   sectionTitle: { fontSize: 14, fontWeight: '800', marginBottom: 8 },
   bookDescription: { fontSize: 14, lineHeight: 22, textAlign: 'justify' },
   linkBtn: { marginTop: 6, alignSelf: 'center' },
   linkBtnText: { fontWeight: '800' },
-
-  // Empréstimo
   loanRow: { marginTop: 4 },
   loanText: { fontSize: 13, marginTop: 4 },
   badgeWarn: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFF1D6',
-    borderWidth: 1,
-    borderColor: '#F6C87A',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    marginTop: 6,
+    alignSelf: 'flex-start', backgroundColor: '#FFF1D6',
+    borderWidth: 1, borderColor: '#F6C87A',
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, marginTop: 6,
   },
   badgeWarnTxt: { color: '#8A5A00', fontWeight: '800', fontSize: 11 },
-
-  // Leitura
   radioGroup: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 4 },
-  radioItem: { flexDirection: 'row', alignItems: 'center', marginRight: 16, marginBottom: 4 },
+  radioItem:  { flexDirection: 'row', alignItems: 'center', marginRight: 16, marginBottom: 4 },
   radioLabel: { fontSize: 13 },
-  input: {
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-
-  // Botões
+  fieldLabel: { marginTop: 12, marginBottom: 6, fontWeight: '800', fontSize: 13 },
+  dateRow:    { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  dateCol:    { width: '48%' },
+  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  inputFake: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  inputFakeText: { fontWeight: '700', fontSize: 14 },
+  textArea: { minHeight: 110, lineHeight: 18, paddingTop: 12 },
   btn: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    alignItems: 'center',
-    elevation: ELEV,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
+    paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, alignItems: 'center',
+    elevation: ELEV, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6,
     shadowOffset: { width: 0, height: 4 },
   },
   btnText: { color: '#fff', fontWeight: '800' },
-
-  // FAB principal
   fab: {
-    position: 'absolute',
-    right: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    height: 48,
-    borderRadius: 999,
-    elevation: ELEV,
-    shadowColor: '#000',
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
+    position: 'absolute', right: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    borderWidth: 1, paddingHorizontal: 16, height: 48, borderRadius: 999,
+    elevation: ELEV, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
   fabText: { fontWeight: '800' },
-
-  // ✅ AdMob fixo (fica acima do bottom safe area)
   adFixed: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 6,
-    backgroundColor: 'transparent',
+    position: 'absolute', left: 0, right: 0, bottom: 0,
+    alignItems: 'center', justifyContent: 'center',
+    paddingTop: 6, backgroundColor: 'transparent',
   },
-
-  // Loading
   loadingContainer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   loadingText: { marginTop: 10, fontSize: 16, textAlign: 'center', fontWeight: '500' },
-
-  // Modal
   modalOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center', justifyContent: 'center',
   },
   modalCard: { width: '84%', borderRadius: RADIUS, borderWidth: 1, padding: 16 },
   modalTitle: { fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 12 },

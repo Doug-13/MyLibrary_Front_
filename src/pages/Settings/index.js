@@ -19,6 +19,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { APP_VERSION } from '../../config/appConfig';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -388,7 +389,7 @@ export default function SettingsScreen() {
         </Section>
 
         <View style={{ height: 12 }} />
-        <Text style={styles.footerText}>Versão 2026.25.02.18 • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
+        <Text style={styles.footerText}>Versão {APP_VERSION} • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
       </ScrollView>
     </SafeAreaView>
   );
