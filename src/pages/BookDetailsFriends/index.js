@@ -21,7 +21,8 @@ import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -45,8 +46,6 @@ export default function BookDetailsFriends({ route }) {
   const [isExpanded, setIsExpanded] = useState(false);
 
   // ✅ AdMob
-  // DEV: TestIds.BANNER | PROD: troque pelo seu unit id real
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
   const [showFooterAd] = useState(true); // banner acima do botão
   const footerAdHeight = showFooterAd ? 60 : 0;
 
@@ -266,10 +265,8 @@ export default function BookDetailsFriends({ route }) {
         {/* ✅ AdMob (banner acima do botão) */}
         {showFooterAd && (
           <View style={styles.adWrap}>
-            <BannerAd
-              unitId={adUnitId}
+            <AdBanner
               size={BannerAdSize.BANNER}
-              requestOptions={{ requestNonPersonalizedAdsOnly: true }}
               onAdLoaded={() => console.log('[AdMob] BookDetailsFriends footer loaded')}
               onAdFailedToLoad={(e) => console.log('[AdMob] BookDetailsFriends footer failed:', e)}
             />

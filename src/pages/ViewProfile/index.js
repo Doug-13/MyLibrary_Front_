@@ -22,7 +22,9 @@ import { API_BASE_URL } from '../../config/api.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
 // ✅ AdMob
-import mobileAds, { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
+import { initAds } from '../../ads/adsManager';
 
 // ---------- Helpers ----------
 const translateVisibility = (v) =>
@@ -96,8 +98,6 @@ export default function ProfilePage() {
   const [adLoaded, setAdLoaded] = useState(false);
   const [adError, setAdError] = useState('');
 
-  // ✅ Use TestIds no dev SEMPRE
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   // ✅ Inicializa o SDK do AdMob (importante)
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function ProfilePage() {
 
     (async () => {
       try {
-        await mobileAds().initialize();
+        await initAds();
         if (!alive) return;
         console.log('[AdMob] initialize OK');
       } catch (e) {
@@ -234,10 +234,8 @@ export default function ProfilePage() {
 
         {/* ✅ AdMob Banner (TESTE com BANNER fixo) */}
         <View style={styles.adWrap}>
-          <BannerAd
-            unitId={adUnitId}
+          <AdBanner
             size={BannerAdSize.BANNER}
-            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
             onAdLoaded={() => {
               console.log('[AdMob][ProfilePage] loaded ✅');
               setAdLoaded(true);

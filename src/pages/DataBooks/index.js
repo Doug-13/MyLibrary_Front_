@@ -32,7 +32,8 @@ import Icon from 'react-native-vector-icons/Ionicons'; // Importando ícones
 import { API_BASE_URL } from '../../config/api.js';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 const AddBooks = () => {
   const navigation = useNavigation();
@@ -61,8 +62,6 @@ const AddBooks = () => {
   const [overlayLayout, setOverlayLayout] = useState(null);
 
   // ✅ AdMob
-  // DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   useEffect(() => {
     (async () => {
@@ -287,10 +286,8 @@ const AddBooks = () => {
 
         {/* ✅ AdMob (banner dentro do fluxo da tela) */}
         <View style={styles.adWrap}>
-          <BannerAd
-            unitId={adUnitId}
+          <AdBanner
             size={BannerAdSize.BANNER}
-            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
             onAdLoaded={() => console.log('[AdMob] AddBooks banner loaded')}
             onAdFailedToLoad={(e) => console.log('[AdMob] AddBooks banner failed:', e)}
           />

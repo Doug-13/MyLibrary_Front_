@@ -20,6 +20,7 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { APP_VERSION } from '../../config/appConfig';
+import AdFreeRewardCard from '../../ads/AdFreeRewardCard';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -219,6 +220,11 @@ export default function SettingsScreen() {
         }}
         showsVerticalScrollIndicator={false}
       >
+        {/* Anúncios: vídeo premiado = tempo sem anúncios */}
+        <AdFreeRewardCard
+          colors={{ text: theme.text, subtext: theme.textSecondary, primary: theme.primary, border: theme.border, card: theme.card }}
+        />
+
         {/* Conta */}
         <Section title="Conta" styles={styles}>
           <Card>

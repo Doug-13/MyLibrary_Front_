@@ -43,7 +43,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 // ---------- Subcomponentes ----------
 const Rating = memo(({ rating, color, emptyColor }) => {
@@ -272,10 +273,8 @@ const AdShelf = memo(({ styles }) => (
     {/* <Text style={styles.sectionTitle}>Patrocinado</Text> */}
 
     <View style={styles.adShelfCard}>
-      <BannerAd
-        unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+      <AdBanner
         size={BannerAdSize.LARGE_BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdLoaded={() => console.log('[AdMob] MainScreen shelf loaded')}
         onAdFailedToLoad={(e) => console.log('[AdMob] MainScreen shelf failed:', e)}
       />
@@ -286,10 +285,8 @@ const AdShelf = memo(({ styles }) => (
 // ✅ Rodapé fixo (opcional)
 const AdFooter = memo(({ styles }) => (
   <View style={styles.adFooter}>
-    <BannerAd
-      unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+    <AdBanner
       size={BannerAdSize.BANNER}
-      requestOptions={{ requestNonPersonalizedAdsOnly: true }}
       onAdLoaded={() => console.log('[AdMob] MainScreen footer loaded')}
       onAdFailedToLoad={(e) => console.log('[AdMob] MainScreen footer failed:', e)}
     />

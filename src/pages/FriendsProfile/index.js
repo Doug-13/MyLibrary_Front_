@@ -30,7 +30,9 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
-import mobileAds, { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
+import { initAds } from '../../ads/adsManager';
 import axios from 'axios';
 
 const ELEV = 2;
@@ -466,13 +468,12 @@ export default function FriendsProfile({ route }) {
   const isSmall  = width < 360;
   const isTablet = width >= 768;
 
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
   const BANNER_H = 50;
 
   const [adsReady, setAdsReady] = useState(false);
   useEffect(() => {
     let mounted = true;
-    mobileAds().initialize()
+    initAds()
       .then(() => mounted && setAdsReady(true))
       .catch(() => mounted && setAdsReady(false));
     return () => { mounted = false; };
@@ -879,10 +880,8 @@ export default function FriendsProfile({ route }) {
         {adsReady && (
           <View style={styles.adFooter} pointerEvents="box-none">
             <View pointerEvents="auto">
-              <BannerAd
-                unitId={adUnitId}
+              <AdBanner
                 size={BannerAdSize.BANNER}
-                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
                 onAdLoaded={() => console.log('[AdMob] FriendsProfile banner loaded')}
                 onAdFailedToLoad={(e) => console.log('[AdMob] FriendsProfile banner failed:', e)}
               />

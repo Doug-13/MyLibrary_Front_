@@ -42,7 +42,9 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import storage from '@react-native-firebase/storage';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
+import { maybeShowInterstitial } from '../../ads/adsManager';
 
 const ELEV = 2;
 
@@ -338,13 +340,11 @@ async function waitInteractions() {
 }
 
 // ✅ AdMob Banner (meio)
-const AdMid = React.memo(function AdMid({ unitId, styles }) {
+const AdMid = React.memo(function AdMid({ styles }) {
   return (
     <View style={styles.adMidWrap}>
-      <BannerAd
-        unitId={unitId}
+      <AdBanner
         size={BannerAdSize.LARGE_BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdLoaded={() => console.log('[AdMob] AddBooks mid loaded')}
         onAdFailedToLoad={(e) => console.log('[AdMob] AddBooks mid failed:', e)}
       />
@@ -353,13 +353,11 @@ const AdMid = React.memo(function AdMid({ unitId, styles }) {
 });
 
 // ✅ AdMob Banner fixo (rodapé)
-const AdFooter = React.memo(function AdFooter({ unitId, styles }) {
+const AdFooter = React.memo(function AdFooter({ styles }) {
   return (
     <View style={styles.adFooter}>
-      <BannerAd
-        unitId={unitId}
+      <AdBanner
         size={BannerAdSize.BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdLoaded={() => console.log('[AdMob] AddBooks footer loaded')}
         onAdFailedToLoad={(e) => console.log('[AdMob] AddBooks footer failed:', e)}
       />
@@ -392,7 +390,6 @@ export default function AddBooks() {
   const isDark = navTheme?.dark;
 
   // ✅ AdMob
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
   const [showAdMid] = useState(true);
   const [showAdFooter] = useState(false);
   const adFooterHeight = showAdFooter ? 60 : 0;
@@ -902,6 +899,8 @@ export default function AddBooks() {
         }
       }
 
+      // Pausa natural: intersticial (respeita limites de frequência em adsManager)
+      await maybeShowInterstitial('add_book_saved');
       Alert.alert('Sucesso', 'Livro cadastrado com sucesso!');
       navigation.navigate('HomeTabs', { screen: 'HomeMainScreen', params: { newBookAdded: true } });
     } catch (e) {
@@ -1284,7 +1283,7 @@ export default function AddBooks() {
           </View>
 
           {/* ✅ AdMob (meio) */}
-          {showAdMid && !isSaving && <AdMid unitId={adUnitId} styles={styles} />}
+          {showAdMid && !isSaving && <AdMid styles={styles} />}
 
           {/* ✅ Observações / Comentários */}
           <View style={styles.card}>
@@ -1616,7 +1615,7 @@ export default function AddBooks() {
           </View>
 
           {/* ✅ AdMob (meio) */}
-          {showAdMid && !isSaving && <AdMid unitId={adUnitId} styles={styles} />}
+          {showAdMid && !isSaving && <AdMid styles={styles} />}
 
           {/* Opções */}
           <View style={styles.card}>
@@ -1878,7 +1877,7 @@ export default function AddBooks() {
       )}
 
       {/* ✅ AdMob (rodapé fixo) */}
-      {showAdFooter && !isSaving && <AdFooter unitId={adUnitId} styles={styles} />}
+      {showAdFooter && !isSaving && <AdFooter styles={styles} />}
     </SafeAreaView>
   );
 }

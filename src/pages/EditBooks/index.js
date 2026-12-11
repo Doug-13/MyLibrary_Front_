@@ -30,7 +30,8 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -188,7 +189,6 @@ const EditBooks = ({ route }) => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const isNarrow = width < 360;
   const cardMaxWidth = 720;
@@ -654,10 +654,8 @@ const EditBooks = ({ route }) => {
             keyboardShouldPersistTaps="handled"
           >
             <View style={[styles.adWrap, { maxWidth: cardMaxWidth }]}>
-              <BannerAd
-                unitId={adUnitId}
+              <AdBanner
                 size={BannerAdSize.BANNER}
-                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
                 onAdLoaded={() => console.log('[AdMob] EditBooks banner loaded')}
                 onAdFailedToLoad={(e) => console.log('[AdMob] EditBooks banner failed:', e)}
               />

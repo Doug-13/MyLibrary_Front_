@@ -16,7 +16,9 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
+import { maybeShowInterstitial } from '../../ads/adsManager';
 
 function sanitizeFileName(name) {
   const base = String(name || 'arquivo.pdf');
@@ -30,8 +32,6 @@ export default function ReaderPdf() {
   const { theme, navTheme } = useContext(ThemeContext);
   const isDark = navTheme?.dark;
 
-  // ✅ AdMob (DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real)
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const pdfRef = useRef(null);
   const downloadTaskRef = useRef(null);
@@ -136,7 +136,7 @@ export default function ReaderPdf() {
 
       {/* Top Bar */}
       <View style={[styles.topBar, { backgroundColor: topBg, borderBottomColor: '#F6E68B' }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} hitSlop={HIT}>
+        <TouchableOpacity onPress={async () => { await maybeShowInterstitial('pdf_close'); navigation.goBack(); }} style={styles.iconBtn} hitSlop={HIT}>
           <Icon name="arrow-back" size={24} color={onPrimary} />
         </TouchableOpacity>
 
@@ -247,10 +247,8 @@ export default function ReaderPdf() {
       </View>
       {/* ✅ AdMob Banner (abaixo do header) */}
       <View style={[styles.adWrap, { backgroundColor: theme.bg }]}>
-        <BannerAd
-          unitId={adUnitId}
+        <AdBanner
           size={BannerAdSize.BANNER}
-          requestOptions={{ requestNonPersonalizedAdsOnly: true }}
           onAdLoaded={() => console.log('[AdMob] ReaderPdf banner loaded')}
           onAdFailedToLoad={(e) => console.log('[AdMob] ReaderPdf banner failed:', e)}
         />

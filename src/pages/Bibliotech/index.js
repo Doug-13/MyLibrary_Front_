@@ -18,7 +18,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { APP_VERSION } from '../../config/appConfig.js';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -39,9 +40,7 @@ export default function AboutScreen() {
   const arrowOffsetY = 6; // 4/6/8
 
   // ✅ AdMob
-  // Em DEV usa TestIds.BANNER (não gera tráfego inválido)
   // Em PROD: troque pelo seu ID real
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
   const [showAdMid] = useState(true);     // banner no meio do conteúdo
   const [showAdFooter] = useState(false); // banner fixo no rodapé (opcional)
   const adFooterHeight = showAdFooter ? 60 : 0;
@@ -299,10 +298,8 @@ export default function AboutScreen() {
           {/* ✅ AdMob (meio do conteúdo) */}
           {showAdMid && (
             <View style={styles.adMidWrap}>
-              <BannerAd
-                unitId={adUnitId}
+              <AdBanner
                 size={BannerAdSize.LARGE_BANNER}
-                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
                 onAdLoaded={() => console.log('[AdMob] About mid loaded')}
                 onAdFailedToLoad={(e) => console.log('[AdMob] About mid failed:', e)}
               />
@@ -397,10 +394,8 @@ export default function AboutScreen() {
         {/* ✅ AdMob (rodapé fixo) — opcional */}
         {showAdFooter && (
           <View style={styles.adFooter}>
-            <BannerAd
-              unitId={adUnitId}
+            <AdBanner
               size={BannerAdSize.BANNER}
-              requestOptions={{ requestNonPersonalizedAdsOnly: true }}
               onAdLoaded={() => console.log('[AdMob] About footer loaded')}
               onAdFailedToLoad={(e) => console.log('[AdMob] About footer failed:', e)}
             />

@@ -23,9 +23,11 @@ import auth from '@react-native-firebase/auth';
 
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { attachAuth } from '../../service/api/authHeaders';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 function resolveBaseUrl(url) {
   if (Platform.OS === 'android' && typeof url === 'string') {
@@ -38,8 +40,6 @@ export default function Register() {
   const navigation = useNavigation();
   const ctx = useContext(AuthContext);
 
-  // ✅ AdMob (DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real)
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const [userName, setUserName] = useState('');
   const [userMail, setUserMail] = useState('');
@@ -51,10 +51,12 @@ export default function Register() {
 
   const resolvedBaseURL = resolveBaseUrl(API_BASE_URL);
 
-  const api = axios.create({
-    baseURL: resolvedBaseURL,
-    timeout: 15000,
-  });
+  const api = attachAuth(
+    axios.create({
+      baseURL: resolvedBaseURL,
+      timeout: 15000,
+    }),
+  );
 
   const toggleShowPassword = () => setShowPassword((v) => !v);
 
@@ -270,10 +272,8 @@ export default function Register() {
 
             {/* ✅ AdMob Banner (logo abaixo do header) */}
             <View style={styles.adWrap}>
-              <BannerAd
-                unitId={adUnitId}
+              <AdBanner
                 size={BannerAdSize.BANNER}
-                requestOptions={{ requestNonPersonalizedAdsOnly: true }}
                 onAdLoaded={() => console.log('[AdMob] Register banner loaded')}
                 onAdFailedToLoad={(e) => console.log('[AdMob] Register banner failed:', e)}
               />

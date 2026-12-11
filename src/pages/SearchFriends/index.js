@@ -37,7 +37,8 @@ import { captureRef } from 'react-native-view-shot';
 import FollowButton from '../../components/FolowButton.js';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 // Constantes visuais
 const RADIUS = 12;
@@ -50,8 +51,6 @@ const SearchFriends = ({ navigation }) => {
   const { userMongoId, setTimeStamp, authToken } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
 
-  // ✅ AdMob (DEV: TestIds.BANNER | PROD: seu Ad Unit)
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -398,10 +397,8 @@ const SearchFriends = ({ navigation }) => {
   const AdRow = React.memo(({ item }) => {
     return (
       <View style={styles.adRow}>
-        <BannerAd
-          unitId={adUnitId}
+        <AdBanner
           size={BannerAdSize.BANNER}
-          requestOptions={{ requestNonPersonalizedAdsOnly: true }}
           onAdLoaded={() => console.log('[AdMob] SearchFriends banner loaded')}
           onAdFailedToLoad={(e) => console.log('[AdMob] SearchFriends banner failed:', e?.message || e)}
         />

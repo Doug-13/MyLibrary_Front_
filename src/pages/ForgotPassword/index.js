@@ -20,7 +20,8 @@ import { useNavigation } from '@react-navigation/native';
 import Feather from 'react-native-vector-icons/Feather';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 export default function ForgotPassword() {
   const [userMail, setUserEmail] = useState('');
@@ -28,8 +29,6 @@ export default function ForgotPassword() {
   const navigation = useNavigation();
 
   // ✅ AdMob
-  // DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   function replacePass() {
     if (userMail !== '') {
@@ -75,10 +74,8 @@ export default function ForgotPassword() {
 
           {/* ✅ AdMob (banner abaixo do header) */}
           <View style={styles.adWrap}>
-            <BannerAd
-              unitId={adUnitId}
+            <AdBanner
               size={BannerAdSize.BANNER}
-              requestOptions={{ requestNonPersonalizedAdsOnly: true }}
               onAdLoaded={() => console.log('[AdMob] ForgotPassword banner loaded')}
               onAdFailedToLoad={(e) => console.log('[AdMob] ForgotPassword banner failed:', e)}
             />

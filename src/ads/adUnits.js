@@ -1,0 +1,24 @@
+// src/ads/adUnits.js
+// IDs de bloco de anúncio do AdMob, num lugar só.
+// Em desenvolvimento usamos sempre os IDs de teste do Google (clicar em anúncio real
+// durante testes pode suspender a conta AdMob).
+//
+// Crie os blocos "Intersticial" e "Premiado" em admob.google.com > Apps > Bibliotech >
+// Blocos de anúncios, e cole os IDs abaixo. Enquanto estiverem vazios, esses formatos
+// simplesmente não aparecem em produção.
+
+import { TestIds } from 'react-native-google-mobile-ads';
+
+const PROD = {
+  banner: 'ca-app-pub-2953229202202425/6587143312',
+  interstitial: '', // ex.: 'ca-app-pub-2953229202202425/XXXXXXXXXX'
+  rewarded: '',     // ex.: 'ca-app-pub-2953229202202425/YYYYYYYYYY'
+};
+
+export const AD_UNITS = __DEV__
+  ? {
+      banner: TestIds.ADAPTIVE_BANNER,
+      interstitial: TestIds.INTERSTITIAL,
+      rewarded: TestIds.REWARDED,
+    }
+  : PROD;

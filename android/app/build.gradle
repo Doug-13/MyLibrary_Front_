@@ -23,14 +23,14 @@ react {
 
 android {
   namespace "com.doug.MyLibrary"
-  compileSdkVersion 35
+  compileSdkVersion rootProject.ext.compileSdkVersion
 
   defaultConfig {
     applicationId "com.doug.MyLibrary"
     minSdkVersion rootProject.ext.minSdkVersion
-    targetSdkVersion 35
-    versionCode 19
-    versionName "19"
+    targetSdkVersion rootProject.ext.targetSdkVersion // 36: exigido pela Play Store desde 31/08/2026
+    versionCode 20
+    versionName "20"
     ndk {
       abiFilters "armeabi-v7a", "arm64-v8a", "x86_64"
     }

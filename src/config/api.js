@@ -1,10 +1,11 @@
-const MODE = 'local'; // 'local' | 'online'
+// src/config/api.js
+// Em desenvolvimento (Metro / debug) usa o back local; no build de release usa o Render.
+// Assim não tem como publicar na Play Store apontando para o IP da sua rede.
 
-export const API_BASE_URL =
-  MODE === 'local'
-    ? 'http://192.168.1.59:3000'
-    // ? 'http://192.168.150.64:3000'
-    : 'https://mylibrary-back-1.onrender.com';
+const LOCAL_API = 'http://192.168.1.59:3000'; // troque pelo IP do seu PC na rede
+const PROD_API = 'https://mylibrary-back-1.onrender.com';
 
+// Para testar o back de produção rodando em debug, mude para true temporariamente.
+const FORCE_PROD_IN_DEV = false;
 
-    
+export const API_BASE_URL = __DEV__ && !FORCE_PROD_IN_DEV ? LOCAL_API : PROD_API;
