@@ -13,7 +13,6 @@ import {
   Modal,
   Image,
 } from 'react-native';
-import { Picker } from '@react-native-picker/picker';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import axios from 'axios';
 import Icon from 'react-native-vector-icons/MaterialIcons';
@@ -22,9 +21,53 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
-import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅
+import { useDarkMode } from '../../../hooks/useDarkMode.js';
 
-// ✅ Wrapper garante cor do texto no Android em dark mode
+// ── Tipos de post com identidade visual ───────────────────────────────────────
+const POST_TYPES = [
+  {
+    value: 'text',
+    label: 'Texto',
+    desc: 'Reflexões e pensamentos',
+    color: '#888780',
+    bg: '#F1EFE8',
+    bgDark: '#2C2C2A',
+    colorDark: '#D3D1C7',
+    icon: 'chatbubble-outline',
+  },
+  {
+    value: 'book',
+    label: 'Livro indicado',
+    desc: 'Indique uma leitura',
+    color: '#185FA5',
+    bg: '#E6F1FB',
+    bgDark: '#042C53',
+    colorDark: '#85B7EB',
+    icon: 'book-outline',
+  },
+  {
+    value: 'poll',
+    label: 'Enquete',
+    desc: 'Crie uma votação',
+    color: '#854F0B',
+    bg: '#FAEEDA',
+    bgDark: '#412402',
+    colorDark: '#EF9F27',
+    icon: 'bar-chart-outline',
+  },
+  {
+    value: 'progress',
+    label: 'Progresso',
+    desc: 'Sua evolução de leitura',
+    color: '#0F6E56',
+    bg: '#E1F5EE',
+    bgDark: '#04342C',
+    colorDark: '#5DCAA5',
+    icon: 'trending-up-outline',
+  },
+];
+
+// ── Wrapper garante cor do texto no Android em dark mode ──────────────────────
 const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
   <TextInput
     {...props}
@@ -39,7 +82,7 @@ const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
         borderColor: fieldBorder,
       },
       style,
-      { color: isDarkMode ? '#FFFFFF' : '#2D3436' }, // sempre último — prioridade no Android
+      { color: isDarkMode ? '#FFFFFF' : '#2D3436' },
     ]}
     keyboardAppearance={isDarkMode ? 'dark' : 'light'}
     selectionColor={isDarkMode ? '#FFD700' : '#2D3436'}
@@ -51,38 +94,65 @@ const CreateCommunityPost = () => {
   const route = useRoute();
   const { communityId, communityName } = route.params || {};
 
-  const { theme } = useContext(ThemeContext);   // ✅ sem isDarkMode
-  const isDarkMode = useDarkMode();             // ✅ derivado corretamente
+  const { theme } = useContext(ThemeContext);
+  const isDarkMode = useDarkMode();
   const { userToken, userMongoId } = useContext(AuthContext);
 
-  const [saving, setSaving]               = useState(false);
-  const [loadingBooks, setLoadingBooks]   = useState(false);
-  const [type, setType]                   = useState('text');
-  const [content, setContent]             = useState('');
-  const [bookId, setBookId]               = useState('');
-  const [books, setBooks]                 = useState([]);
-  const [selectedBook, setSelectedBook]   = useState(null);
+  // ── Estados gerais ──
+  const [saving, setSaving] = useState(false);
+  const [loadingBooks, setLoadingBooks] = useState(false);
+  const [type, setType] = useState('text');
+  const [books, setBooks] = useState([]);
+  const [selectedBook, setSelectedBook] = useState(null);
+  const [bookId, setBookId] = useState('');
   const [showBookModal, setShowBookModal] = useState(false);
 
-  // ── Cores calculadas diretamente ──
-  const onPrimary       = '#2D3436';
-  const heroBg          = isDarkMode ? '#1C1600'                : '#FFF6B0';
-  const heroText        = isDarkMode ? '#FFFFFF'                : '#2D3436';
-  const heroTextSub     = isDarkMode ? '#CCCCCC'                : '#636E72';
-  const statCardBg      = isDarkMode ? '#2C2200'                : 'rgba(255,255,255,0.78)';
-  const statBorder      = isDarkMode ? '#5A4A00'                : 'transparent';
-  const heroIconBg      = isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)';
-  const featuredBg      = isDarkMode ? '#141000'                : '#FFFBE5';
-  const featuredBorder  = isDarkMode ? '#5A4D16'                : '#F7E38F';
-  const featuredBadgeBg = isDarkMode ? 'rgba(255,255,255,0.10)' : '#FFFFFF';
-  const fieldBg         = isDarkMode ? '#1A1A1A'                : '#FFFFFF';
-  const fieldBorder     = isDarkMode ? '#3A3A3A'                : '#E0E0E0';
-  const pickerText      = isDarkMode ? '#FFFFFF'                : '#2D3436';
-  const headerBorder    = isDarkMode ? '#3A3208'                : '#F6E68B';
+  // ── Texto ──
+  const [content, setContent] = useState('');
+
+  // ── Enquete ──
+  const [pollQuestion, setPollQuestion] = useState('');
+  const [pollOptions, setPollOptions] = useState(['', '']);
+  const [pollDuration, setPollDuration] = useState('1d');
+
+  // ── Progresso ──
+  const [currentPage, setCurrentPage] = useState('');
+  const [progressNote, setProgressNote] = useState('');
+
+  // ── Tipo ativo ──
+  const activeType = useMemo(() => POST_TYPES.find(t => t.value === type), [type]);
+  const typeColor = isDarkMode ? activeType.colorDark : activeType.color;
+  const typeBg    = isDarkMode ? activeType.bgDark    : activeType.bg;
+
+  // ── Cores base ──
+  const onPrimary     = '#2D3436';
+  const fieldBg       = isDarkMode ? '#1A1A1A' : '#FFFFFF';
+  const fieldBorder   = isDarkMode ? '#3A3A3A' : '#E0E0E0';
+  const headerBorder  = isDarkMode ? '#3A3208' : '#F6E68B';
+  const heroIconBg    = isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)';
+  const featuredBg    = isDarkMode ? '#141000' : '#FFFBE5';
+  const featuredBorder = isDarkMode ? '#5A4D16' : '#F7E38F';
+  const heroTextSub   = isDarkMode ? '#CCCCCC' : '#636E72';
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   useEffect(() => { fetchBooks(); }, []);
+
+  // ── Reset campos ao trocar tipo ──
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      setType('text');
+      setContent('');
+      setSelectedBook(null);
+      setBookId('');
+      setPollQuestion('');
+      setPollOptions(['', '']);
+      setPollDuration('1d');
+      setCurrentPage('');
+      setProgressNote('');
+    });
+    return unsubscribe;
+  }, [navigation]);
 
   const fetchBooks = async () => {
     if (!userMongoId) return;
@@ -123,24 +193,123 @@ const CreateCommunityPost = () => {
     setShowBookModal(false);
   };
 
+  // ── Helpers de enquete ──
+  const addPollOption = () => {
+    if (pollOptions.length < 5) setPollOptions([...pollOptions, '']);
+  };
+  const removePollOption = i => {
+    if (pollOptions.length > 2) setPollOptions(pollOptions.filter((_, idx) => idx !== i));
+  };
+  const updatePollOption = (i, val) => {
+    const next = [...pollOptions];
+    next[i] = val;
+    setPollOptions(next);
+  };
+
+  // ── Progresso: percentual calculado ──
+  const progressPercent = useMemo(() => {
+    const cur = Number(currentPage);
+    if (!cur || cur <= 0) return 0;
+    return Math.min(100, Math.round(cur));
+  }, [currentPage]);
+
+  // ── Build payload por tipo ──
+  const buildPayload = () => {
+    const base = { userId: userMongoId, type };
+    if (type === 'text')     return { ...base, content: content.trim() };
+    if (type === 'book')     return { ...base, bookId, content: content.trim() };
+    if (type === 'progress') return { ...base, bookId, currentPage: Number(currentPage), content: progressNote.trim() };
+    if (type === 'poll')     return {
+      ...base,
+      content: pollQuestion.trim(),
+      pollOptions: pollOptions.map(o => o.trim()).filter(Boolean),
+      pollDuration,
+    };
+    return base;
+  };
+
+  // ── Validação por tipo ──
+  const validate = () => {
+    if (!userMongoId) { Alert.alert('Erro', 'Não foi possível identificar o usuário.'); return false; }
+    if (type === 'text') {
+      if (!content.trim()) { Alert.alert('Atenção', 'Digite o conteúdo do post.'); return false; }
+    }
+    if (type === 'book') {
+      if (!bookId)          { Alert.alert('Atenção', 'Selecione um livro.'); return false; }
+      if (!content.trim())  { Alert.alert('Atenção', 'Digite o texto do post.'); return false; }
+    }
+    if (type === 'progress') {
+      if (!bookId)                    { Alert.alert('Atenção', 'Selecione um livro.'); return false; }
+      if (!currentPage.trim())        { Alert.alert('Atenção', 'Informe a página atual.'); return false; }
+      if (Number(currentPage) <= 0)   { Alert.alert('Atenção', 'Página atual deve ser maior que zero.'); return false; }
+    }
+    if (type === 'poll') {
+      if (!pollQuestion.trim()) { Alert.alert('Atenção', 'Digite a pergunta da enquete.'); return false; }
+      const filled = pollOptions.filter(o => o.trim());
+      if (filled.length < 2)   { Alert.alert('Atenção', 'Adicione pelo menos 2 opções.'); return false; }
+    }
+    return true;
+  };
+
   const handleCreatePost = async () => {
-    if (!content.trim())             { Alert.alert('Atenção', 'Digite o conteúdo do post.'); return; }
-    if (!userMongoId)                { Alert.alert('Erro', 'Não foi possível identificar o usuário.'); return; }
-    if (type === 'book' && !bookId)  { Alert.alert('Atenção', 'Selecione um livro para este post.'); return; }
+    if (!validate()) return;
     try {
       setSaving(true);
-      const payload = { userId: userMongoId, type, content: content.trim(), ...(bookId ? { bookId } : {}) };
+      const payload = buildPayload();
       await axios.post(`${API_BASE_URL}/communities/${communityId}/posts`, payload, {
         headers: { Authorization: `Bearer ${userToken}` },
       });
-      Alert.alert('Sucesso', 'Post criado com sucesso.');
-      navigation.navigate('CommunitiesHome');
+      Alert.alert('Sucesso', 'Post criado com sucesso.', [
+        { text: 'OK', onPress: () => navigation.navigate('MyCommunities') },
+      ]);
     } catch (error) {
       Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível criar o post.');
     } finally {
       setSaving(false);
     }
   };
+
+  // ── Seletor de livro reutilizável ──
+  const BookSelector = () => (
+    loadingBooks ? (
+      <ActivityIndicator size="small" color={theme.primary} style={styles.inlineLoader} />
+    ) : (
+      <TouchableOpacity
+        style={[styles.bookSelector, { backgroundColor: fieldBg, borderColor: fieldBorder }]}
+        onPress={() => setShowBookModal(true)}
+        activeOpacity={0.9}
+      >
+        {selectedBook ? (
+          <View style={styles.selectedBookRow}>
+            {selectedBook.image_url ? (
+              <Image source={{ uri: selectedBook.image_url }} style={[styles.selectedBookCover, { backgroundColor: theme.card }]} />
+            ) : (
+              <View style={[styles.selectedBookPlaceholder, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Ionicons name="book-outline" size={22} color={theme.textSecondary} />
+              </View>
+            )}
+            <View style={styles.selectedBookInfo}>
+              <Text style={[styles.selectedBookTitle, { color: theme.text }]} numberOfLines={1}>
+                {selectedBook.title || 'Livro sem título'}
+              </Text>
+              <Text style={[styles.selectedBookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
+                {selectedBook.author || 'Autor desconhecido'}
+              </Text>
+              <Text style={[styles.selectedBookShelf, { color: theme.secondary || '#4E8CFF' }]} numberOfLines={1}>
+                {selectedBook.shelf || selectedBook.shelfName || selectedBook.section || selectedBook.genre || 'Sem prateleira'}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
+          </View>
+        ) : (
+          <View style={styles.bookSelectorEmpty}>
+            <Text style={[styles.bookSelectorText, { color: theme.textSecondary }]}>Selecionar livro</Text>
+            <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
+          </View>
+        )}
+      </TouchableOpacity>
+    )
+  );
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
@@ -149,7 +318,7 @@ const CreateCommunityPost = () => {
       {/* HEADER */}
       <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn}>
+          <TouchableOpacity onPress={() => navigation.navigate('MyCommunities')} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={22} color={onPrimary} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: onPrimary }]}>Novo post</Text>
@@ -165,135 +334,264 @@ const CreateCommunityPost = () => {
         style={[styles.container, { backgroundColor: theme.bg || theme.background }]}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* HERO CARD */}
-        <View style={[styles.heroCard, { backgroundColor: heroBg }]}>
+        {/* HERO CARD — cor dinâmica conforme tipo selecionado */}
+        <View style={[styles.heroCard, { backgroundColor: typeBg }]}>
           <View style={styles.heroHeader}>
             <View style={[styles.heroIconWrap, { backgroundColor: heroIconBg }]}>
-              <Icon name="chat" size={24} color={heroText} />
+              <Ionicons name={activeType.icon} size={24} color={typeColor} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: heroText }]}>Compartilhe com a comunidade</Text>
+              <Text style={[styles.heroTitle, { color: typeColor }]}>{activeType.label}</Text>
               <Text style={[styles.heroSubtitle, { color: heroTextSub }]}>
-                Publique pensamentos, leituras, perguntas e progresso no grupo{' '}
-                <Text style={{ fontWeight: '800', color: heroText }}>{communityName || 'Comunidade'}</Text>.
+                {activeType.desc} na comunidade{' '}
+                <Text style={{ fontWeight: '800', color: typeColor }}>{communityName || 'Comunidade'}</Text>.
               </Text>
             </View>
           </View>
-
-          <View style={styles.heroStatsRow}>
-            {[
-              { value: 'Texto',     label: 'Mensagens e reflexões' },
-              { value: 'Livro',     label: 'Indicação ou referência' },
-              { value: 'Progresso', label: 'Evolução da leitura' },
-            ].map(stat => (
-              <View
-                key={stat.value}
-                style={[styles.heroStatCard, { backgroundColor: statCardBg, borderWidth: isDarkMode ? 1 : 0, borderColor: statBorder }]}
-              >
-                <Text style={[styles.heroStatValue, { color: heroText }]}>{stat.value}</Text>
-                <Text style={[styles.heroStatLabel, { color: heroTextSub }]}>{stat.label}</Text>
-              </View>
-            ))}
-          </View>
         </View>
 
-        {/* SEÇÃO */}
+        {/* ── SELETOR DE TIPO — cards visuais ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Conteúdo do post</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Tipo do post</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Escolha o tipo do post e escreva o que deseja compartilhar
+            Escolha como deseja publicar
           </Text>
         </View>
 
-        {/* FORM CARD */}
+        <View style={styles.typeGrid}>
+          {POST_TYPES.map(t => {
+            const isActive  = type === t.value;
+            const cardColor = isDarkMode ? t.colorDark : t.color;
+            const cardBg    = isDarkMode ? t.bgDark    : t.bg;
+            return (
+              <TouchableOpacity
+                key={t.value}
+                activeOpacity={0.85}
+                onPress={() => setType(t.value)}
+                style={[
+                  styles.typeCard,
+                  {
+                    backgroundColor: cardBg,
+                    borderColor: isActive ? cardColor : cardColor + '55',
+                    borderWidth: isActive ? 2 : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.typeCardIcon, { backgroundColor: cardColor + '22' }]}>
+                  <Ionicons name={t.icon} size={20} color={cardColor} />
+                </View>
+                <Text style={[styles.typeCardLabel, { color: cardColor }]}>{t.label}</Text>
+                <Text style={[styles.typeCardDesc,  { color: cardColor, opacity: 0.75 }]}>{t.desc}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* ── FORM CARD ── */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Conteúdo do post</Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
+            Preencha as informações abaixo
+          </Text>
+        </View>
+
         <View style={[styles.formCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.label, { color: theme.text }]}>Tipo do post</Text>
 
-          <View style={[styles.pickerWrap, { backgroundColor: fieldBg, borderColor: fieldBorder }]}>
-            <Picker
-              selectedValue={type}
-              onValueChange={value => setType(value)}
-              style={{ color: pickerText }}
-              dropdownIconColor={pickerText}
-            >
-              <Picker.Item label="Texto"     value="text"     color={pickerText} style={{ backgroundColor: fieldBg }} />
-              <Picker.Item label="Livro"     value="book"     color={pickerText} style={{ backgroundColor: fieldBg }} />
-              <Picker.Item label="Enquete"   value="poll"     color={pickerText} style={{ backgroundColor: fieldBg }} />
-              <Picker.Item label="Progresso" value="progress" color={pickerText} style={{ backgroundColor: fieldBg }} />
-            </Picker>
-          </View>
-
-          {type === 'book' && (
+          {/* ── TEXTO ── */}
+          {type === 'text' && (
             <>
-              <Text style={[styles.label, { color: theme.text }]}>Livro do post</Text>
-              {loadingBooks ? (
-                <ActivityIndicator size="small" color={theme.primary} style={styles.inlineLoader} />
-              ) : (
-                <TouchableOpacity
-                  style={[styles.bookSelector, { backgroundColor: fieldBg, borderColor: fieldBorder }]}
-                  onPress={() => setShowBookModal(true)}
-                  activeOpacity={0.9}
-                >
-                  {selectedBook ? (
-                    <View style={styles.selectedBookRow}>
-                      {selectedBook.image_url ? (
-                        <Image source={{ uri: selectedBook.image_url }} style={[styles.selectedBookCover, { backgroundColor: theme.card }]} />
-                      ) : (
-                        <View style={[styles.selectedBookPlaceholder, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                          <Ionicons name="book-outline" size={22} color={theme.textSecondary} />
-                        </View>
-                      )}
-                      <View style={styles.selectedBookInfo}>
-                        <Text style={[styles.selectedBookTitle, { color: theme.text }]} numberOfLines={1}>
-                          {selectedBook.title || 'Livro sem título'}
-                        </Text>
-                        <Text style={[styles.selectedBookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
-                          {selectedBook.author || 'Autor desconhecido'}
-                        </Text>
-                        <Text style={[styles.selectedBookShelf, { color: theme.secondary || '#4E8CFF' }]} numberOfLines={1}>
-                          {selectedBook.shelf || selectedBook.shelfName || selectedBook.section || selectedBook.genre || 'Sem prateleira'}
-                        </Text>
-                      </View>
-                      <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-                    </View>
-                  ) : (
-                    <View style={styles.bookSelectorEmpty}>
-                      <Text style={[styles.bookSelectorText, { color: theme.textSecondary }]}>Selecionar livro</Text>
-                      <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-                    </View>
-                  )}
-                </TouchableOpacity>
-              )}
+              <Text style={[styles.label, { color: theme.text }]}>Conteúdo</Text>
+              <StyledInput
+                isDarkMode={isDarkMode}
+                fieldBg={fieldBg}
+                fieldBorder={fieldBorder}
+                style={styles.textArea}
+                value={content}
+                onChangeText={setContent}
+                placeholder="Compartilhe uma reflexão, pergunta ou pensamento"
+                placeholderTextColor={theme.textSecondary}
+                multiline
+              />
             </>
           )}
 
-          {/* ✅ TextInput do conteúdo com StyledInput */}
-          <Text style={[styles.label, { color: theme.text }]}>Conteúdo</Text>
-          <StyledInput
-            isDarkMode={isDarkMode}
-            fieldBg={fieldBg}
-            fieldBorder={fieldBorder}
-            style={styles.textArea}
-            value={content}
-            onChangeText={setContent}
-            placeholder="Compartilhe uma leitura, reflexão, pergunta ou indicação"
-            placeholderTextColor={theme.textSecondary}
-            multiline
-          />
+          {/* ── LIVRO ── */}
+          {type === 'book' && (
+            <>
+              <Text style={[styles.label, { color: theme.text }]}>Livro</Text>
+              <BookSelector />
+              <Text style={[styles.label, { color: theme.text }]}>Texto</Text>
+              <StyledInput
+                isDarkMode={isDarkMode}
+                fieldBg={fieldBg}
+                fieldBorder={fieldBorder}
+                style={styles.textArea}
+                value={content}
+                onChangeText={setContent}
+                placeholder="Por que você indica este livro? Compartilhe sua opinião..."
+                placeholderTextColor={theme.textSecondary}
+                multiline
+              />
+            </>
+          )}
+
+          {/* ── ENQUETE ── */}
+          {type === 'poll' && (
+            <>
+              <Text style={[styles.label, { color: theme.text }]}>Pergunta</Text>
+              <StyledInput
+                isDarkMode={isDarkMode}
+                fieldBg={fieldBg}
+                fieldBorder={fieldBorder}
+                value={pollQuestion}
+                onChangeText={setPollQuestion}
+                placeholder="Ex: Qual é o melhor livro do autor?"
+                placeholderTextColor={theme.textSecondary}
+              />
+
+              <Text style={[styles.label, { color: theme.text }]}>
+                Opções de resposta{' '}
+                <Text style={[styles.labelHint, { color: theme.textSecondary }]}>(mín. 2, máx. 5)</Text>
+              </Text>
+
+              {pollOptions.map((opt, i) => (
+                <View key={i} style={styles.pollOptionRow}>
+                  <View style={[styles.pollOptionBullet, { backgroundColor: theme.primary }]}>
+                    <Text style={[styles.pollOptionBulletText, { color: onPrimary }]}>
+                      {String.fromCharCode(65 + i)}
+                    </Text>
+                  </View>
+                  <StyledInput
+                    isDarkMode={isDarkMode}
+                    fieldBg={fieldBg}
+                    fieldBorder={fieldBorder}
+                    style={{ flex: 1 }}
+                    value={opt}
+                    onChangeText={v => updatePollOption(i, v)}
+                    placeholder={`Opção ${String.fromCharCode(65 + i)}`}
+                    placeholderTextColor={theme.textSecondary}
+                  />
+                  {pollOptions.length > 2 && (
+                    <TouchableOpacity
+                      onPress={() => removePollOption(i)}
+                      style={styles.pollRemoveBtn}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                      <Ionicons name="close-circle" size={22} color="#FF6B6B" />
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+
+              {pollOptions.length < 5 && (
+                <TouchableOpacity
+                  style={[styles.addOptionBtn, { borderColor: theme.primary }]}
+                  onPress={addPollOption}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="add-circle-outline" size={18} color={theme.primary} />
+                  <Text style={[styles.addOptionText, { color: theme.primary }]}>Adicionar opção</Text>
+                </TouchableOpacity>
+              )}
+
+              <Text style={[styles.label, { color: theme.text }]}>Duração</Text>
+              <View style={styles.durationRow}>
+                {[
+                  { label: '1 dia',    value: '1d'   },
+                  { label: '3 dias',   value: '3d'   },
+                  { label: '1 semana', value: '7d'   },
+                  { label: 'Sem prazo', value: 'none' },
+                ].map(opt => {
+                  const active = pollDuration === opt.value;
+                  return (
+                    <TouchableOpacity
+                      key={opt.value}
+                      style={[
+                        styles.durationChip,
+                        {
+                          borderColor: theme.primary,
+                          backgroundColor: active ? theme.primary : 'transparent',
+                        },
+                      ]}
+                      onPress={() => setPollDuration(opt.value)}
+                    >
+                      <Text style={[styles.durationChipText, { color: active ? onPrimary : theme.text }]}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
+          )}
+
+          {/* ── PROGRESSO ── */}
+          {type === 'progress' && (
+            <>
+              <Text style={[styles.label, { color: theme.text }]}>Livro</Text>
+              <BookSelector />
+
+              <Text style={[styles.label, { color: theme.text }]}>Página atual</Text>
+              <StyledInput
+                isDarkMode={isDarkMode}
+                fieldBg={fieldBg}
+                fieldBorder={fieldBorder}
+                value={currentPage}
+                onChangeText={text => setCurrentPage(text.replace(/[^0-9]/g, ''))}
+                placeholder="Ex: 142"
+                placeholderTextColor={theme.textSecondary}
+                keyboardType="numeric"
+                returnKeyType="done"
+              />
+
+              {Number(currentPage) > 0 && (
+                <View style={styles.progressSection}>
+                  <View style={[styles.progressBarBg, { backgroundColor: fieldBorder }]}>
+                    <View
+                      style={[
+                        styles.progressBarFill,
+                        { backgroundColor: theme.primary, width: `${progressPercent}%` },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.progressLabel, { color: theme.textSecondary }]}>
+                    Página {currentPage}
+                  </Text>
+                </View>
+              )}
+
+              <Text style={[styles.label, { color: theme.text }]}>
+                Comentário{' '}
+                <Text style={[styles.labelHint, { color: theme.textSecondary }]}>(opcional)</Text>
+              </Text>
+              <StyledInput
+                isDarkMode={isDarkMode}
+                fieldBg={fieldBg}
+                fieldBorder={fieldBorder}
+                style={[styles.textArea, { minHeight: 90 }]}
+                value={progressNote}
+                onChangeText={setProgressNote}
+                placeholder="Como está sendo a leitura até aqui?"
+                placeholderTextColor={theme.textSecondary}
+                multiline
+              />
+            </>
+          )}
         </View>
 
         {/* FEATURED CARD */}
         <View style={[styles.featuredCard, { backgroundColor: featuredBg, borderColor: featuredBorder }]}>
           <View style={styles.featuredTopRow}>
             <View style={[styles.featuredIconWrap, { backgroundColor: heroIconBg }]}>
-              <Icon name="auto-awesome" size={22} color={heroText} />
+              <Icon name="auto-awesome" size={22} color={theme.text} />
             </View>
-            <View style={[styles.featuredBadge, { backgroundColor: featuredBadgeBg }]}>
+            <View style={[styles.featuredBadge, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.10)' : '#FFFFFF' }]}>
               <Text style={[styles.featuredBadgeText, { color: heroTextSub }]}>Dica</Text>
             </View>
           </View>
-          <Text style={[styles.featuredTitle, { color: heroText }]}>
+          <Text style={[styles.featuredTitle, { color: theme.text }]}>
             Posts mais claros geram mais interação
           </Text>
           <Text style={[styles.featuredDescription, { color: heroTextSub }]}>
@@ -301,14 +599,20 @@ const CreateCommunityPost = () => {
           </Text>
         </View>
 
-        {/* BOTÃO PUBLICAR */}
+        {/* BOTÃO PUBLICAR — cor dinâmica conforme tipo */}
         <TouchableOpacity
-          style={[styles.submitButton, { backgroundColor: theme.primary || '#F3D00F' }, saving && { opacity: 0.7 }]}
+          style={[
+            styles.submitButton,
+            { backgroundColor: isDarkMode ? activeType.colorDark : activeType.color },
+            saving && { opacity: 0.7 },
+          ]}
           activeOpacity={0.9}
           onPress={handleCreatePost}
           disabled={saving}
         >
-          <Text style={styles.submitButtonText}>{saving ? 'Publicando...' : 'Publicar post'}</Text>
+          <Text style={[styles.submitButtonText, { color: isDarkMode ? activeType.bgDark : '#FFFFFF' }]}>
+            {saving ? 'Publicando...' : `Publicar ${activeType.label}`}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -373,65 +677,99 @@ const CreateCommunityPost = () => {
 
 const createStyles = theme =>
   StyleSheet.create({
-    safeArea:                { flex: 1 },
-    header:                  { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
-    topBar:                  { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    headerTitle:             { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', marginHorizontal: 12 },
-    iconBtn:                 { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    iconBtnPlaceholder:      { width: 40, height: 40 },
-    container:               { flex: 1 },
-    contentContainer:        { padding: 16, paddingBottom: 28 },
-    heroCard:                { borderRadius: 20, padding: 18, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
-    heroHeader:              { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
-    heroIconWrap:            { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-    heroTitle:               { fontSize: 22, fontWeight: '800', marginBottom: 4 },
-    heroSubtitle:            { fontSize: 14, lineHeight: 20 },
-    heroStatsRow:            { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-    heroStatCard:            { flex: 1, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
-    heroStatValue:           { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-    heroStatLabel:           { fontSize: 12, textAlign: 'center' },
-    sectionHeader:           { marginBottom: 12 },
-    sectionTitle:            { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-    sectionSubtitle:         { fontSize: 13 },
-    formCard:                { borderRadius: 18, borderWidth: 1, padding: 16, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 2 },
-    label:                   { marginTop: 8, marginBottom: 8, fontSize: 14, fontWeight: '700' },
-    pickerWrap:              { borderRadius: 12, borderWidth: 1, overflow: 'hidden', marginBottom: 6 },
-    textArea:                { minHeight: 140, textAlignVertical: 'top' },
-    inlineLoader:            { marginBottom: 16 },
-    bookSelector:            { borderWidth: 1, borderRadius: 12, marginBottom: 12, padding: 12 },
-    bookSelectorEmpty:       { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    bookSelectorText:        { fontSize: 14, fontWeight: '600' },
-    selectedBookRow:         { flexDirection: 'row', alignItems: 'center' },
-    selectedBookCover:       { width: 44, height: 64, borderRadius: 8 },
+    safeArea:            { flex: 1 },
+    header:              { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
+    topBar:              { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    headerTitle:         { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', marginHorizontal: 12 },
+    iconBtn:             { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    iconBtnPlaceholder:  { width: 40, height: 40 },
+    container:           { flex: 1 },
+    contentContainer:    { padding: 16, paddingBottom: 28 },
+
+    // Hero
+    heroCard:       { borderRadius: 20, padding: 18, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
+    heroHeader:     { flexDirection: 'row', alignItems: 'flex-start' },
+    heroIconWrap:   { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+    heroTitle:      { fontSize: 20, fontWeight: '800', marginBottom: 4 },
+    heroSubtitle:   { fontSize: 14, lineHeight: 20 },
+
+    // Seletor de tipo
+    typeGrid:       { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 18 },
+    typeCard:       { width: '47.5%', borderRadius: 16, padding: 14, gap: 6 },
+    typeCardIcon:   { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
+    typeCardLabel:  { fontSize: 14, fontWeight: '800' },
+    typeCardDesc:   { fontSize: 11, lineHeight: 16 },
+
+    // Seção
+    sectionHeader:   { marginBottom: 12 },
+    sectionTitle:    { fontSize: 18, fontWeight: '800', marginBottom: 4 },
+    sectionSubtitle: { fontSize: 13 },
+
+    // Form
+    formCard:    { borderRadius: 18, borderWidth: 1, padding: 16, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 2 },
+    label:       { marginTop: 8, marginBottom: 8, fontSize: 14, fontWeight: '700' },
+    labelHint:   { fontSize: 12, fontWeight: '400' },
+    textArea:    { minHeight: 140, textAlignVertical: 'top' },
+    inlineLoader: { marginBottom: 16 },
+
+    // Book selector
+    bookSelector:          { borderWidth: 1, borderRadius: 12, marginBottom: 12, padding: 12 },
+    bookSelectorEmpty:     { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    bookSelectorText:      { fontSize: 14, fontWeight: '600' },
+    selectedBookRow:       { flexDirection: 'row', alignItems: 'center' },
+    selectedBookCover:     { width: 44, height: 64, borderRadius: 8 },
     selectedBookPlaceholder: { width: 44, height: 64, borderRadius: 8, justifyContent: 'center', alignItems: 'center', borderWidth: 1 },
-    selectedBookInfo:        { flex: 1, marginLeft: 12 },
-    selectedBookTitle:       { fontSize: 15, fontWeight: '700', marginBottom: 4 },
-    selectedBookAuthor:      { fontSize: 13, marginBottom: 4 },
-    selectedBookShelf:       { fontSize: 12, fontWeight: '700' },
-    featuredCard:            { borderRadius: 20, padding: 16, borderWidth: 1, marginBottom: 18 },
-    featuredTopRow:          { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-    featuredIconWrap:        { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-    featuredBadge:           { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-    featuredBadgeText:       { fontSize: 11, fontWeight: '700' },
-    featuredTitle:           { fontSize: 18, fontWeight: '800', marginBottom: 6 },
-    featuredDescription:     { fontSize: 13, lineHeight: 20 },
-    submitButton:            { marginTop: 4, borderRadius: 14, paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
-    submitButtonText:        { color: '#2D3436', fontWeight: '800', fontSize: 15 },
-    modalContainer:          { flex: 1 },
-    modalTopBar:             { borderBottomWidth: 1, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    modalTitle:              { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '800', marginHorizontal: 12 },
-    modalContent:            { padding: 16, paddingBottom: 30 },
-    shelfBlock:              { marginBottom: 18 },
-    shelfTitle:              { fontSize: 16, fontWeight: '800', marginBottom: 10 },
-    bookItem:                { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 10, marginBottom: 10 },
-    bookCover:               { width: 42, height: 62, borderRadius: 8 },
-    bookCoverPlaceholder:    { width: 42, height: 62, borderRadius: 8, justifyContent: 'center', alignItems: 'center', borderWidth: 1 },
-    bookInfo:                { flex: 1, marginLeft: 12 },
-    bookTitle:               { fontSize: 14, fontWeight: '700', marginBottom: 4 },
-    bookAuthor:              { fontSize: 13 },
-    emptyContainer:          { marginTop: 40, borderRadius: 16, padding: 24, alignItems: 'center', borderWidth: 1 },
-    emptyTitle:              { fontSize: 18, fontWeight: '800', marginTop: 12, marginBottom: 8 },
-    emptyText:               { fontSize: 14, textAlign: 'center', lineHeight: 20 },
+    selectedBookInfo:      { flex: 1, marginLeft: 12 },
+    selectedBookTitle:     { fontSize: 15, fontWeight: '700', marginBottom: 4 },
+    selectedBookAuthor:    { fontSize: 13, marginBottom: 4 },
+    selectedBookShelf:     { fontSize: 12, fontWeight: '700' },
+
+    // Enquete
+    pollOptionRow:       { flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 8 },
+    pollOptionBullet:    { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    pollOptionBulletText: { fontWeight: '800', fontSize: 13 },
+    pollRemoveBtn:       { padding: 2 },
+    addOptionBtn:        { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, padding: 10, marginTop: 2, marginBottom: 4, justifyContent: 'center' },
+    addOptionText:       { fontWeight: '700', fontSize: 14 },
+    durationRow:         { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
+    durationChip:        { borderWidth: 1.5, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 14 },
+    durationChipText:    { fontSize: 13, fontWeight: '700' },
+
+    // Progresso
+    progressSection: { marginTop: 10, marginBottom: 14 },
+    progressBarBg:   { height: 8, borderRadius: 999, overflow: 'hidden', marginBottom: 6 },
+    progressBarFill: { height: 8, borderRadius: 999 },
+    progressLabel:   { fontSize: 12, fontWeight: '600', textAlign: 'right' },
+
+    // Featured
+    featuredCard:        { borderRadius: 20, padding: 16, borderWidth: 1, marginBottom: 18 },
+    featuredTopRow:      { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+    featuredIconWrap:    { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+    featuredBadge:       { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+    featuredBadgeText:   { fontSize: 11, fontWeight: '700' },
+    featuredTitle:       { fontSize: 18, fontWeight: '800', marginBottom: 6 },
+    featuredDescription: { fontSize: 13, lineHeight: 20 },
+
+    // Submit
+    submitButton:     { marginTop: 4, borderRadius: 14, paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
+    submitButtonText: { fontWeight: '800', fontSize: 15 },
+
+    // Modal
+    modalContainer:  { flex: 1 },
+    modalTopBar:     { borderBottomWidth: 1, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    modalTitle:      { flex: 1, textAlign: 'center', fontSize: 18, fontWeight: '800', marginHorizontal: 12 },
+    modalContent:    { padding: 16, paddingBottom: 30 },
+    shelfBlock:      { marginBottom: 18 },
+    shelfTitle:      { fontSize: 16, fontWeight: '800', marginBottom: 10 },
+    bookItem:        { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 12, padding: 10, marginBottom: 10 },
+    bookCover:       { width: 42, height: 62, borderRadius: 8 },
+    bookCoverPlaceholder: { width: 42, height: 62, borderRadius: 8, justifyContent: 'center', alignItems: 'center', borderWidth: 1 },
+    bookInfo:        { flex: 1, marginLeft: 12 },
+    bookTitle:       { fontSize: 14, fontWeight: '700', marginBottom: 4 },
+    bookAuthor:      { fontSize: 13 },
+    emptyContainer:  { marginTop: 40, borderRadius: 16, padding: 24, alignItems: 'center', borderWidth: 1 },
+    emptyTitle:      { fontSize: 18, fontWeight: '800', marginTop: 12, marginBottom: 8 },
+    emptyText:       { fontSize: 14, textAlign: 'center', lineHeight: 20 },
   });
 
 export default CreateCommunityPost;

@@ -2,7 +2,6 @@ import React, { useEffect, useState, useContext, useRef } from 'react';
 import {
   StatusBar,
   ActivityIndicator,
-  KeyboardAvoidingView,
   View,
   Text,
   TouchableOpacity,
@@ -14,357 +13,465 @@ import {
   RefreshControl,
   SafeAreaView,
   Alert,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { AuthContext } from '../../../context/AuthContext.js';
 import Feather from 'react-native-vector-icons/Feather';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 
-// ✅ @react-native-firebase modular API (v22+)
 import { getApp } from '@react-native-firebase/app';
 import {
   getAuth,
   signInWithCredential,
   GoogleAuthProvider,
 } from '@react-native-firebase/auth';
+import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 
-// ✅ Auth instance — created once at module level
 const firebaseAuth = getAuth(getApp());
 
 export default function Login() {
   const navigation = useNavigation();
-  const route = useRoute();
+  const route      = useRoute();
   const { signIn, loading } = useContext(AuthContext);
 
-  const [userMail, setUserMail] = useState('');
-  const [userPass, setUserPass] = useState('');
+  const [userMail,     setUserMail]     = useState('');
+  const [userPass,     setUserPass]     = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing,   setRefreshing]   = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [focusedField, setFocusedField] = useState(null);
 
+  const passRef            = useRef(null);
   const didShowRegisterMsg = useRef(false);
 
-  // Mostra a mensagem que veio do Register e preenche o e-mail
   useEffect(() => {
     const p = route?.params;
-
     if (p?.justRegistered && !didShowRegisterMsg.current) {
       didShowRegisterMsg.current = true;
-
       const firstName = (p?.firstName || 'Tudo certo').trim();
-      const email = (p?.email || '').trim();
-
+      const email     = (p?.email || '').trim();
       if (email) setUserMail(email);
-
       Alert.alert(
         `Tudo certo, ${firstName}! ✅`,
         `Conta criada com sucesso.\n\nAgora é só entrar com:\n${email}`,
-        [{ text: 'OK' }]
+        [{ text: 'OK' }],
       );
-
       navigation.setParams({ justRegistered: false });
     }
   }, [route?.params, navigation]);
 
   const handleSignIn = async () => {
     if (!userMail || !userPass) {
-      setErrorMessage('Por favor, preencha todos os campos.');
+      setErrorMessage('Preencha e-mail e senha para continuar.');
       return;
     }
-
     try {
-      // ✅ signIn comes from AuthContext, which already uses the modular API internally
       await signIn(userMail, userPass);
       setErrorMessage('');
     } catch (error) {
-      if (error?.code) {
-        switch (error.code) {
-          case 'auth/invalid-email':
-            setErrorMessage('E-mail inválido. Por favor, insira um e-mail válido.');
-            break;
-          case 'auth/user-not-found':
-            setErrorMessage('Usuário não cadastrado. Favor realizar seu cadastro.');
-            break;
-          case 'auth/wrong-password':
-            setErrorMessage('Senha incorreta. Verifique e tente novamente.');
-            break;
-          case 'auth/invalid-credential':
-            setErrorMessage('As credenciais fornecidas são inválidas. Verifique as informações.');
-            break;
-          default:
-            setErrorMessage('Ocorreu um erro inesperado. Tente novamente mais tarde.');
-        }
-      } else {
-        setErrorMessage('Erro inesperado. Tente novamente.');
-      }
+      const map = {
+        'auth/invalid-email':      'E-mail inválido.',
+        'auth/user-not-found':     'Usuário não encontrado.',
+        'auth/wrong-password':     'Senha incorreta.',
+        'auth/invalid-credential': 'Credenciais inválidas.',
+      };
+      setErrorMessage(map[error?.code] || 'Erro inesperado. Tente novamente.');
     }
   };
 
   async function googleSignIn() {
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-
       await GoogleSignin.signIn();
       const { idToken } = await GoogleSignin.getTokens();
-      if (!idToken) throw new Error('Sem idToken do Google');
-
-      // ✅ Modular API: GoogleAuthProvider.credential(idToken)
-      const googleCredential = GoogleAuthProvider.credential(idToken);
-      // ✅ Modular API: signInWithCredential(authInstance, credential)
-      const userCredential = await signInWithCredential(firebaseAuth, googleCredential);
-
-      console.log('=> Google sign-in OK', userCredential.user.uid, userCredential.user.email);
+      if (!idToken) throw new Error('Sem idToken');
+      const credential = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(firebaseAuth, credential);
       setErrorMessage('');
     } catch (error) {
-      if (error.code === statusCodes.SIGN_IN_CANCELLED) {
-        console.log('Usuário cancelou o login');
-      } else if (error.code === statusCodes.IN_PROGRESS) {
-        console.log('Login em andamento...');
-      } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        setErrorMessage('Atualize o Google Play Services no dispositivo.');
-      } else {
-        console.log('=> GoogleSignIn Error', error);
-        setErrorMessage('Falha ao entrar com Google. Verifique SHAs e webClientId.');
+      if (error.code === statusCodes.SIGN_IN_CANCELLED) return;
+      if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        setErrorMessage('Atualize o Google Play Services.');
+        return;
       }
+      setErrorMessage('Falha ao entrar com Google.');
     }
   }
 
   const onRefresh = () => {
+    setRefreshing(true);
     setUserMail('');
     setUserPass('');
+    setErrorMessage('');
+    setTimeout(() => setRefreshing(false), 500);
   };
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#f3d00f' }}>
-      <StatusBar barStyle="dark-content" backgroundColor="#a1faf3ff" />
-      <KeyboardAvoidingView
-        style={styles.container}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#000" />
-          }
-        >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.brandRow}>
-              <Image
-                source={require('../../../assets/logo_Preto.png')}
-                style={styles.logo}
-                resizeMode="contain"
-                accessible
-                accessibilityLabel="Logo do aplicativo"
-              />
-            </View>
-            <Text style={styles.headline}>Bem-vindo 👋</Text>
-            <Text style={styles.subtitle}>Acesse sua conta para continuar</Text>
+  const isFocused = field => focusedField === field;
+
+  // ── Conteúdo interno reutilizado ────────────────────────────────────────
+  const content = (
+    <ScrollView
+      contentContainerStyle={styles.scroll}
+      keyboardShouldPersistTaps="always"
+      keyboardDismissMode="none"
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          tintColor="#2D3436"
+          colors={['#2D3436']}
+        />
+      }
+    >
+      {/* Círculos decorativos */}
+      <View style={styles.circleTop} />
+      <View style={styles.circleBottom} />
+
+      {/* ── Hero ─────────────────────────────────────────────────────── */}
+      <View style={styles.heroCard}>
+        <View style={styles.logoWrap}>
+          <Image
+            source={require('../../../assets/logo_Preto.png')}
+            style={styles.logo}
+            resizeMode="contain"
+            accessibilityLabel="Logo"
+          />
+        </View>
+        <View style={styles.headingWrap}>
+          <Text style={styles.heading}>Bem-vindo! 👋</Text>
+          <Text style={styles.subheading}>
+            Entre na sua conta para continuar sua jornada de leitura.
+          </Text>
+        </View>
+      </View>
+
+      {/* ── Formulário ───────────────────────────────────────────────── */}
+      <View style={styles.formCard}>
+
+        {/* E-mail */}
+        <View style={styles.fieldWrap}>
+          <Text style={styles.fieldLabel}>E-mail</Text>
+          <View style={[styles.inputBox, isFocused('mail') && styles.inputBoxFocused]}>
+            <Feather
+              name="mail"
+              size={17}
+              color={isFocused('mail') ? '#2D3436' : '#B2BEC3'}
+              style={styles.fieldIcon}
+            />
+            <TextInput
+              style={styles.textInput}
+              placeholder="seu@email.com"
+              placeholderTextColor="#B2BEC3"
+              value={userMail}
+              onChangeText={t => { setUserMail(t); setErrorMessage(''); }}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="next"
+              keyboardAppearance="light"
+              onFocus={() => setFocusedField('mail')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={() => passRef.current?.focus()}
+              blurOnSubmit={false}
+              underlineColorAndroid="transparent"
+              textContentType="emailAddress"
+            />
           </View>
+        </View>
 
-          {/* Card */}
-          <View style={styles.card}>
-            {/* Email */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>E-mail</Text>
-              <View style={styles.inputWrapper}>
-                <Feather name="mail" size={20} style={styles.inputIcon} />
-                <TextInput
-                  placeholder="Digite seu e-mail"
-                  placeholderTextColor="#8A8A8A"
-                  style={styles.input}
-                  value={userMail}
-                  onChangeText={setUserMail}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                  accessibilityLabel="Campo de e-mail"
-                />
-              </View>
-            </View>
-
-            {/* Senha */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.label}>Senha</Text>
-              <View style={styles.inputWrapper}>
-                <Feather name="lock" size={20} style={styles.inputIcon} />
-                <TextInput
-                  secureTextEntry={!showPassword}
-                  placeholder="Digite sua senha"
-                  placeholderTextColor="#8A8A8A"
-                  style={styles.input}
-                  value={userPass}
-                  onChangeText={setUserPass}
-                  returnKeyType="done"
-                  accessibilityLabel="Campo de senha"
-                />
-                <TouchableOpacity
-                  onPress={() => setShowPassword(!showPassword)}
-                  style={styles.trailingIconBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-                >
-                  <Feather name={showPassword ? 'eye' : 'eye-off'} size={20} />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Erro */}
-            {!!errorMessage && (
-              <View style={styles.errorBox} accessible accessibilityLiveRegion="polite">
-                <Feather name="alert-triangle" size={18} color="#B42318" />
-                <Text style={styles.errorText}>{errorMessage}</Text>
-              </View>
-            )}
-
-            {/* Ações */}
+        {/* Senha */}
+        <View style={styles.fieldWrap}>
+          <View style={styles.labelRow}>
+            <Text style={styles.fieldLabel}>Senha</Text>
             <TouchableOpacity
-              style={[styles.primaryBtn, loading && styles.disabledBtn]}
-              onPress={handleSignIn}
-              disabled={loading}
-              accessibilityRole="button"
-              accessibilityLabel="Entrar"
+              onPress={() => navigation.navigate('ForgotPassword')}
+              hitSlop={8}
+              activeOpacity={0.8}
             >
-              {loading ? (
-                <ActivityIndicator size="small" color="#fff" />
-              ) : (
-                <>
-                  <Feather name="log-in" size={18} color="#fff" style={styles.btnIcon} />
-                  <Text style={styles.primaryBtnText}>Acessar</Text>
-                </>
-              )}
+              <Text style={styles.forgotLink}>Esqueci a senha</Text>
             </TouchableOpacity>
-
-            {/* Links */}
-            <View style={styles.linksRow}>
-              <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
-                <Text style={styles.linkText}>Esqueci a senha</Text>
-              </TouchableOpacity>
-              <View style={{ width: 16 }} />
-              <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-                <Text style={styles.linkText}>Criar conta</Text>
-              </TouchableOpacity>
-            </View>
           </View>
+          <View style={[styles.inputBox, isFocused('pass') && styles.inputBoxFocused]}>
+            <Feather
+              name="lock"
+              size={17}
+              color={isFocused('pass') ? '#2D3436' : '#B2BEC3'}
+              style={styles.fieldIcon}
+            />
+            <TextInput
+              ref={passRef}
+              style={styles.textInput}
+              placeholder="••••••••"
+              placeholderTextColor="#B2BEC3"
+              secureTextEntry={!showPassword}
+              value={userPass}
+              onChangeText={t => { setUserPass(t); setErrorMessage(''); }}
+              returnKeyType="done"
+              keyboardAppearance="light"
+              onFocus={() => setFocusedField('pass')}
+              onBlur={() => setFocusedField(null)}
+              onSubmitEditing={handleSignIn}
+              blurOnSubmit={false}
+              underlineColorAndroid="transparent"
+              textContentType="password"
+            />
+            <TouchableOpacity
+              onPress={() => setShowPassword(v => !v)}
+              hitSlop={8}
+              style={styles.eyeBtn}
+              activeOpacity={0.8}
+            >
+              <Feather
+                name={showPassword ? 'eye' : 'eye-off'}
+                size={17}
+                color="#B2BEC3"
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
 
-          {/* Rodapé */}
-          <Text style={styles.footerNote}>Versão segura • Seus dados estão protegidos</Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        {/* Erro */}
+        {!!errorMessage && (
+          <View style={styles.errorBox}>
+            <Feather name="alert-circle" size={14} color="#DC3545" />
+            <Text style={styles.errorText}>{errorMessage}</Text>
+          </View>
+        )}
+
+        {/* Botão entrar */}
+        <TouchableOpacity
+          style={[styles.btnPrimary, loading && styles.btnDisabled]}
+          onPress={handleSignIn}
+          disabled={loading}
+          activeOpacity={0.9}
+        >
+          {loading ? (
+            <ActivityIndicator size="small" color="#2D3436" />
+          ) : (
+            <>
+              <Text style={styles.btnPrimaryText}>Entrar</Text>
+              <Feather name="arrow-right" size={18} color="#2D3436" />
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* ── Rodapé ───────────────────────────────────────────────────── */}
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>Ainda não tem conta? </Text>
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Register')}
+          hitSlop={8}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.footerLink}>Criar conta</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.legalBox}>
+        <Feather name="shield" size={13} color="#BBBBBB" />
+        <Text style={styles.legal}>Seus dados estão protegidos com criptografia</Text>
+      </View>
+    </ScrollView>
+  );
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8F9FA" translucent={false} />
+
+      {/*
+        iOS  → KeyboardAvoidingView com behavior="padding" funciona bem
+        Android → KAV causa conflito com ScrollView; usamos só o ScrollView
+      */}
+      {Platform.OS === 'ios' ? (
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior="padding"
+          keyboardVerticalOffset={0}
+        >
+          {content}
+        </KeyboardAvoidingView>
+      ) : (
+        <View style={styles.flex}>
+          {content}
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
-const BRAND_YELLOW = '#a1faf3ff';
-const TEXT_PRIMARY = '#111111';
-const TEXT_SECONDARY = '#555';
-const SURFACE = '#FFFFFF';
-const BORDER = '#E8E8E8';
-const FIELD_BG = '#F7F7F7';
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BRAND_YELLOW },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
-  header: { paddingTop: 16, alignItems: 'center' },
-  brandRow: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
+  safe:  { flex: 1, backgroundColor: '#F8F9FA' },
+  flex:  { flex: 1 },
+  scroll: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 40,
   },
-  logo: { width: 220, height: 150, borderRadius: 16 },
-  headline: { fontSize: 24, fontWeight: '700', color: TEXT_PRIMARY, marginTop: 4 },
-  subtitle: { fontSize: 14, color: TEXT_SECONDARY, marginTop: 4 },
 
-  card: {
-    backgroundColor: SURFACE,
-    marginTop: 16,
-    borderRadius: 20,
-    padding: 16,
+  // Decoração
+  circleTop: {
+    position: 'absolute',
+    top: -40, right: -30,
+    width: 160, height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(243,208,15,0.14)',
+  },
+  circleBottom: {
+    position: 'absolute',
+    bottom: 90, left: -40,
+    width: 130, height: 130,
+    borderRadius: 65,
+    backgroundColor: 'rgba(78,140,255,0.09)',
+  },
+
+  // Hero
+  heroCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    paddingVertical: 26,
+    paddingHorizontal: 22,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#EFEFEF',
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  logoWrap: { alignItems: 'center', marginBottom: 16 },
+  logo: { width: 120, height: 120 },
+  headingWrap: { alignItems: 'center' },
+  heading: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#2D3436',
+    textAlign: 'center',
+    marginBottom: 8,
+    letterSpacing: -0.3,
+  },
+  subheading: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#9E9E9E',
+    textAlign: 'center',
+    paddingHorizontal: 8,
   },
 
-  inputGroup: { marginTop: 14 },
-  label: { fontSize: 14, color: TEXT_PRIMARY, marginBottom: 8, fontWeight: '600' },
-  inputWrapper: {
+  // Formulário
+  formCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#EFEFEF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  fieldWrap: { marginBottom: 16 },
+  labelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: FIELD_BG,
-    borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    height: 48,
+    justifyContent: 'space-between',
+    marginBottom: 8,
   },
-  inputIcon: { marginRight: 8, color: '#444' },
-  input: { flex: 1, color: TEXT_PRIMARY, fontSize: 16 },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#2D3436',
+    marginBottom: 8,
+  },
+  forgotLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4E8CFF',
+  },
+  inputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 52,
+    borderWidth: 1.5,
+    borderColor: '#EEEEEE',
+    borderRadius: 14,
+    backgroundColor: '#FAFAFA',
+    paddingHorizontal: 14,
+  },
+  inputBoxFocused: {
+    borderColor: '#F3D00F',
+    backgroundColor: '#FFFFFF',
+  },
+  fieldIcon: { marginRight: 10 },
+  textInput: {
+    flex: 1,
+    fontSize: 15,
+    color: '#2D3436',
+    paddingVertical: 0,
+    includeFontPadding: false,    // ← Android: remove padding interno
+    textAlignVertical: 'center',  // ← Android: centraliza verticalmente
+  },
+  eyeBtn: { padding: 6, marginLeft: 4 },
 
-  trailingIconBtn: { padding: 6, marginLeft: 8 },
-
+  // Erro
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEE4E2',
+    backgroundColor: '#FFF3F3',
     borderWidth: 1,
-    borderColor: '#FECDCA',
-    padding: 10,
+    borderColor: '#F6C7C7',
     borderRadius: 12,
-    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 14,
   },
-  errorText: { color: '#B42318', flex: 1, marginLeft: 8 },
+  errorText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#DC3545',
+    lineHeight: 18,
+    marginLeft: 6,
+  },
 
-  primaryBtn: {
-    marginTop: 18,
-    backgroundColor: '#111111',
-    height: 50,
+  // Botão
+  btnPrimary: {
+    height: 52,
     borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: '#F3D00F',
     flexDirection: 'row',
-  },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: '700' },
-  disabledBtn: { opacity: 0.6 },
-  btnIcon: { marginRight: 8 },
-
-  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 14 },
-  divider: { flex: 1, height: 1, backgroundColor: BORDER },
-  dividerText: { marginHorizontal: 10, color: TEXT_SECONDARY, fontSize: 12 },
-
-  googleBtn: {
-    height: 50,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: BORDER,
-    backgroundColor: '#B42318',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+  },
+  btnDisabled: { opacity: 0.65 },
+  btnPrimaryText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#2D3436',
+  },
+
+  // Rodapé
+  footer: {
     flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 22,
   },
-  googleMonogram: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: BORDER,
+  footerText: { fontSize: 14, color: '#9E9E9E' },
+  footerLink: { fontSize: 14, fontWeight: '800', color: '#4E8CFF' },
+
+  legalBox: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
-    backgroundColor: '#fff',
+    gap: 6,
+    marginTop: 14,
+    paddingHorizontal: 20,
   },
-  googleMonogramText: { fontWeight: '700', color: '#000' },
-  googleBtnText: { fontWeight: '700', color: SURFACE },
-
-  linksRow: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
-  linkText: { color: TEXT_PRIMARY, textDecorationLine: 'underline', fontSize: 14 },
-
-  footerNote: { textAlign: 'center', color: TEXT_SECONDARY, fontSize: 12, marginTop: 18 },
+  legal: { fontSize: 12, color: '#CCCCCC', textAlign: 'center' },
 });

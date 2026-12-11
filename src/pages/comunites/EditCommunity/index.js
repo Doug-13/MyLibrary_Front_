@@ -42,45 +42,45 @@ const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
 
 const EditCommunity = () => {
   const navigation = useNavigation();
-  const route      = useRoute();
+  const route = useRoute();
   const { communityId, communityName } = route.params || {};
 
   const { theme } = useContext(ThemeContext);
   const isDarkMode = useDarkMode();
   const { userToken, userMongoId } = useContext(AuthContext);
 
-  const [loading, setLoading]   = useState(true);
-  const [saving, setSaving]     = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const [name, setName]                         = useState('');
-  const [description, setDescription]           = useState('');
-  const [category, setCategory]                 = useState('');
-  const [type, setType]                         = useState('open');
-  const [visibility, setVisibility]             = useState('public');
-  const [rulesText, setRulesText]               = useState('');
-  const [questionsText, setQuestionsText]       = useState('');
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('');
+  const [type, setType] = useState('open');
+  const [visibility, setVisibility] = useState('public');
+  const [rulesText, setRulesText] = useState('');
+  const [questionsText, setQuestionsText] = useState('');
 
   // ── Imagem de capa ──
-  const [coverLocal, setCoverLocal]     = useState(null);   // uri local para preview
-  const [coverUrl, setCoverUrl]         = useState('');     // url remota atual/nova
+  const [coverLocal, setCoverLocal] = useState(null);   // uri local para preview
+  const [coverUrl, setCoverUrl] = useState('');     // url remota atual/nova
   const [uploadingCover, setUploadingCover] = useState(false);
 
   const ui = useMemo(() => ({
-    headerBorder:   isDarkMode ? '#3A3208'                : '#F6E68B',
-    heroCard:       isDarkMode ? '#2A2410'                : '#FFF6B0',
-    heroStatCard:   isDarkMode ? '#332C12'                : 'rgba(255,255,255,0.78)',
-    heroIconBg:     isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)',
-    featuredCard:   isDarkMode ? '#2A2410'                : '#FFFBE5',
-    featuredBorder: isDarkMode ? '#5A4D16'                : '#F7E38F',
-    whiteSoft:      isDarkMode ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
-    fieldBg:        isDarkMode ? '#1A1A1A'                : '#FFFFFF',
-    fieldBorder:    isDarkMode ? '#3A3A3A'                : '#E0E0E0',
-    pickerText:     isDarkMode ? '#FFFFFF'                : '#2D3436',
-    coverPlaceholderBg: isDarkMode ? '#1A1A1A'            : '#F8F9FA',
+    headerBorder: isDarkMode ? '#3A3208' : '#F6E68B',
+    heroCard: isDarkMode ? '#2A2410' : '#FFF6B0',
+    heroStatCard: isDarkMode ? '#332C12' : 'rgba(255,255,255,0.78)',
+    heroIconBg: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)',
+    featuredCard: isDarkMode ? '#2A2410' : '#FFFBE5',
+    featuredBorder: isDarkMode ? '#5A4D16' : '#F7E38F',
+    whiteSoft: isDarkMode ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
+    fieldBg: isDarkMode ? '#1A1A1A' : '#FFFFFF',
+    fieldBorder: isDarkMode ? '#3A3A3A' : '#E0E0E0',
+    pickerText: isDarkMode ? '#FFFFFF' : '#2D3436',
+    coverPlaceholderBg: isDarkMode ? '#1A1A1A' : '#F8F9FA',
   }), [isDarkMode]);
 
   const onPrimary = theme.newText || '#2D3436';
-  const styles    = useMemo(() => createEditStyles(theme, ui), [theme, ui]);
+  const styles = useMemo(() => createEditStyles(theme, ui), [theme, ui]);
 
   // ── Busca dados da comunidade ──────────────────────────────────────────────
   const fetchCommunity = async () => {
@@ -169,19 +169,20 @@ const EditCommunity = () => {
   const handleBack = () => navigation.navigate('CommunityManage', { communityId, communityName: name || communityName });
 
   const handleSave = async () => {
-    if (!name.trim())        { Alert.alert('Atenção', 'Informe o nome da comunidade.'); return; }
+    if (!name.trim()) { Alert.alert('Atenção', 'Informe o nome da comunidade.'); return; }
     if (!description.trim()) { Alert.alert('Atenção', 'Informe a descrição da comunidade.'); return; }
-    if (uploadingCover)      { Alert.alert('Atenção', 'Aguarde o upload da imagem de capa terminar.'); return; }
+    if (uploadingCover) { Alert.alert('Atenção', 'Aguarde o upload da imagem de capa terminar.'); return; }
     try {
       setSaving(true);
       await axios.patch(`${API_BASE_URL}/communities/${communityId}`, {
-        name:          name.trim(),
-        description:   description.trim(),
-        category:      category.trim(),
+        userId: userMongoId,   // ← adicione esta linha
+        name: name.trim(),
+        description: description.trim(),
+        category: category.trim(),
         type,
         visibility,
-        coverImage:    coverUrl,
-        rules:         rulesText.split('\n').map(i => i.trim()).filter(Boolean),
+        coverImage: coverUrl,
+        rules: rulesText.split('\n').map(i => i.trim()).filter(Boolean),
         joinQuestions: questionsText.split('\n').map(i => i.trim()).filter(Boolean),
       }, { headers: { Authorization: `Bearer ${userToken}` } });
       Alert.alert('Sucesso', 'Comunidade atualizada com sucesso.');
@@ -244,9 +245,9 @@ const EditCommunity = () => {
               </Text>
             </View>
           </View>
-          <View style={styles.heroStatsRow}>
+          {/* <View style={styles.heroStatsRow}>
             {[
-              { value: 'Capa',   label: 'Identidade visual' },
+              { value: 'Capa', label: 'Identidade visual' },
               { value: 'Regras', label: 'Organização' },
               { value: 'Entrada', label: 'Controle de acesso' },
             ].map(s => (
@@ -255,12 +256,12 @@ const EditCommunity = () => {
                 <Text style={[styles.heroStatLabel, { color: theme.textSecondary }]}>{s.label}</Text>
               </View>
             ))}
-          </View>
+          </View> */}
         </View>
 
         {/* ── SEÇÃO: IMAGEM DE CAPA ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>Imagem de capa</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Imagem de capa</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Altere a imagem principal da comunidade</Text>
         </View>
 
@@ -276,7 +277,7 @@ const EditCommunity = () => {
               <View style={[styles.coverPlaceholder, { backgroundColor: ui.coverPlaceholderBg }]}>
                 <Icon name="image" size={30} color={theme.textSecondary} />
                 <Text style={[styles.coverPlaceholderTitle, { color: theme.text }]}>Adicionar capa</Text>
-                <Text style={[styles.coverPlaceholderText,  { color: theme.textSecondary }]}>Toque para escolher uma imagem da galeria</Text>
+                <Text style={[styles.coverPlaceholderText, { color: theme.textSecondary }]}>Toque para escolher uma imagem da galeria</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -316,7 +317,7 @@ const EditCommunity = () => {
 
         {/* ── SEÇÃO: INFORMAÇÕES ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>Informações principais</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Informações principais</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Ajuste os dados que definem como a comunidade é exibida</Text>
         </View>
 
@@ -333,8 +334,8 @@ const EditCommunity = () => {
           <Text style={[styles.label, { color: theme.text }]}>Tipo</Text>
           <View style={[styles.pickerWrap, { backgroundColor: ui.fieldBg, borderColor: ui.fieldBorder }]}>
             <Picker selectedValue={type} onValueChange={setType} style={{ color: ui.pickerText }} dropdownIconColor={ui.pickerText}>
-              <Picker.Item label="Aberta"  value="open"    color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
-              <Picker.Item label="Fechada" value="closed"  color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label="Aberta" value="open" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label="Fechada" value="closed" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
               <Picker.Item label="Privada" value="private" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
             </Picker>
           </View>
@@ -343,14 +344,14 @@ const EditCommunity = () => {
           <View style={[styles.pickerWrap, { backgroundColor: ui.fieldBg, borderColor: ui.fieldBorder }]}>
             <Picker selectedValue={visibility} onValueChange={setVisibility} style={{ color: ui.pickerText }} dropdownIconColor={ui.pickerText}>
               <Picker.Item label="Pública" value="public" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
-              <Picker.Item label="Oculta"  value="hidden" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label="Oculta" value="hidden" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
             </Picker>
           </View>
         </View>
 
         {/* ── SEÇÃO: REGRAS ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>Regras e entrada</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Regras e entrada</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Defina comportamento esperado e perguntas para novos participantes</Text>
         </View>
 
@@ -392,53 +393,53 @@ const EditCommunity = () => {
 };
 
 const createEditStyles = (theme, ui) => StyleSheet.create({
-  safeArea:            { flex: 1 },
-  container:           { flex: 1 },
-  header:              { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
-  heroRow:             { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  headerTitle:         { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', marginHorizontal: 12 },
-  iconBtn:             { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  contentContainer:    { padding: 16, paddingBottom: 28 },
-  centerState:         { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  heroCard:            { borderRadius: 20, padding: 18, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
-  heroHeader:          { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
-  heroIconWrap:        { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  heroTitle:           { fontSize: 22, fontWeight: '800', marginBottom: 4 },
-  heroSubtitle:        { fontSize: 14, lineHeight: 20 },
-  heroStatsRow:        { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-  heroStatCard:        { flex: 1, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
-  heroStatValue:       { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  heroStatLabel:       { fontSize: 12, textAlign: 'center' },
-  sectionHeader:       { marginBottom: 12 },
-  sectionTitle:        { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-  sectionSubtitle:     { fontSize: 13 },
-  formCard:            { borderRadius: 18, borderWidth: 1, padding: 16, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 2 },
-  label:               { marginTop: 8, marginBottom: 8, fontSize: 14, fontWeight: '700' },
-  inputMargin:         { marginBottom: 6 },
-  textArea:            { minHeight: 120, textAlignVertical: 'top', marginBottom: 6 },
-  pickerWrap:          { borderRadius: 12, borderWidth: 1, overflow: 'hidden', marginBottom: 8, minHeight: 56, justifyContent: 'center' },
+  safeArea: { flex: 1 },
+  container: { flex: 1 },
+  header: { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', marginHorizontal: 12 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  contentContainer: { padding: 16, paddingBottom: 28 },
+  centerState: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  heroCard: { borderRadius: 20, padding: 18, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
+  heroHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
+  heroIconWrap: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
+  heroTitle: { fontSize: 22, fontWeight: '800', marginBottom: 4 },
+  heroSubtitle: { fontSize: 14, lineHeight: 20 },
+  heroStatsRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  heroStatCard: { flex: 1, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
+  heroStatValue: { fontSize: 18, fontWeight: '800', marginBottom: 4 },
+  heroStatLabel: { fontSize: 12, textAlign: 'center' },
+  sectionHeader: { marginBottom: 12 },
+  sectionTitle: { fontSize: 18, fontWeight: '800', marginBottom: 4 },
+  sectionSubtitle: { fontSize: 13 },
+  formCard: { borderRadius: 18, borderWidth: 1, padding: 16, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 2 },
+  label: { marginTop: 8, marginBottom: 8, fontSize: 14, fontWeight: '700' },
+  inputMargin: { marginBottom: 6 },
+  textArea: { minHeight: 120, textAlignVertical: 'top', marginBottom: 6 },
+  pickerWrap: { borderRadius: 12, borderWidth: 1, overflow: 'hidden', marginBottom: 8, minHeight: 56, justifyContent: 'center' },
 
   // ── Capa ──
-  coverPicker:           { borderRadius: 16, overflow: 'hidden', borderWidth: 1, marginBottom: 12 },
-  coverPreview:          { width: '100%', height: 180 },
-  coverPlaceholder:      { width: '100%', height: 180, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  coverPicker: { borderRadius: 16, overflow: 'hidden', borderWidth: 1, marginBottom: 12 },
+  coverPreview: { width: '100%', height: 180 },
+  coverPlaceholder: { width: '100%', height: 180, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   coverPlaceholderTitle: { marginTop: 10, fontSize: 16, fontWeight: '800' },
-  coverPlaceholderText:  { marginTop: 6, fontSize: 13, textAlign: 'center', lineHeight: 20 },
-  coverActions:          { flexDirection: 'row', gap: 10 },
-  coverActionBtn:        { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderRadius: 12, paddingVertical: 11 },
-  coverActionText:       { fontSize: 13, fontWeight: '700' },
-  uploadRow:             { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  uploadText:            { fontSize: 13, fontWeight: '600' },
-  
-  featuredCard:          { borderRadius: 20, padding: 16, borderWidth: 1, marginBottom: 18 },
-  featuredTopRow:        { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  featuredIconWrap:      { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  featuredBadge:         { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  featuredBadgeText:     { fontSize: 11, fontWeight: '700' },
-  featuredTitle:         { fontSize: 18, fontWeight: '800', marginBottom: 6 },
-  featuredDescription:   { fontSize: 13, lineHeight: 20 },
-  saveButton:            { marginTop: 4, borderRadius: 14, paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
-  saveButtonText:        { color: '#2D3436', fontWeight: '800', fontSize: 15 },
+  coverPlaceholderText: { marginTop: 6, fontSize: 13, textAlign: 'center', lineHeight: 20 },
+  coverActions: { flexDirection: 'row', gap: 10 },
+  coverActionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderRadius: 12, paddingVertical: 11 },
+  coverActionText: { fontSize: 13, fontWeight: '700' },
+  uploadRow: { marginTop: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  uploadText: { fontSize: 13, fontWeight: '600' },
+
+  featuredCard: { borderRadius: 20, padding: 16, borderWidth: 1, marginBottom: 18 },
+  featuredTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  featuredIconWrap: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  featuredBadge: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
+  featuredBadgeText: { fontSize: 11, fontWeight: '700' },
+  featuredTitle: { fontSize: 18, fontWeight: '800', marginBottom: 6 },
+  featuredDescription: { fontSize: 13, lineHeight: 20 },
+  saveButton: { marginTop: 4, borderRadius: 14, paddingVertical: 15, alignItems: 'center', justifyContent: 'center' },
+  saveButtonText: { color: '#2D3436', fontWeight: '800', fontSize: 15 },
 });
 
 export default EditCommunity;

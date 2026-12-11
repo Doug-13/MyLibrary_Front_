@@ -194,7 +194,7 @@ const CommunityManage = () => {
             </View>
           </View>
 
-          <View style={styles.heroStatsRow}>
+          {/* <View style={styles.heroStatsRow}>
             {[
               { value: 'Editar',   label: 'Informações' },
               { value: 'Membros',  label: 'Moderação' },
@@ -205,16 +205,16 @@ const CommunityManage = () => {
                 <Text style={[styles.heroStatLabel, { color: theme.textSecondary }]}>{stat.label}</Text>
               </View>
             ))}
-          </View>
+          </View> */}
         </View>
 
-        <View style={[styles.debugCard, { backgroundColor: ui.debugCard, borderColor: theme.border }]}>
+        {/* <View style={[styles.debugCard, { backgroundColor: ui.debugCard, borderColor: theme.border }]}>
           <Text style={[styles.debugTitle, { color: theme.text }]}>Debug owner</Text>
           <Text style={[styles.debugText, { color: theme.textSecondary }]}>ownerId API: {String(ownerIdFromApi || 'null')}</Text>
           <Text style={[styles.debugText, { color: theme.textSecondary }]}>userMongoId: {String(userMongoId || 'null')}</Text>
           <Text style={[styles.debugText, { color: theme.textSecondary }]}>role: {String(roleFromApi || 'null')}</Text>
           <Text style={[styles.debugText, { color: theme.textSecondary }]}>canDeleteCommunity: {String(canDeleteCommunity)}</Text>
-        </View>
+        </View> */}
 
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Ações disponíveis</Text>
