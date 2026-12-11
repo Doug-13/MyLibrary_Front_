@@ -11,8 +11,8 @@ import { TestIds } from 'react-native-google-mobile-ads';
 
 const PROD = {
   banner: 'ca-app-pub-2953229202202425/9006015685',  // bloco "Banner"
-  interstitial: '', // ex.: 'ca-app-pub-2953229202202425/XXXXXXXXXX'
-  rewarded: '',     // ex.: 'ca-app-pub-2953229202202425/YYYYYYYYYY'
+  interstitial: 'ca-app-pub-2953229202202425/9524826050', // bloco Intersticial
+  rewarded: 'ca-app-pub-2953229202202425/8211744389',     // bloco Premiado
   // Anúncio nativo (MainScreen). Precisa de um bloco do tipo "Nativo avançado";
   // o ID do banner NÃO serve para nativo.
   native: 'ca-app-pub-2953229202202425/6587143312', // bloco "Bibliotech" (Nativo avançado)
