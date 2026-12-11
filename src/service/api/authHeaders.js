@@ -32,7 +32,8 @@ function isApiUrl(url = '', baseURL = '') {
 /** Aplica o interceptor em uma instância do axios (a padrão já é tratada abaixo). */
 export function attachAuth(instance) {
   instance.interceptors.request.use(async (config) => {
-    if (isApiUrl(config.url, config.baseURL ?? instance.defaults.baseURL)) {
+    // Na repetição após 401 o token novo já foi colocado: não sobrescrever.
+    if (!config.__retried && isApiUrl(config.url, config.baseURL ?? instance.defaults.baseURL)) {
       const token = await currentToken();
       if (token) {
         config.headers = config.headers || {};

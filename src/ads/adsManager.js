@@ -52,6 +52,15 @@ export function useAdsState() {
 }
 export const isAdFree = () => Date.now() < state.adFreeUntil;
 
+// Quando o período sem anúncios acaba, avisa a UI para os banners voltarem.
+let adFreeTimer = null;
+function setAdFreeUntil(until) {
+  setState({ adFreeUntil: until });
+  if (adFreeTimer) clearTimeout(adFreeTimer);
+  const ms = until - Date.now();
+  if (ms > 0) adFreeTimer = setTimeout(() => setState({}), ms + 500);
+}
+
 // ───────────────── 1. Consentimento + init ─────────────────
 let initPromise = null;
 
@@ -60,7 +69,7 @@ export function initAds() {
   initPromise = (async () => {
     try {
       const saved = Number(await AsyncStorage.getItem(AD_FREE_KEY)) || 0;
-      if (saved > Date.now()) setState({ adFreeUntil: saved });
+      if (saved > Date.now()) setAdFreeUntil(saved);
     } catch {}
 
     let info = null;
@@ -201,7 +210,7 @@ export function showRewardedForAdFree() {
     const unsubEarn = ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, async () => {
       earned = true;
       const until = Math.max(Date.now(), state.adFreeUntil) + AD_FREE_MINUTES * 60 * 1000;
-      setState({ adFreeUntil: until });
+      setAdFreeUntil(until);
       try {
         await AsyncStorage.setItem(AD_FREE_KEY, String(until));
       } catch {}
