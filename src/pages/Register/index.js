@@ -1,4 +1,3 @@
-// Register.js
 import React, { useState, useContext, useEffect, useRef } from 'react';
 import {
   StatusBar,
@@ -23,11 +22,10 @@ import auth from '@react-native-firebase/auth';
 
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
-import { attachAuth } from '../../service/api/authHeaders';
 
-// ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { attachAuth } from '../../service/api/authHeaders';
 
 function resolveBaseUrl(url) {
   if (Platform.OS === 'android' && typeof url === 'string') {
@@ -60,7 +58,6 @@ export default function Register() {
 
   const toggleShowPassword = () => setShowPassword((v) => !v);
 
-  // ✅ TRAVA ao entrar na tela
   useEffect(() => {
     console.log('[Register] Montando componente - travando auth');
     try {
@@ -112,7 +109,6 @@ export default function Register() {
     try {
       console.log('[REGISTER] Iniciando cadastro', { email, baseURL: resolvedBaseURL });
 
-      // 1) Cria no Firebase (usando função do contexto se disponível)
       if (typeof ctx?.register === 'function') {
         console.log('[REGISTER] Usando ctx.register...');
         createdUser = await ctx.register(email, userPass);
@@ -128,7 +124,6 @@ export default function Register() {
         ms: Date.now() - t0,
       });
 
-      // 2) Salva no backend
       const userData = {
         idFirebase: createdUser.uid,
         nome_completo: name,
@@ -143,8 +138,6 @@ export default function Register() {
         ms: Date.now() - t0,
       });
 
-      // 3) ✅ DESLOGA IMEDIATAMENTE (antes do Alert)
-      // Isso garante que o onAuthStateChanged não vai redirecionar
       try {
         console.log('[REGISTER] Deslogando para evitar redirecionamento...');
         await auth().signOut();
@@ -153,7 +146,6 @@ export default function Register() {
         console.log('[REGISTER] Erro ao deslogar:', signOutErr?.message);
       }
 
-      // 4) Mostra mensagem de sucesso
       if (didShowSuccessRef.current) {
         console.log('[REGISTER] Alert já foi mostrado, ignorando');
         return;
@@ -171,14 +163,12 @@ export default function Register() {
             text: 'Ir para o login',
             onPress: () => {
               console.log('[REGISTER] Usuário confirmou - navegando para Login');
-              // Destrava antes de navegar
               try {
                 ctx?.unlockAuth?.();
               } catch (e) {
                 console.log('[REGISTER] Erro ao destravar no onPress:', e);
               }
 
-              // Navega para Login com email preenchido
               navigation.reset({
                 index: 0,
                 routes: [{ name: 'Login', params: { email } }],
@@ -191,7 +181,6 @@ export default function Register() {
     } catch (error) {
       console.log('[REGISTER] ERRO', error?.code, error?.message, error);
 
-      // Rollback: se criou no Firebase mas falhou no backend
       try {
         if (createdUser && !createdUser.isAnonymous) {
           console.log('[REGISTER] Rollback - deletando usuário do Firebase...');
@@ -202,14 +191,12 @@ export default function Register() {
         console.log('[REGISTER] Rollback falhou:', e?.message || e);
       }
 
-      // Garante que está deslogado
       try {
         await auth().signOut();
       } catch (e) {
         console.log('[REGISTER] SignOut no catch falhou:', e);
       }
 
-      // Mensagens amigáveis
       if (error?.code === 'auth/email-already-in-use') {
         Alert.alert('Atenção', 'Este e-mail já está em uso. Por favor, use outro.');
       } else if (error?.code === 'auth/invalid-email') {
@@ -236,7 +223,6 @@ export default function Register() {
 
   const goBackToLogin = () => {
     console.log('[REGISTER] Voltando para Login');
-    // Destrava antes de voltar
     try {
       ctx?.unlockAuth?.();
     } catch (e) {
@@ -246,8 +232,8 @@ export default function Register() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: BRAND_BG }}>
-      <StatusBar barStyle="dark-content" backgroundColor={BRAND_BG} />
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
       <KeyboardAvoidingView
         style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -256,10 +242,13 @@ export default function Register() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         >
-          {/* Header */}
-          <View style={styles.header}>
+          <View style={styles.circleTop} />
+          <View style={styles.circleBottom} />
+
+          <View style={styles.heroCard}>
             <View style={styles.brandRow}>
               <Image
                 source={require('../../../assets/logo_Preto.png')}
@@ -270,29 +259,47 @@ export default function Register() {
               />
             </View>
 
-            {/* ✅ AdMob Banner (logo abaixo do header) */}
-            <View style={styles.adWrap}>
-              <AdBanner
-                size={BannerAdSize.BANNER}
-                onAdLoaded={() => console.log('[AdMob] Register banner loaded')}
-                onAdFailedToLoad={(e) => console.log('[AdMob] Register banner failed:', e)}
-              />
-            </View>
+            <Text style={styles.headline}>Crie sua conta</Text>
+            <Text style={styles.subtitle}>
+              Monte sua biblioteca, acompanhe leituras e participe da comunidade.
+            </Text>
 
-            <Text style={styles.headline}>Crie sua conta ✨</Text>
-            <Text style={styles.subtitle}>Leve sua biblioteca com você</Text>
+            <View style={styles.badgesRow}>
+              <View style={styles.badge}>
+                <Feather name="book-open" size={14} color={COLORS.textPrimary} />
+                <Text style={styles.badgeText}>Biblioteca</Text>
+              </View>
+
+              <View style={styles.badge}>
+                <Feather name="users" size={14} color={COLORS.textPrimary} />
+                <Text style={styles.badgeText}>Comunidade</Text>
+              </View>
+
+              <View style={styles.badge}>
+                <Feather name="shield" size={14} color={COLORS.textPrimary} />
+                <Text style={styles.badgeText}>Seguro</Text>
+              </View>
+            </View>
           </View>
 
-          {/* Card */}
+          <View style={styles.adWrap}>
+            <AdBanner
+              size={BannerAdSize.BANNER}
+              onAdLoaded={() => console.log('[AdMob] Register banner loaded')}
+              onAdFailedToLoad={(e) => console.log('[AdMob] Register banner failed:', e)}
+            />
+          </View>
+
           <View style={styles.card}>
-            {/* Nome */}
+            <Text style={styles.sectionTitle}>Cadastrar</Text>
+
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Nome</Text>
               <View style={styles.inputWrapper}>
-                <Feather name="user" size={20} style={styles.inputIcon} />
+                <Feather name="user" size={18} style={styles.inputIcon} />
                 <TextInput
                   placeholder="Digite seu nome"
-                  placeholderTextColor="#8A8A8A"
+                  placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userName}
                   onChangeText={setUserName}
@@ -302,14 +309,13 @@ export default function Register() {
               </View>
             </View>
 
-            {/* Email */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>E-mail</Text>
               <View style={styles.inputWrapper}>
-                <Feather name="mail" size={20} style={styles.inputIcon} />
+                <Feather name="mail" size={18} style={styles.inputIcon} />
                 <TextInput
                   placeholder="Digite seu e-mail"
-                  placeholderTextColor="#8A8A8A"
+                  placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userMail}
                   onChangeText={setUserMail}
@@ -322,15 +328,14 @@ export default function Register() {
               </View>
             </View>
 
-            {/* Senha */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Senha</Text>
               <View style={styles.inputWrapper}>
-                <Feather name="lock" size={20} style={styles.inputIcon} />
+                <Feather name="lock" size={18} style={styles.inputIcon} />
                 <TextInput
                   secureTextEntry={!showPassword}
                   placeholder="Digite sua senha"
-                  placeholderTextColor="#8A8A8A"
+                  placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userPass}
                   onChangeText={setUserPass}
@@ -342,21 +347,21 @@ export default function Register() {
                   style={styles.trailingIconBtn}
                   accessibilityRole="button"
                   accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  activeOpacity={0.8}
                 >
-                  <Feather name={showPassword ? 'eye' : 'eye-off'} size={20} />
+                  <Feather name={showPassword ? 'eye' : 'eye-off'} size={18} color={COLORS.textSoft} />
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Confirmar senha */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Confirmação de senha</Text>
               <View style={styles.inputWrapper}>
-                <Feather name="lock" size={20} style={styles.inputIcon} />
+                <Feather name="lock" size={18} style={styles.inputIcon} />
                 <TextInput
                   secureTextEntry={!showPassword}
                   placeholder="Repita sua senha"
-                  placeholderTextColor="#8A8A8A"
+                  placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userRePass}
                   onChangeText={setUserRePass}
@@ -366,133 +371,301 @@ export default function Register() {
               </View>
             </View>
 
-            {/* Botão */}
             <TouchableOpacity
               style={[styles.primaryBtn, loading && styles.disabledBtn]}
               onPress={newUser}
               disabled={loading}
               accessibilityRole="button"
               accessibilityLabel="Cadastrar"
+              activeOpacity={0.9}
             >
               {loading ? (
-                <ActivityIndicator size="small" color="#fff" />
+                <ActivityIndicator size="small" color={COLORS.textPrimary} />
               ) : (
                 <>
-                  <Feather name="user-plus" size={18} color="#fff" style={styles.btnIcon} />
+                  <Feather name="user-plus" size={18} color={COLORS.textPrimary} style={styles.btnIcon} />
                   <Text style={styles.primaryBtnText}>Cadastrar</Text>
                 </>
               )}
             </TouchableOpacity>
-
-            {/* Link voltar */}
-            <View style={styles.linksRow}>
-              <TouchableOpacity onPress={goBackToLogin}>
-                <Text style={styles.linkText}>Já tem conta? Entrar</Text>
-              </TouchableOpacity>
-            </View>
           </View>
 
-          {/* Rodapé */}
-          <Text style={styles.footerNote}>
-            Ao continuar, você concorda com os Termos e a Política
-          </Text>
+          <View style={styles.footerCard}>
+            <TouchableOpacity onPress={goBackToLogin} style={styles.backButton} activeOpacity={0.85}>
+              <Feather name="arrow-left" size={15} color={COLORS.secondary} />
+              <Text style={styles.linkText}>Já tem conta? Entrar</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.footerNoteWrap}>
+            <Feather name="shield" size={14} color={COLORS.textSecondary} />
+            <Text style={styles.footerNote}>
+              Ao continuar, você concorda com os Termos e a Política
+            </Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-/** Paleta e estilos */
-const BRAND_BG = '#a1faf3ff';
-const TEXT_PRIMARY = '#111111';
-const TEXT_SECONDARY = '#555';
-const SURFACE = '#FFFFFF';
-const BORDER = '#E8E8E8';
-const FIELD_BG = '#F7F7F7';
+const COLORS = {
+  primary: '#F3D00F',
+  secondary: '#4E8CFF',
+  background: '#F8F9FA',
+  surface: '#FFFFFF',
+  textPrimary: '#2D3436',
+  textSecondary: '#636E72',
+  textSoft: '#B2BEC3',
+  border: '#E0E0E0',
+  fieldBackground: '#FAFAFA',
+};
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BRAND_BG },
-  scrollContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
 
-  header: { paddingTop: 16, alignItems: 'center' },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 28,
+  },
+
+  circleTop: {
+    position: 'absolute',
+    top: -40,
+    right: -30,
+    width: 160,
+    height: 160,
+    borderRadius: 80,
+    backgroundColor: 'rgba(243, 208, 15, 0.16)',
+  },
+
+  circleBottom: {
+    position: 'absolute',
+    bottom: 90,
+    left: -40,
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    backgroundColor: 'rgba(78, 140, 255, 0.10)',
+  },
+
+  heroCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 24,
+    paddingVertical: 24,
+    paddingHorizontal: 22,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#EFEFEF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.05,
+    shadowRadius: 16,
+    elevation: 3,
+  },
+
   brandRow: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 16,
+  },
+
+  logo: {
+    width: 120,
+    height: 120,
+  },
+
+  headline: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    textAlign: 'center',
     marginBottom: 8,
   },
-  logo: { width: 220, height: 120, borderRadius: 16 },
 
-  // ✅ AdMob wrapper
+  subtitle: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    paddingHorizontal: 10,
+  },
+
+  badgesRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    marginTop: 16,
+  },
+
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFF8D6',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginHorizontal: 4,
+    marginVertical: 4,
+    borderWidth: 1,
+    borderColor: '#F4E38E',
+  },
+
+  badgeText: {
+    marginLeft: 6,
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+
   adWrap: {
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 8,
-    marginBottom: 8,
+    marginBottom: 12,
+    minHeight: 52,
   },
-
-  headline: { fontSize: 24, fontWeight: '700', color: TEXT_PRIMARY, marginTop: 4 },
-  subtitle: { fontSize: 14, color: TEXT_SECONDARY, marginTop: 4 },
 
   card: {
-    backgroundColor: SURFACE,
-    marginTop: 16,
-    borderRadius: 20,
-    padding: 16,
+    backgroundColor: COLORS.surface,
+    borderRadius: 24,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#EFEFEF',
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
+    shadowOpacity: 0.04,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
   },
 
-  inputGroup: { marginTop: 14 },
-  label: { fontSize: 14, color: TEXT_PRIMARY, marginBottom: 8, fontWeight: '600' },
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+    marginBottom: 18,
+  },
+
+  inputGroup: {
+    marginBottom: 16,
+  },
+
+  label: {
+    fontSize: 13,
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+    fontWeight: '700',
+  },
 
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: FIELD_BG,
+    minHeight: 54,
+    backgroundColor: COLORS.fieldBackground,
     borderWidth: 1,
-    borderColor: BORDER,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    height: 48,
+    borderColor: COLORS.border,
+    borderRadius: 16,
+    paddingHorizontal: 14,
   },
-  inputIcon: { marginRight: 8, color: '#444' },
-  input: { flex: 1, color: TEXT_PRIMARY, fontSize: 16 },
 
-  trailingIconBtn: { padding: 6, marginLeft: 8 },
+  inputIcon: {
+    marginRight: 10,
+    color: COLORS.textSoft,
+  },
+
+  input: {
+    flex: 1,
+    color: COLORS.textPrimary,
+    fontSize: 15,
+    paddingVertical: 0,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+  },
+
+  trailingIconBtn: {
+    paddingLeft: 10,
+    paddingVertical: 6,
+  },
 
   primaryBtn: {
-    marginTop: 18,
-    backgroundColor: '#111111',
-    height: 50,
-    borderRadius: 14,
+    marginTop: 4,
+    backgroundColor: COLORS.primary,
+    height: 54,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
   },
-  disabledBtn: { opacity: 0.6 },
-  btnIcon: { marginRight: 8 },
-  primaryBtnText: { color: '#fff', fontWeight: '700' },
 
-  linksRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 16,
+  disabledBtn: {
+    opacity: 0.65,
   },
+
+  btnIcon: {
+    marginRight: 8,
+  },
+
+  primaryBtnText: {
+    color: COLORS.textPrimary,
+    fontWeight: '800',
+    fontSize: 15,
+  },
+
+  footerCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: '#EFEFEF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.03,
+    shadowRadius: 10,
+    elevation: 2,
+    alignItems: 'center',
+  },
+
+  backButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 40,
+    paddingHorizontal: 8,
+  },
+
   linkText: {
-    color: TEXT_PRIMARY,
-    textDecorationLine: 'underline',
+    marginLeft: 6,
+    color: COLORS.secondary,
     fontSize: 14,
+    fontWeight: '700',
+  },
+
+  footerNoteWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 18,
+    paddingHorizontal: 12,
   },
 
   footerNote: {
+    marginLeft: 6,
     textAlign: 'center',
-    color: TEXT_SECONDARY,
+    color: COLORS.textSecondary,
     fontSize: 12,
-    marginTop: 18,
+    lineHeight: 18,
   },
 });

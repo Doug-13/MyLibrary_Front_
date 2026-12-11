@@ -3,7 +3,7 @@
 // Em desenvolvimento usamos sempre os IDs de teste do Google (clicar em anúncio real
 // durante testes pode suspender a conta AdMob).
 //
-// Crie os blocos "Intersticial" e "Premiado" em admob.google.com > Apps > Bibliotech >
+// Crie os blocos "Intersticial", "Premiado" e "Nativo avançado" em admob.google.com > Apps > Bibliotech >
 // Blocos de anúncios, e cole os IDs abaixo. Enquanto estiverem vazios, esses formatos
 // simplesmente não aparecem em produção.
 
@@ -13,6 +13,9 @@ const PROD = {
   banner: 'ca-app-pub-2953229202202425/6587143312',
   interstitial: '', // ex.: 'ca-app-pub-2953229202202425/XXXXXXXXXX'
   rewarded: '',     // ex.: 'ca-app-pub-2953229202202425/YYYYYYYYYY'
+  // Anúncio nativo (MainScreen). Precisa de um bloco do tipo "Nativo avançado";
+  // o ID do banner NÃO serve para nativo.
+  native: '',       // ex.: 'ca-app-pub-2953229202202425/ZZZZZZZZZZ'
 };
 
 export const AD_UNITS = __DEV__
@@ -20,5 +23,6 @@ export const AD_UNITS = __DEV__
       banner: TestIds.ADAPTIVE_BANNER,
       interstitial: TestIds.INTERSTITIAL,
       rewarded: TestIds.REWARDED,
+      native: TestIds.NATIVE,
     }
   : PROD;

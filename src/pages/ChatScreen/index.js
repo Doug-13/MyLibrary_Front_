@@ -15,6 +15,10 @@ import {
   StatusBar,
   useWindowDimensions,
   Platform,
+  // ── NOVO ──
+  Modal,
+  Animated,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -47,6 +51,17 @@ const timeAgo = (dateStr) => {
   return `${dys} d`;
 };
 
+// ── NOVO: data completa para exibir no modal ──
+const formatFullDate = (dateStr) => {
+  if (!dateStr) return '';
+  try {
+    return new Date(dateStr).toLocaleString('pt-BR', {
+      day: '2-digit', month: 'long', year: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
+  } catch { return ''; }
+};
+
 const coerceStatus = (n) => {
   if (n?.status === 'read' || n?.status === 'unread') return n.status;
   return n?.read_at ? 'read' : 'unread';
@@ -64,78 +79,71 @@ const isCommunityType = (t) =>
   t === 'communityModerator' || t === 'communityModeratorRemoved' ||
   t === 'communityMemberRemoved';
 
-// ── Paleta de categorias ──────────────────────────────────────────────────────
-// Cada categoria tem: bg (card), border, chip bg, chip border, chip text, icon color, dot
+// ── Paleta de categorias (igual ao documento 5) ───────────────────────────────
 const CATEGORY_PALETTE = {
-  // 🟡 Desafios — âmbar/dourado
   challenge: {
-    cardBg:      (dark) => dark ? 'rgba(217,119,6,0.12)'  : '#FFFBEB',
-    cardBorder:  (dark) => dark ? 'rgba(217,119,6,0.40)'  : '#FDE68A',
-    chipBg:      (dark) => dark ? 'rgba(217,119,6,0.18)'  : '#FEF3C7',
-    chipBorder:  (dark) => dark ? 'rgba(217,119,6,0.50)'  : '#FCD34D',
-    chipText:    (dark) => dark ? '#FBBF24'                : '#92400E',
-    iconColor:   (dark) => dark ? '#FBBF24'                : '#D97706',
-    dotColor:    '#F59E0B',
-    label:       'Desafio',
+    cardBg:     (dark) => dark ? 'rgba(217,119,6,0.12)'  : '#FFFBEB',
+    cardBorder: (dark) => dark ? 'rgba(217,119,6,0.40)'  : '#FDE68A',
+    chipBg:     (dark) => dark ? 'rgba(217,119,6,0.18)'  : '#FEF3C7',
+    chipBorder: (dark) => dark ? 'rgba(217,119,6,0.50)'  : '#FCD34D',
+    chipText:   (dark) => dark ? '#FBBF24'                : '#92400E',
+    iconColor:  (dark) => dark ? '#FBBF24'                : '#D97706',
+    dotColor:   '#F59E0B',
+    label:      'Desafio',
   },
-  // 🟣 Comunidades — roxo
   community: {
-    cardBg:      (dark) => dark ? 'rgba(139,92,246,0.12)' : '#F5F3FF',
-    cardBorder:  (dark) => dark ? 'rgba(139,92,246,0.40)' : '#DDD6FE',
-    chipBg:      (dark) => dark ? 'rgba(139,92,246,0.18)' : '#EDE9FE',
-    chipBorder:  (dark) => dark ? 'rgba(139,92,246,0.50)' : '#C4B5FD',
-    chipText:    (dark) => dark ? '#A78BFA'                : '#5B21B6',
-    iconColor:   (dark) => dark ? '#A78BFA'                : '#7C3AED',
-    dotColor:    '#8B5CF6',
-    label:       'Comunidade',
+    cardBg:     (dark) => dark ? 'rgba(139,92,246,0.12)' : '#F5F3FF',
+    cardBorder: (dark) => dark ? 'rgba(139,92,246,0.40)' : '#DDD6FE',
+    chipBg:     (dark) => dark ? 'rgba(139,92,246,0.18)' : '#EDE9FE',
+    chipBorder: (dark) => dark ? 'rgba(139,92,246,0.50)' : '#C4B5FD',
+    chipText:   (dark) => dark ? '#A78BFA'                : '#5B21B6',
+    iconColor:  (dark) => dark ? '#A78BFA'                : '#7C3AED',
+    dotColor:   '#8B5CF6',
+    label:      'Comunidade',
   },
-  // 🔵 Social (seguidor) — azul
   social: {
-    cardBg:      (dark) => dark ? 'rgba(59,130,246,0.12)' : '#EFF6FF',
-    cardBorder:  (dark) => dark ? 'rgba(59,130,246,0.40)' : '#BFDBFE',
-    chipBg:      (dark) => dark ? 'rgba(59,130,246,0.18)' : '#DBEAFE',
-    chipBorder:  (dark) => dark ? 'rgba(59,130,246,0.50)' : '#93C5FD',
-    chipText:    (dark) => dark ? '#60A5FA'                : '#1D4ED8',
-    iconColor:   (dark) => dark ? '#60A5FA'                : '#2563EB',
-    dotColor:    '#3B82F6',
-    label:       'Seguidor',
+    cardBg:     (dark) => dark ? 'rgba(59,130,246,0.12)' : '#EFF6FF',
+    cardBorder: (dark) => dark ? 'rgba(59,130,246,0.40)' : '#BFDBFE',
+    chipBg:     (dark) => dark ? 'rgba(59,130,246,0.18)' : '#DBEAFE',
+    chipBorder: (dark) => dark ? 'rgba(59,130,246,0.50)' : '#93C5FD',
+    chipText:   (dark) => dark ? '#60A5FA'                : '#1D4ED8',
+    iconColor:  (dark) => dark ? '#60A5FA'                : '#2563EB',
+    dotColor:   '#3B82F6',
+    label:      'Seguidor',
   },
-  // 🟢 Livros — verde esmeralda
   book: {
-    cardBg:      (dark) => dark ? 'rgba(16,185,129,0.12)' : '#ECFDF5',
-    cardBorder:  (dark) => dark ? 'rgba(16,185,129,0.40)' : '#A7F3D0',
-    chipBg:      (dark) => dark ? 'rgba(16,185,129,0.18)' : '#D1FAE5',
-    chipBorder:  (dark) => dark ? 'rgba(16,185,129,0.50)' : '#6EE7B7',
-    chipText:    (dark) => dark ? '#34D399'                : '#065F46',
-    iconColor:   (dark) => dark ? '#34D399'                : '#059669',
-    dotColor:    '#10B981',
-    label:       'Livro',
+    cardBg:     (dark) => dark ? 'rgba(16,185,129,0.12)' : '#ECFDF5',
+    cardBorder: (dark) => dark ? 'rgba(16,185,129,0.40)' : '#A7F3D0',
+    chipBg:     (dark) => dark ? 'rgba(16,185,129,0.18)' : '#D1FAE5',
+    chipBorder: (dark) => dark ? 'rgba(16,185,129,0.50)' : '#6EE7B7',
+    chipText:   (dark) => dark ? '#34D399'                : '#065F46',
+    iconColor:  (dark) => dark ? '#34D399'                : '#059669',
+    dotColor:   '#10B981',
+    label:      'Livro',
   },
-  // 🔴 Empréstimo — rosa/vermelho
   loan: {
-    cardBg:      (dark) => dark ? 'rgba(239,68,68,0.12)'  : '#FFF1F2',
-    cardBorder:  (dark) => dark ? 'rgba(239,68,68,0.40)'  : '#FECDD3',
-    chipBg:      (dark) => dark ? 'rgba(239,68,68,0.18)'  : '#FFE4E6',
-    chipBorder:  (dark) => dark ? 'rgba(239,68,68,0.50)'  : '#FCA5A5',
-    chipText:    (dark) => dark ? '#F87171'                : '#991B1B',
-    iconColor:   (dark) => dark ? '#F87171'                : '#DC2626',
-    dotColor:    '#EF4444',
-    label:       'Empréstimo',
+    cardBg:     (dark) => dark ? 'rgba(239,68,68,0.12)'  : '#FFF1F2',
+    cardBorder: (dark) => dark ? 'rgba(239,68,68,0.40)'  : '#FECDD3',
+    chipBg:     (dark) => dark ? 'rgba(239,68,68,0.18)'  : '#FFE4E6',
+    chipBorder: (dark) => dark ? 'rgba(239,68,68,0.50)'  : '#FCA5A5',
+    chipText:   (dark) => dark ? '#F87171'                : '#991B1B',
+    iconColor:  (dark) => dark ? '#F87171'                : '#DC2626',
+    dotColor:   '#EF4444',
+    label:      'Empréstimo',
   },
 };
 
-// Resolve a categoria de um messageType
 const getCategory = (messageType) => {
   if (isChallengeType(messageType))  return 'challenge';
   if (isCommunityType(messageType))  return 'community';
   if (messageType === 'newFollower') return 'social';
   if (messageType === 'bookAdded')   return 'book';
   if (messageType === 'loanRequest') return 'loan';
-  return null; // notificação genérica sem categoria especial
+  return null;
 };
 
 // ---------- Read cache ----------
-const readKeyForUser  = (userId) => `mylibrary/readNotifications/${userId}`;
+const readKeyForUser = (userId) => `mylibrary/readNotifications/${userId}`;
 
 async function loadReadSet(userId) {
   try {
@@ -150,7 +158,401 @@ async function saveReadSet(userId, set) {
   try { await AsyncStorage.setItem(readKeyForUser(userId), JSON.stringify([...set])); } catch {}
 }
 
-// ---------- NotificationItem ----------
+// ─────────────────────────────────────────────────────────────────────────────
+// NOVO: Modal de detalhe da notificação (bottom sheet animado)
+// ─────────────────────────────────────────────────────────────────────────────
+const NotificationDetailModal = memo(function NotificationDetailModal({
+  item, visible, onClose, onNavigate,
+  followStatus, onFollowChange,
+  theme, isDark,
+}) {
+  const slideAnim = useRef(new Animated.Value(500)).current;
+
+  useEffect(() => {
+    if (visible) {
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 82,
+        friction: 13,
+      }).start();
+    } else {
+      Animated.timing(slideAnim, {
+        toValue: 500,
+        duration: 220,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [visible]);
+
+  if (!item) return null;
+
+  const category    = getCategory(item.messageType);
+  const palette     = category ? CATEGORY_PALETTE[category] : null;
+  const accentColor = palette?.dotColor ?? theme.primary;
+  const iconColor   = palette?.iconColor(isDark) ?? theme.primary;
+  const chipBg      = palette?.chipBg(isDark)    ?? (isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9');
+  const chipBorder  = palette?.chipBorder(isDark) ?? theme.border;
+  const chipText    = palette?.chipText(isDark)   ?? theme.text;
+  const modalBg     = isDark ? '#1C1C1E' : '#FFFFFF';
+  const handleColor = isDark ? '#3A3A3A' : '#D1D5DB';
+  const msgBoxBg    = isDark ? '#252528' : '#F8F9FA';
+  const msgBoxBorder = isDark ? '#333'   : '#E5E7EB';
+  const infoBorder  = isDark ? '#2A2A2A' : '#F0F0F0';
+
+  const isBook      = item.messageType === 'bookAdded';
+  const isFollower  = item.messageType === 'newFollower';
+  const isLoan      = item.messageType === 'loanRequest';
+  const isChallenge = isChallengeType(item.messageType);
+  const isCommunity = isCommunityType(item.messageType);
+  const isChalPost  = item.messageType === 'challengePost';
+
+  const avatarUri = item.foto_perfil ? toHttps(item.foto_perfil) : null;
+  const bookUri   = item.imageBook   ? toHttps(item.imageBook)   : null;
+
+  const getChipLabel = () => {
+    if (isBook)     return 'Livro';
+    if (isLoan)     return 'Empréstimo';
+    if (isChalPost) return 'Publicação';
+    if (isChallenge) return 'Desafio';
+    if (isFollower) return 'Seguidor';
+    if (item.messageType === 'communityJoined')           return 'Entrou na comunidade';
+    if (item.messageType === 'communityJoinRequest')      return 'Solicitação de entrada';
+    if (item.messageType === 'communityJoinApproved')     return 'Entrada aprovada';
+    if (item.messageType === 'communityJoinRejected')     return 'Entrada recusada';
+    if (item.messageType === 'communityPost')             return 'Novo post na comunidade';
+    if (item.messageType === 'communityInvite')           return 'Convite para comunidade';
+    if (item.messageType === 'communityModerator')        return 'Promovido a moderador';
+    if (item.messageType === 'communityModeratorRemoved') return 'Moderação removida';
+    if (item.messageType === 'communityMemberRemoved')    return 'Removido da comunidade';
+    return 'Notificação';
+  };
+
+  const renderChipIcon = () => {
+    if (isBook)      return <Ionicons name="book"              size={14} color={iconColor} />;
+    if (isLoan)      return <MaterialIcons name="swap-horiz"   size={16} color={iconColor} />;
+    if (isChalPost)  return <MaterialIcons name="rate-review"  size={16} color={iconColor} />;
+    if (isChallenge) return <MaterialIcons name="emoji-events" size={16} color={iconColor} />;
+    if (isCommunity) return <MaterialIcons name="groups"       size={16} color={iconColor} />;
+    return <Ionicons name="person-add" size={14} color={iconColor} />;
+  };
+
+  const getFullMessage = () => {
+    if (item.messageType === 'newFollower') return `${item.nome_completo} começou a te seguir!`;
+    if (item.messageType === 'loanRequest') return `${item.nome_completo} solicitou emprestado "${item.titleBook ?? 'seu livro'}".`;
+    if (isChalPost)  return item.message || `${item.nome_completo} publicou no desafio`;
+    if (isChallenge) return item.message || `${item.nome_completo} te convidou para um desafio`;
+    if (isBook)      return `${item.nome_completo} adicionou um novo livro`;
+    if (isCommunity) return item.message || 'Notificação da comunidade';
+    return item.message || `${item.nome_completo} enviou uma notificação`;
+  };
+
+  const getNavigateLabel = () => {
+    if (isFollower)  return 'Ver perfil';
+    if (isLoan)      return 'Ver empréstimo';
+    if (isChallenge) return 'Ver desafio';
+    if (item.messageType === 'communityJoinRequest') return 'Ver solicitações';
+    if (isCommunity) return 'Ver comunidade';
+    if (isBook)      return 'Ver perfil';
+    return 'Abrir';
+  };
+
+  const getNavigateIcon = () => {
+    if (isFollower)  return 'person';
+    if (isLoan)      return 'swap-horiz';
+    if (isChallenge) return 'emoji-events';
+    if (isCommunity) return 'groups';
+    return 'open-in-new';
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      {/* Overlay escuro — toca fora para fechar */}
+      <Pressable
+        style={mdStyles.overlay}
+        onPress={onClose}
+      >
+        {/* Bottom sheet animado */}
+        <Animated.View
+          style={[
+            mdStyles.sheet,
+            { backgroundColor: modalBg, transform: [{ translateY: slideAnim }] },
+          ]}
+          onStartShouldSetResponder={() => true}
+        >
+          {/* Barra colorida no topo do sheet */}
+          {palette && (
+            <View style={[mdStyles.topBar, { backgroundColor: palette.dotColor }]} />
+          )}
+
+          {/* Handle */}
+          <View style={[mdStyles.handle, { backgroundColor: handleColor }]} />
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 6 }}
+          >
+            {/* ── Cabeçalho: avatar + nome + data ── */}
+            <View style={mdStyles.header}>
+              <View style={mdStyles.avatarWrap}>
+                <Image
+                  source={avatarUri ? { uri: avatarUri } : require('../../../assets/perfilLendo.png')}
+                  style={[mdStyles.avatar, { borderColor: accentColor }]}
+                />
+                {/* Anel de cor da categoria */}
+                <View style={[mdStyles.avatarRing, { borderColor: accentColor }]} />
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <Text style={[mdStyles.senderName, { color: theme.text }]} numberOfLines={1}>
+                  {item.nome_completo || 'Usuário'}
+                </Text>
+                <Text style={[mdStyles.date, { color: theme.textSecondary }]}>
+                  {formatFullDate(item.created_at)}
+                </Text>
+              </View>
+
+              <Pressable
+                style={[mdStyles.closeBtn, { backgroundColor: isDark ? '#2A2A2A' : '#F1F5F9' }]}
+                onPress={onClose}
+                hitSlop={8}
+              >
+                <MaterialIcons name="close" size={18} color={theme.textSecondary} />
+              </Pressable>
+            </View>
+
+            {/* ── Chip de tipo ── */}
+            <View style={mdStyles.chipRow}>
+              <View style={[mdStyles.chip, { backgroundColor: chipBg, borderColor: chipBorder }]}>
+                {renderChipIcon()}
+                <Text style={[mdStyles.chipText, { color: chipText }]}>{getChipLabel()}</Text>
+              </View>
+            </View>
+
+            {/* ── Mensagem completa ── */}
+            <View style={[mdStyles.msgBox, { backgroundColor: msgBoxBg, borderColor: msgBoxBorder }]}>
+              {palette && (
+                <View style={[mdStyles.msgAccent, { backgroundColor: accentColor }]} />
+              )}
+              <Text style={[mdStyles.msgText, { color: theme.text }]}>
+                {getFullMessage()}
+              </Text>
+            </View>
+
+            {/* ── Info extra: livro ── */}
+            {item.titleBook && (
+              <View style={[mdStyles.infoRow, { borderTopColor: infoBorder }]}>
+                <Ionicons name="book-outline" size={16} color={accentColor} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[mdStyles.infoLabel, { color: theme.textSecondary }]}>Livro</Text>
+                  <Text style={[mdStyles.infoValue, { color: theme.text }]} numberOfLines={2}>
+                    {item.titleBook}
+                  </Text>
+                </View>
+                {bookUri && (
+                  <Image source={{ uri: bookUri }} style={mdStyles.bookThumb} />
+                )}
+              </View>
+            )}
+
+            {/* ── Info extra: desafio ── */}
+            {isChallenge && item.titleChallenge && (
+              <View style={[mdStyles.infoRow, { borderTopColor: infoBorder }]}>
+                <MaterialIcons name="emoji-events" size={16} color={accentColor} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[mdStyles.infoLabel, { color: theme.textSecondary }]}>Desafio</Text>
+                  <Text style={[mdStyles.infoValue, { color: theme.text }]} numberOfLines={2}>
+                    {item.titleChallenge}
+                  </Text>
+                </View>
+              </View>
+            )}
+
+            {/* ── Follow button para seguidores ── */}
+            {isFollower && (
+              <View style={[mdStyles.followRow, { borderTopColor: infoBorder }]}>
+                <FollowButton
+                  targetUserId={item.user_id}
+                  value={!!followStatus?.isFollowing}
+                  onChange={onFollowChange}
+                  size="md"
+                />
+              </View>
+            )}
+          </ScrollView>
+
+          {/* ── Botão de ação principal ── */}
+          <Pressable
+            style={[mdStyles.actionBtn, { backgroundColor: accentColor }]}
+            onPress={() => {
+              onClose();
+              // Aguarda a animação fechar antes de navegar
+              setTimeout(onNavigate, 260);
+            }}
+          >
+            <MaterialIcons name={getNavigateIcon()} size={18} color="#FFFFFF" />
+            <Text style={mdStyles.actionBtnText}>{getNavigateLabel()}</Text>
+            <MaterialIcons name="arrow-forward" size={16} color="rgba(255,255,255,0.75)" />
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+});
+
+// Estilos fixos do modal (não dependem do tema dinamicamente para simplicidade)
+const mdStyles = StyleSheet.create({
+  overlay: {
+    flex:            1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent:  'flex-end',
+  },
+  sheet: {
+    borderTopLeftRadius:  26,
+    borderTopRightRadius: 26,
+    paddingHorizontal:    20,
+    paddingBottom:        32,
+    maxHeight:            '80%',
+    overflow:             'hidden',
+  },
+  topBar: {
+    position:             'absolute',
+    top:                  0,
+    left:                 0,
+    right:                0,
+    height:               4,
+    borderTopLeftRadius:  26,
+    borderTopRightRadius: 26,
+  },
+  handle: {
+    alignSelf:    'center',
+    width:        46,
+    height:       5,
+    borderRadius: 999,
+    marginTop:    14,
+    marginBottom: 18,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems:    'center',
+    gap:           12,
+    marginBottom:  16,
+  },
+  avatarWrap: { position: 'relative' },
+  avatar: {
+    width:        54,
+    height:       54,
+    borderRadius: 27,
+    borderWidth:  2.5,
+  },
+  avatarRing: {
+    position:     'absolute',
+    top:          -5,
+    left:         -5,
+    right:        -5,
+    bottom:       -5,
+    borderRadius: 34,
+    borderWidth:  1.5,
+    opacity:      0.3,
+  },
+  senderName: { fontSize: 16, fontWeight: '800', marginBottom: 3 },
+  date:       { fontSize: 12 },
+  closeBtn: {
+    width:          34,
+    height:         34,
+    borderRadius:   17,
+    alignItems:     'center',
+    justifyContent: 'center',
+  },
+
+  chipRow:   { flexDirection: 'row', marginBottom: 14 },
+  chip: {
+    flexDirection:     'row',
+    alignItems:        'center',
+    gap:               6,
+    paddingHorizontal: 12,
+    paddingVertical:   6,
+    borderRadius:      999,
+    borderWidth:       1,
+  },
+  chipText: { fontSize: 13, fontWeight: '800' },
+
+  msgBox: {
+    borderRadius:  14,
+    borderWidth:   1,
+    padding:       16,
+    marginBottom:  14,
+    flexDirection: 'row',
+    gap:           12,
+    alignItems:    'flex-start',
+  },
+  msgAccent: {
+    width:        3,
+    alignSelf:    'stretch',
+    borderRadius: 999,
+    flexShrink:   0,
+  },
+  msgText: {
+    flex:       1,
+    fontSize:   15,
+    lineHeight: 23,
+    fontWeight: '500',
+  },
+
+  infoRow: {
+    flexDirection:   'row',
+    alignItems:      'center',
+    gap:             12,
+    paddingVertical: 12,
+    borderTopWidth:  StyleSheet.hairlineWidth,
+    marginBottom:    4,
+  },
+  infoLabel: {
+    fontSize:      11,
+    fontWeight:    '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+    marginBottom:  2,
+  },
+  infoValue: { fontSize: 14, fontWeight: '700', lineHeight: 20 },
+  bookThumb: { width: 44, height: 62, borderRadius: 6 },
+
+  followRow: {
+    alignItems:     'center',
+    paddingTop:     14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+
+  actionBtn: {
+    flexDirection:   'row',
+    alignItems:      'center',
+    justifyContent:  'center',
+    gap:             10,
+    borderRadius:    16,
+    paddingVertical: 16,
+    marginTop:       18,
+    elevation:       4,
+    shadowColor:     '#000',
+    shadowOpacity:   0.18,
+    shadowRadius:    8,
+    shadowOffset:    { width: 0, height: 4 },
+  },
+  actionBtnText: {
+    color:      '#FFFFFF',
+    fontSize:   15,
+    fontWeight: '800',
+    flex:       1,
+    textAlign:  'center',
+  },
+});
+
+// ---------- NotificationItem (igual ao documento 5 — sem alterações) ----------
 const NotificationItem = memo(function NotificationItem({
   item, status, isUnread, onPress,
   onFollowChange, onAfterFollowChange,
@@ -167,9 +569,6 @@ const NotificationItem = memo(function NotificationItem({
   const category = getCategory(item.messageType);
   const palette  = category ? CATEGORY_PALETTE[category] : null;
 
-  // ── Cores do card ──────────────────────────────────────────────────────
-  // Lida: card padrão do tema, sem cor de categoria
-  // Não lida: cor da categoria (ou azul genérico se sem categoria)
   const genericUnreadBg     = isDark ? 'rgba(78,140,255,0.08)' : '#F8FAFF';
   const genericUnreadBorder = isDark ? 'rgba(78,140,255,0.35)' : '#BFDBFE';
 
@@ -180,8 +579,6 @@ const NotificationItem = memo(function NotificationItem({
     ? (palette ? palette.cardBorder(isDark) : genericUnreadBorder)
     : theme.border;
 
-  // ── Cores do chip ──────────────────────────────────────────────────────
-  // Chip sempre colorido (lida ou não), para identificar a categoria
   const softTile   = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
   const chipBg     = palette ? palette.chipBg(isDark)     : softTile;
   const chipBorder = palette ? palette.chipBorder(isDark) : theme.border;
@@ -192,7 +589,6 @@ const NotificationItem = memo(function NotificationItem({
   const avatarUri = item.foto_perfil ? toHttps(item.foto_perfil) : null;
   const bookUri   = item.imageBook   ? toHttps(item.imageBook)   : null;
 
-  // ── Chip label ─────────────────────────────────────────────────────────
   const getChipLabel = () => {
     if (isBook)      return 'Livro';
     if (isLoan)      return 'Empréstimo';
@@ -211,18 +607,15 @@ const NotificationItem = memo(function NotificationItem({
     return 'Notificação';
   };
 
-  // ── Ícone do chip ──────────────────────────────────────────────────────
   const renderChipIcon = () => {
-    if (isBook)      return <Ionicons name="book"          size={12} color={iconColor} />;
-    if (isLoan)      return <MaterialIcons name="swap-horiz" size={14} color={iconColor} />;
-    if (isChalPost)  return <MaterialIcons name="rate-review" size={14} color={iconColor} />;
+    if (isBook)      return <Ionicons name="book"            size={12} color={iconColor} />;
+    if (isLoan)      return <MaterialIcons name="swap-horiz"   size={14} color={iconColor} />;
+    if (isChalPost)  return <MaterialIcons name="rate-review"  size={14} color={iconColor} />;
     if (isChallenge) return <MaterialIcons name="emoji-events" size={14} color={iconColor} />;
-    if (isCommunity) return <MaterialIcons name="groups"   size={14} color={iconColor} />;
-    // Seguidor
+    if (isCommunity) return <MaterialIcons name="groups"       size={14} color={iconColor} />;
     return <Ionicons name="person-add" size={12} color={iconColor} />;
   };
 
-  // ── Texto da notificação ───────────────────────────────────────────────
   const getMessageText = () => {
     if (item.messageType === 'newFollower') return `${item.nome_completo} começou a te seguir!`;
     if (item.messageType === 'loanRequest') return `${item.nome_completo} solicitou emprestado "${item.titleBook ?? 'seu livro'}".`;
@@ -238,12 +631,10 @@ const NotificationItem = memo(function NotificationItem({
       style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }]}
       onPress={onPress}
     >
-      {/* Barra lateral colorida à esquerda — identifica a categoria visualmente */}
       {palette && (
         <View style={[styles.categoryBar, { backgroundColor: palette.dotColor }]} />
       )}
 
-      {/* Avatar */}
       <View style={styles.avatarWrap}>
         <Image
           source={avatarUri ? { uri: avatarUri } : require('../../../assets/perfilLendo.png')}
@@ -254,17 +645,14 @@ const NotificationItem = memo(function NotificationItem({
         )}
       </View>
 
-      {/* Conteúdo */}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={styles.titleRow}>
-          {/* Chip sempre colorido */}
           <View style={[styles.typeChip, { backgroundColor: chipBg, borderColor: chipBorder }]}>
             {renderChipIcon()}
             <Text style={[styles.typeChipTxt, { color: chipText }]} numberOfLines={1}>
               {getChipLabel()}
             </Text>
           </View>
-
           <Text style={[styles.timeTxt, { color: theme.textSecondary }]} numberOfLines={1}>
             {timeAgo(item.created_at)}
           </Text>
@@ -289,7 +677,6 @@ const NotificationItem = memo(function NotificationItem({
         {isLoan && <View style={styles.buttonsRow} />}
       </View>
 
-      {/* Trailing */}
       <View style={styles.trailing}>
         {(isBook || isLoan) && bookUri ? (
           <Image source={{ uri: bookUri }} style={[styles.bookThumb, { backgroundColor: softTile }]} />
@@ -297,7 +684,8 @@ const NotificationItem = memo(function NotificationItem({
 
         {(isChallenge || isCommunity) ? (
           <View style={styles.challengeIconWrap}>
-            <MaterialIcons name="chevron-right" size={22} color={palette ? palette.iconColor(isDark) : theme.textSecondary} />
+            <MaterialIcons name="chevron-right" size={22}
+              color={palette ? palette.iconColor(isDark) : theme.textSecondary} />
           </View>
         ) : null}
 
@@ -337,7 +725,7 @@ const AdFooter = memo(function AdFooter({ styles }) {
   );
 });
 
-// ---------- Tela ----------
+// ---------- Tela principal ----------
 export default function ChatScreen() {
   const { userMongoId } = useContext(AuthContext);
   const { theme, navTheme } = useContext(ThemeContext);
@@ -345,7 +733,7 @@ export default function ChatScreen() {
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
 
-  const styles = useMemo(() => mkStyles(theme, isDark, width), [theme, isDark, width]);
+  const styles   = useMemo(() => mkStyles(theme, isDark, width), [theme, isDark, width]);
   const onPrimary = theme?.newText ?? '#111827';
 
   const [notifications, setNotifications] = useState([]);
@@ -356,9 +744,14 @@ export default function ChatScreen() {
   const [showAdMid, setShowAdMid]         = useState(true);
   const [showAdFooter, setShowAdFooter]   = useState(false);
 
-  const [query, setQuery]                 = useState('');
+  const [query, setQuery]                   = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [filter, setFilter]               = useState('all');
+  const [filter, setFilter]                 = useState('all');
+
+  // ── NOVO: estado do modal ─────────────────────────────────────────────
+  const [modalItem, setModalItem]       = useState(null);
+  const [modalVisible, setModalVisible] = useState(false);
+  const pendingNavigate = useRef(null);
 
   const fetchedUsersRef = useRef(new Set());
   const cacheRef        = useRef({});
@@ -463,7 +856,6 @@ export default function ChatScreen() {
           }, 100);
         });
       }
-
       pendingRef.current.add(userId);
       try {
         const res  = await fetch(`${API_BASE_URL}/connections/${userMongoId}/follow-status/${userId}`);
@@ -513,7 +905,9 @@ export default function ChatScreen() {
       if (current && coerceStatus(current) === 'read') return;
 
       setNotifications((prev) =>
-        prev.map((n) => n._id === id ? { ...n, status: 'read', read_at: n.read_at ?? new Date().toISOString() } : n)
+        prev.map((n) => n._id === id
+          ? { ...n, status: 'read', read_at: n.read_at ?? new Date().toISOString() }
+          : n)
       );
       markingSetRef.current.add(id);
 
@@ -547,6 +941,27 @@ export default function ChatScreen() {
     [notifications, userMongoId]
   );
 
+  // ── NOVO: abre o modal com a notificação selecionada ──────────────────
+  const openModal = useCallback((item, navigateFn) => {
+    Keyboard.dismiss();
+    if (coerceStatus(item) === 'unread') markAsRead(item._id);
+    pendingNavigate.current = navigateFn;
+    setModalItem(item);
+    setModalVisible(true);
+  }, [markAsRead]);
+
+  const closeModal = useCallback(() => {
+    setModalVisible(false);
+    setTimeout(() => setModalItem(null), 300);
+  }, []);
+
+  const handleModalNavigate = useCallback(() => {
+    if (pendingNavigate.current) {
+      pendingNavigate.current();
+      pendingNavigate.current = null;
+    }
+  }, []);
+
   const onFollowChangeFactory = useCallback(
     (targetUserId) => (isFollowing) => {
       setFollowStatus((prev) => {
@@ -564,14 +979,12 @@ export default function ChatScreen() {
 
   const onRefresh = useCallback(() => { setRefreshing(true); fetchNotifications(); }, [fetchNotifications]);
 
-  // ── Contagens para chips ────────────────────────────────────────────────
-  const communityCount  = notifications.filter((n) => isCommunityType(n.messageType)).length;
-  const challengeCount  = notifications.filter((n) => isChallengeType(n.messageType)).length;
+  const communityCount = notifications.filter((n) => isCommunityType(n.messageType)).length;
+  const challengeCount = notifications.filter((n) => isChallengeType(n.messageType)).length;
 
   // ── Filtro / Busca ──────────────────────────────────────────────────────
   const filteredListRaw = useMemo(() => {
     let list = notifications;
-
     if (filter === 'unread')      list = list.filter((n) => coerceStatus(n) === 'unread');
     if (filter === 'followers')   list = list.filter((n) => n.messageType === 'newFollower');
     if (filter === 'books')       list = list.filter((n) => n.messageType === 'bookAdded');
@@ -595,10 +1008,8 @@ export default function ChatScreen() {
   const filteredList = useMemo(() => {
     if (!showAdMid) return filteredListRaw;
     if (!Array.isArray(filteredListRaw) || filteredListRaw.length < 4) return filteredListRaw;
-
     const ad = { __type: 'ad', _id: 'ad-mid-1' };
     if (filteredListRaw.some((x) => x?.__type === 'ad')) return filteredListRaw;
-
     const copy = [...filteredListRaw];
     copy.splice(3, 0, ad);
     return copy;
@@ -612,20 +1023,16 @@ export default function ChatScreen() {
       const status = followStatus[item.user_id];
       const unread = coerceStatus(item) === 'unread';
 
-      const onPress = async () => {
-        Keyboard.dismiss();
-        if (unread) markAsRead(item._id);
-
+      // Função de navegação real (chamada APÓS o modal fechar)
+      const navigateFn = async () => {
         if (item.messageType === 'newFollower') {
           navigation.navigate('FriendsProfile', { friendId: item.user_id });
           return;
         }
-
         if (item.messageType === 'challengePost') {
           if (item.challenge_id) navigation.navigate('ChallengeDetail', { challengeId: item.challenge_id });
           return;
         }
-
         if (isChallengeType(item.messageType)) {
           if (item.messageType === 'challengeInvite') {
             navigation.navigate('ChallengesHome', { initialTab: 'invites' });
@@ -634,7 +1041,6 @@ export default function ChatScreen() {
           }
           return;
         }
-
         if (isCommunityType(item.messageType)) {
           const communityId = item.challenge_id;
           if (item.messageType === 'communityJoinRequest') {
@@ -644,16 +1050,14 @@ export default function ChatScreen() {
           if (communityId) navigation.navigate('CommunityDetail', { communityId });
           return;
         }
-
         const img1 = item.imageBook   ? toHttps(item.imageBook)   : null;
         const img2 = item.foto_perfil ? toHttps(item.foto_perfil) : null;
         if (img1) { try { await Image.prefetch(img1); } catch {} }
         if (img2) { try { await Image.prefetch(img2); } catch {} }
       };
 
-      const onFollowChange = onFollowChangeFactory(item.user_id);
-      const onAcceptLoan   = () => handleAcceptLoan(item);
-      const onDeclineLoan  = () => handleDeclineLoan(item);
+      // NOVO: onPress abre o modal em vez de navegar diretamente
+      const onPress = () => openModal(item, navigateFn);
 
       return (
         <NotificationItem
@@ -661,17 +1065,17 @@ export default function ChatScreen() {
           status={status}
           isUnread={unread}
           onPress={onPress}
-          onFollowChange={onFollowChange}
+          onFollowChange={onFollowChangeFactory(item.user_id)}
           onAfterFollowChange={onAfterFollowChange}
-          onAcceptLoan={onAcceptLoan}
-          onDeclineLoan={onDeclineLoan}
+          onAcceptLoan={() => handleAcceptLoan(item)}
+          onDeclineLoan={() => handleDeclineLoan(item)}
           theme={theme}
           isDark={isDark}
           styles={styles}
         />
       );
     },
-    [styles, followStatus, markAsRead, navigation, onFollowChangeFactory,
+    [styles, followStatus, openModal, navigation, onFollowChangeFactory,
      handleAcceptLoan, handleDeclineLoan, theme, isDark, onAfterFollowChange]
   );
 
@@ -739,7 +1143,7 @@ export default function ChatScreen() {
         )}
       </View>
 
-      {/* ── Chips de filtro com cor de categoria ───────────────────────── */}
+      {/* Chips de filtro */}
       <View style={styles.filters}>
         <FilterChip label="Todos"       count={notifications.length}                                                 active={filter==='all'}         accentColor={null}      onPress={() => setFilter('all')}         theme={theme} styles={styles} isDark={isDark} />
         <FilterChip label="Não lidas"   count={notifications.filter((n)=>coerceStatus(n)==='unread').length}        active={filter==='unread'}      accentColor="#6366F1"   onPress={() => setFilter('unread')}      theme={theme} styles={styles} isDark={isDark} />
@@ -770,16 +1174,26 @@ export default function ChatScreen() {
       />
 
       {showAdFooter && <AdFooter styles={styles} />}
+
+      {/* ── NOVO: Modal de detalhe da notificação ── */}
+      <NotificationDetailModal
+        item={modalItem}
+        visible={modalVisible}
+        onClose={closeModal}
+        onNavigate={handleModalNavigate}
+        followStatus={modalItem ? followStatus[modalItem.user_id] : null}
+        onFollowChange={modalItem ? onFollowChangeFactory(modalItem.user_id) : () => {}}
+        theme={theme}
+        isDark={isDark}
+      />
     </SafeAreaView>
   );
 }
 
 /* ---------- FilterChip -------------------------------------------- */
 function FilterChip({ label, count, active, accentColor, onPress, theme, styles, isDark }) {
-  // Chip ativo: fundo da cor de acento da categoria; inativo: card padrão
   const activeBg     = accentColor ?? theme.primary;
   const activeBorder = accentColor ?? theme.primary;
-
   return (
     <Pressable
       style={[
@@ -789,16 +1203,11 @@ function FilterChip({ label, count, active, accentColor, onPress, theme, styles,
       ]}
       onPress={onPress}
     >
-      {/* Ponto colorido quando inativo, para indicar cor da categoria */}
       {!active && accentColor && (
         <View style={[styles.chipDot, { backgroundColor: accentColor }]} />
       )}
       <Text
-        style={[
-          styles.chipTxt,
-          { color: theme.text },
-          active && { color: '#FFFFFF' },
-        ]}
+        style={[styles.chipTxt, { color: theme.text }, active && { color: '#FFFFFF' }]}
         numberOfLines={1}
       >
         {label}
@@ -814,25 +1223,23 @@ function FilterChip({ label, count, active, accentColor, onPress, theme, styles,
   );
 }
 
-/* ---------- Styles ------------------------------------------------- */
+/* ---------- Styles (idêntico ao documento 5) ----------------------- */
 function mkStyles(theme, isDark, width) {
   const isSmall = width < 360;
-
   return StyleSheet.create({
     container: { flex: 1 },
-
     topBar: {
-      flexDirection:   'row',
-      alignItems:      'center',
+      flexDirection:     'row',
+      alignItems:        'center',
       paddingHorizontal: isSmall ? 10 : 14,
       paddingVertical:   isSmall ? 8  : 10,
       gap: 12,
     },
     iconBtn: {
-      width:        isSmall ? 40 : 44,
-      height:       isSmall ? 40 : 44,
-      borderRadius: 12,
-      alignItems:   'center',
+      width:          isSmall ? 40 : 44,
+      height:         isSmall ? 40 : 44,
+      borderRadius:   12,
+      alignItems:     'center',
       justifyContent: 'center',
     },
     headerTitle: {
@@ -841,7 +1248,6 @@ function mkStyles(theme, isDark, width) {
       fontSize:   isSmall ? 18 : 20,
       fontWeight: '800',
     },
-
     searchWrap: {
       marginTop:         8,
       marginHorizontal:  isSmall ? 12 : 16,
@@ -855,7 +1261,6 @@ function mkStyles(theme, isDark, width) {
       paddingVertical:   isSmall ? 8 : 10,
     },
     searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
-
     filters: {
       flexDirection:     'row',
       gap:               8,
@@ -873,46 +1278,36 @@ function mkStyles(theme, isDark, width) {
       borderRadius:      999,
       maxWidth:          '100%',
     },
-    // ✅ Ponto colorido no chip inativo para indicar categoria
-    chipDot: {
-      width:        8,
-      height:       8,
-      borderRadius: 4,
-    },
+    chipDot:     { width: 8, height: 8, borderRadius: 4 },
     chipTxt:     { fontWeight: '700', fontSize: isSmall ? 12 : 13 },
     badge:       { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
     badgeActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
     badgeTxt:    { color: '#fff', fontSize: 12, fontWeight: '800' },
-
     listContent: { padding: isSmall ? 12 : 16, paddingBottom: 24 },
-
-    // ✅ Card com barra lateral colorida
     card: {
-      borderRadius:  16,
-      paddingVertical:   isSmall ? 10 : 12,
-      paddingRight:      isSmall ? 10 : 12,
-      paddingLeft:       0,   // a barra lateral ocupa o left
-      marginBottom:  10,
-      flexDirection: 'row',
-      gap:           isSmall ? 10 : 12,
-      alignItems:    'center',
-      borderWidth:   1,
-      elevation:     2,
-      shadowColor:   '#000',
-      shadowOpacity: 0.06,
-      shadowRadius:  8,
-      shadowOffset:  { width: 0, height: 4 },
-      overflow:      'hidden',
+      borderRadius:    16,
+      paddingVertical: isSmall ? 10 : 12,
+      paddingRight:    isSmall ? 10 : 12,
+      paddingLeft:     0,
+      marginBottom:    10,
+      flexDirection:   'row',
+      gap:             isSmall ? 10 : 12,
+      alignItems:      'center',
+      borderWidth:     1,
+      elevation:       2,
+      shadowColor:     '#000',
+      shadowOpacity:   0.06,
+      shadowRadius:    8,
+      shadowOffset:    { width: 0, height: 4 },
+      overflow:        'hidden',
     },
-    // ✅ Barra lateral colorida à esquerda
     categoryBar: {
-      width:  4,
-      alignSelf: 'stretch',
+      width:                  4,
+      alignSelf:              'stretch',
       borderTopLeftRadius:    16,
       borderBottomLeftRadius: 16,
-      marginRight: 10,
+      marginRight:            10,
     },
-
     avatarWrap: { position: 'relative' },
     avatar: {
       width:        isSmall ? 44 : 52,
@@ -928,8 +1323,7 @@ function mkStyles(theme, isDark, width) {
       borderRadius: 6,
       borderWidth:  2,
     },
-
-    titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    titleRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     typeChip: {
       flexDirection:     'row',
       alignItems:        'center',
@@ -942,14 +1336,11 @@ function mkStyles(theme, isDark, width) {
     },
     typeChipTxt: { fontSize: 11, fontWeight: '800' },
     timeTxt:     { fontSize: 11 },
-
     titleTxt:    { fontSize: isSmall ? 13 : 14, fontWeight: '800', marginTop: 6 },
     subtitleTxt: { fontSize: 12, marginTop: 2 },
-
-    buttonsRow:   { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-    actionBtn:    { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
-    actionBtnTxt: { color: '#fff', fontSize: 12, fontWeight: '800' },
-
+    buttonsRow:  { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+    actionBtn:   { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999 },
+    actionBtnTxt:{ color: '#fff', fontSize: 12, fontWeight: '800' },
     trailing: {
       alignItems:     'flex-end',
       justifyContent: 'center',
@@ -967,12 +1358,10 @@ function mkStyles(theme, isDark, width) {
       alignItems:     'center',
       justifyContent: 'center',
     },
-
     emptyWrap:  { alignItems: 'center', paddingTop: 40, paddingHorizontal: 24 },
     emptyImg:   { width: isSmall ? 160 : 200, height: isSmall ? 160 : 200, marginBottom: 8 },
     emptyTitle: { fontSize: 18, fontWeight: '800' },
     emptyMsg:   { fontSize: 14, textAlign: 'center' },
-
     adItemWrap: {
       marginBottom:    10,
       alignItems:      'center',
@@ -988,7 +1377,6 @@ function mkStyles(theme, isDark, width) {
       shadowRadius:    6,
       shadowOffset:    { width: 0, height: 2 },
     },
-
     adFooter: {
       position:        'absolute',
       left:            0,

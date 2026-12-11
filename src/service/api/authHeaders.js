@@ -24,6 +24,10 @@ async function currentToken() {
   }
 }
 
+// Algumas telas montam "Bearer ${userToken}" com userToken vazio/undefined.
+// Um cabeçalho assim faria a API responder 401, então ele é descartado.
+const isBogusAuth = (v) => typeof v === 'string' && /^Bearer\s*(undefined|null)?\s*$/i.test(v.trim());
+
 function isApiUrl(url = '', baseURL = '') {
   const full = /^https?:\/\//i.test(url) ? url : `${baseURL || ''}${url}`;
   return full.startsWith(API_BASE_URL);
@@ -35,9 +39,11 @@ export function attachAuth(instance) {
     // Na repetição após 401 o token novo já foi colocado: não sobrescrever.
     if (!config.__retried && isApiUrl(config.url, config.baseURL ?? instance.defaults.baseURL)) {
       const token = await currentToken();
+      config.headers = config.headers || {};
       if (token) {
-        config.headers = config.headers || {};
         config.headers.Authorization = `Bearer ${token}`;
+      } else if (isBogusAuth(config.headers.Authorization)) {
+        delete config.headers.Authorization;
       }
     }
     return config;
@@ -73,10 +79,9 @@ export function installAuthHeaders() {
     if (!url || !isApiUrl(url)) return originalFetch(input, init);
 
     const token = await currentToken();
-    if (!token) return originalFetch(input, init);
-
     const headers = new Headers(init.headers || (typeof input === 'object' ? input.headers : undefined));
-    if (!headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+    if (isBogusAuth(headers.get('Authorization'))) headers.delete('Authorization');
+    if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
     return originalFetch(input, { ...init, headers });
   };
 }

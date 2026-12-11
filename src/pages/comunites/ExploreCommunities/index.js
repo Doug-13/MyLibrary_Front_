@@ -18,15 +18,32 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 
 import { ThemeContext } from '../../../../context/ThemeContext.js';
+import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
 
-const CARD_HEIGHT = 100; // ✅ altura fixa do card — controla tudo
+const CARD_HEIGHT = 100;
+
+// ── Detecta se o usuário já é membro da comunidade ───────────────────────────
+// A API pode retornar membership de várias formas — cobrimos todas.
+const resolveIsMember = (item, userMongoId) => {
+  if (item?.isMember === true) return true;
+  if (item?.membership && typeof item.membership === 'object') return true;
+  if (item?.membership === true) return true;
+  if (Array.isArray(item?.members) && userMongoId) {
+    return item.members.some(m => {
+      const id = m?.userId?._id || m?.userId || m?._id || m;
+      return String(id) === String(userMongoId);
+    });
+  }
+  return false;
+};
 
 const ExploreCommunities = () => {
   const navigation = useNavigation();
   const { theme } = useContext(ThemeContext);
   const isDarkMode = useDarkMode();
+  const { userToken, userMongoId } = useContext(AuthContext);
 
   const [search, setSearch]           = useState('');
   const [communities, setCommunities] = useState([]);
@@ -45,6 +62,9 @@ const ExploreCommunities = () => {
     searchBorder:      isDarkMode ? '#3A3A3A'                : '#E0E0E0',
     heroTextPrimary:   isDarkMode ? '#FFFFFF'                : '#2D3436',
     heroTextSecondary: isDarkMode ? '#CCCCCC'                : '#636E72',
+    memberBg:          isDarkMode ? '#0D1F18'                : '#ECFDF5',
+    memberBorder:      isDarkMode ? '#1A4A35'                : '#A7F3D0',
+    memberAccent:      '#0F6E56',
   }), [isDarkMode]);
 
   const onPrimary = '#2D3436';
@@ -53,7 +73,8 @@ const ExploreCommunities = () => {
   const fetchCommunities = async (customSearch = '') => {
     try {
       const response = await axios.get(`${API_BASE_URL}/communities`, {
-        params: { search: customSearch || undefined, limit: 30, page: 1 },
+        params: { search: customSearch || undefined, limit: 30, page: 1, userId: userMongoId },
+        headers: userToken ? { Authorization: `Bearer ${userToken}` } : undefined,
       });
       setCommunities(response?.data?.data || []);
     } catch (error) {
@@ -82,81 +103,103 @@ const ExploreCommunities = () => {
 
   const getTypeLabel = type => ({ open: 'Aberta', closed: 'Fechada', private: 'Privada' }[type] || type);
 
-  const renderCommunityCard = item => (
-    <TouchableOpacity
-      key={item._id}
-      style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}
-      activeOpacity={0.92}
-      onPress={() => navigation.navigate('CommunityDetail', { communityId: item._id })}
-    >
-      <View style={styles.cardRow}>
+  // ── Separa membros e não-membros ──────────────────────────────────────────
+  const { memberCommunities, otherCommunities } = useMemo(() => {
+    const member = [];
+    const other  = [];
+    communities.forEach(item => {
+      if (resolveIsMember(item, userMongoId)) member.push(item);
+      else other.push(item);
+    });
+    return { memberCommunities: member, otherCommunities: other };
+  }, [communities, userMongoId]);
 
-        {/* ✅ Imagem com dimensões fixas e resizeMode correto */}
-        <View style={styles.coverWrap}>
-          {item.coverImage
-            ? (
-              <Image
-                source={{ uri: item.coverImage }}
-                style={styles.coverImage}
-                resizeMode="cover"
-              />
-            )
-            : (
-              <View style={[styles.coverPlaceholder, { backgroundColor: ui.softBlue }]}>
-                <Icon name="groups" size={28} color={theme.secondary || '#4E8CFF'} />
+  // ── Card base ─────────────────────────────────────────────────────────────
+  const renderCommunityCard = (item, isMember = false) => {
+    const cardBg     = isMember ? ui.memberBg     : theme.card;
+    const cardBorder = isMember ? ui.memberBorder : theme.border;
+
+    return (
+      <TouchableOpacity
+        key={item._id}
+        style={[styles.card, { backgroundColor: cardBg, borderColor: cardBorder }, isMember && styles.memberCard]}
+        activeOpacity={0.92}
+        onPress={() => navigation.navigate('CommunityDetail', { communityId: item._id })}
+      >
+        <View style={styles.cardRow}>
+
+          {/* Imagem de capa */}
+          <View style={styles.coverWrap}>
+            {item.coverImage ? (
+              <Image source={{ uri: item.coverImage }} style={styles.coverImage} resizeMode="cover" />
+            ) : (
+              <View style={[styles.coverPlaceholder, { backgroundColor: isMember ? `${ui.memberAccent}22` : ui.softBlue }]}>
+                <Icon name="groups" size={28} color={isMember ? ui.memberAccent : (theme.secondary || '#4E8CFF')} />
               </View>
             )}
-        </View>
 
-        {/* Conteúdo */}
-        <View style={styles.cardContent}>
-          <View style={styles.cardTopRow}>
-            <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
-              {item.name}
-            </Text>
-            <View style={[styles.typeBadge, { backgroundColor: ui.whiteSoft }]}>
-              <Text style={[styles.typeBadgeText, { color: theme.textSecondary }]}>
-                {getTypeLabel(item.type)}
-              </Text>
-            </View>
+            {/* Badge de membro sobre a imagem */}
+            {isMember && (
+              <View style={styles.memberImageBadge}>
+                <Ionicons name="checkmark" size={10} color="#FFFFFF" />
+              </View>
+            )}
           </View>
 
-          <Text
-            style={[styles.cardDescription, { color: theme.textSecondary }]}
-            numberOfLines={2}
-          >
-            {item.description || 'Sem descrição disponível.'}
-          </Text>
-
-          <View style={styles.cardMetaRow}>
-            <View style={styles.metaItem}>
-              <Ionicons name="people-outline" size={13} color={theme.textSecondary} />
-              <Text style={[styles.metaText, { color: theme.textSecondary }]}>
-                {item.memberCount || 0} membros
+          {/* Conteúdo */}
+          <View style={styles.cardContent}>
+            <View style={styles.cardTopRow}>
+              <Text style={[styles.cardTitle, { color: theme.text }]} numberOfLines={1}>
+                {item.name}
               </Text>
+              {isMember ? (
+                <View style={[styles.memberBadge, { backgroundColor: `${ui.memberAccent}18`, borderColor: `${ui.memberAccent}44` }]}>
+                  <Ionicons name="checkmark-circle" size={11} color={ui.memberAccent} />
+                  <Text style={[styles.memberBadgeText, { color: ui.memberAccent }]}>Membro</Text>
+                </View>
+              ) : (
+                <View style={[styles.typeBadge, { backgroundColor: ui.whiteSoft }]}>
+                  <Text style={[styles.typeBadgeText, { color: theme.textSecondary }]}>
+                    {getTypeLabel(item.type)}
+                  </Text>
+                </View>
+              )}
             </View>
-            {!!item.category && (
+
+            <Text style={[styles.cardDescription, { color: theme.textSecondary }]} numberOfLines={2}>
+              {item.description || 'Sem descrição disponível.'}
+            </Text>
+
+            <View style={styles.cardMetaRow}>
               <View style={styles.metaItem}>
-                <Ionicons name="book-outline" size={13} color={theme.textSecondary} />
-                <Text
-                  style={[styles.metaText, { color: theme.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  {item.category}
+                <Ionicons name="people-outline" size={13} color={isMember ? ui.memberAccent : theme.textSecondary} />
+                <Text style={[styles.metaText, { color: isMember ? ui.memberAccent : theme.textSecondary }]}>
+                  {item.memberCount || 0} membros
                 </Text>
               </View>
-            )}
+              {!!item.category && (
+                <View style={styles.metaItem}>
+                  <Ionicons name="book-outline" size={13} color={theme.textSecondary} />
+                  <Text style={[styles.metaText, { color: theme.textSecondary }]} numberOfLines={1}>
+                    {item.category}
+                  </Text>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Chevron */}
+          <View style={styles.chevronWrap}>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={isMember ? ui.memberAccent : theme.textSecondary}
+            />
           </View>
         </View>
-
-        {/* Chevron */}
-        <View style={styles.chevronWrap}>
-          <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
-        </View>
-
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   const HeaderBar = () => (
     <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: ui.headerBorder }]}>
@@ -239,22 +282,57 @@ const ExploreCommunities = () => {
           </View>
         </View>
 
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>Comunidades disponíveis</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Visualize grupos de forma mais compacta e rápida
-          </Text>
-        </View>
-
         {communities.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="people-circle-outline" size={42} color={theme.textSecondary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhuma comunidade encontrada</Text>
-            <Text style={[styles.emptyText,  { color: theme.textSecondary }]}>
+            <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
               Tente outro termo de busca ou crie a primeira comunidade.
             </Text>
           </View>
-        ) : communities.map(renderCommunityCard)}
+        ) : (
+          <>
+            {/* ── SEÇÃO: comunidades que o usuário já participa ── */}
+            {memberCommunities.length > 0 && (
+              <>
+                <View style={styles.sectionHeader}>
+                  <View style={styles.sectionTitleRow}>
+                    <View style={[styles.sectionDot, { backgroundColor: ui.memberAccent }]} />
+                    <Text style={[styles.sectionTitle, { color: theme.text }]}>Suas comunidades</Text>
+                    <View style={[styles.sectionCount, { backgroundColor: `${ui.memberAccent}18`, borderColor: `${ui.memberAccent}40` }]}>
+                      <Text style={[styles.sectionCountText, { color: ui.memberAccent }]}>{memberCommunities.length}</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
+                    Comunidades das quais você já faz parte
+                  </Text>
+                </View>
+                {memberCommunities.map(item => renderCommunityCard(item, true))}
+              </>
+            )}
+
+            {/* ── SEÇÃO: outras comunidades ── */}
+            {otherCommunities.length > 0 && (
+              <>
+                <View style={[styles.sectionHeader, memberCommunities.length > 0 && { marginTop: 8 }]}>
+                  <View style={styles.sectionTitleRow}>
+                    <View style={[styles.sectionDot, { backgroundColor: theme.textSecondary }]} />
+                    <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                      {memberCommunities.length > 0 ? 'Outras comunidades' : 'Comunidades disponíveis'}
+                    </Text>
+                    <View style={[styles.sectionCount, { backgroundColor: isDarkMode ? '#2A2A2A' : '#F4F5F7', borderColor: theme.border }]}>
+                      <Text style={[styles.sectionCountText, { color: theme.textSecondary }]}>{otherCommunities.length}</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
+                    {memberCommunities.length > 0 ? 'Explore e entre em novas comunidades' : 'Visualize grupos de forma compacta e rápida'}
+                  </Text>
+                </View>
+                {otherCommunities.map(item => renderCommunityCard(item, false))}
+              </>
+            )}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -282,12 +360,17 @@ const createStyles = (theme, ui) =>
     searchInput:     { flex: 1, marginLeft: 8, fontSize: 14 },
     searchButton:    { width: 48, height: 48, borderRadius: 14, backgroundColor: theme.primary || '#F3D00F', alignItems: 'center', justifyContent: 'center' },
 
-    sectionHeader:   { marginBottom: 12 },
-    sectionTitle:    { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-    sectionSubtitle: { fontSize: 13 },
+    // Seção
+    sectionHeader:    { marginBottom: 12 },
+    sectionTitleRow:  { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+    sectionDot:       { width: 7, height: 7, borderRadius: 4 },
+    sectionTitle:     { fontSize: 17, fontWeight: '800' },
+    sectionCount:     { borderRadius: 999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2 },
+    sectionCountText: { fontSize: 11, fontWeight: '800' },
+    sectionSubtitle:  { fontSize: 13, paddingLeft: 15 },
 
-    // ✅ Card: altura fixa, sem overflow para não cortar a imagem
-    card:    {
+    // Card base
+    card: {
       borderRadius: 16,
       borderWidth: 1,
       marginBottom: 10,
@@ -299,35 +382,44 @@ const createStyles = (theme, ui) =>
       shadowRadius: 4,
       elevation: 2,
     },
-    // ✅ Row ocupa exatamente a altura do card
-    cardRow: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
-      height: CARD_HEIGHT,
+    // Card membro — borda levemente mais espessa
+    memberCard: {
+      borderWidth: 1.5,
+      elevation: 3,
     },
-    // ✅ coverWrap: largura fixa, altura total do card
-    coverWrap: {
-      width: CARD_HEIGHT,          // quadrado — mesma medida da altura
-      height: CARD_HEIGHT,
-      flexShrink: 0,
-    },
-    // ✅ coverImage preenche o quadrado inteiro com resizeMode="cover"
-    coverImage: {
-      width: CARD_HEIGHT,
-      height: CARD_HEIGHT,
-    },
-    coverPlaceholder: {
-      width: CARD_HEIGHT,
-      height: CARD_HEIGHT,
+    cardRow:     { flexDirection: 'row', alignItems: 'stretch', height: CARD_HEIGHT },
+
+    // Capa
+    coverWrap:        { width: CARD_HEIGHT, height: CARD_HEIGHT, flexShrink: 0 },
+    coverImage:       { width: CARD_HEIGHT, height: CARD_HEIGHT },
+    coverPlaceholder: { width: CARD_HEIGHT, height: CARD_HEIGHT, alignItems: 'center', justifyContent: 'center' },
+
+    // Badge de membro sobre a imagem (canto inferior esquerdo)
+    memberImageBadge: {
+      position: 'absolute',
+      bottom: 6,
+      right: 6,
+      width: 18,
+      height: 18,
+      borderRadius: 9,
+      backgroundColor: '#0F6E56',
       alignItems: 'center',
       justifyContent: 'center',
+      borderWidth: 1.5,
+      borderColor: '#FFFFFF',
     },
 
     cardContent:  { flex: 1, paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center' },
     cardTopRow:   { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
     cardTitle:    { flex: 1, fontSize: 15, fontWeight: '800' },
-    typeBadge:    { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-    typeBadgeText:{ fontSize: 11, fontWeight: '700' },
+
+    // Badge tipo (não-membro)
+    typeBadge:     { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+    typeBadgeText: { fontSize: 11, fontWeight: '700' },
+
+    // Badge membro
+    memberBadge:     { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+    memberBadgeText: { fontSize: 11, fontWeight: '700' },
 
     cardDescription: { fontSize: 12, lineHeight: 17, marginBottom: 6 },
     cardMetaRow:     { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -69,3 +69,14 @@ test('axios: interceptor coloca o token e renova uma vez em 401', async () => {
   expect(res.data).toBe('ok');
   expect(calls).toEqual(['Bearer TOKEN1', 'Bearer TOKEN2']);
 });
+
+test('cabeçalho "Bearer undefined" de telas antigas é trocado pelo token real', async () => {
+  await fetch('https://api.test/communities/1', { headers: { Authorization: 'Bearer undefined' } });
+  expect(sentAuth()).toBe('Bearer TOKEN1');
+});
+
+test('sem login, "Bearer undefined" é removido em vez de ir para a API', async () => {
+  global.__signedIn = false;
+  await fetch('https://api.test/communities/1', { headers: { Authorization: 'Bearer undefined' } });
+  expect(sentAuth()).toBeNull();
+});

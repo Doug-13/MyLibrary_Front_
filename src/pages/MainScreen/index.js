@@ -43,8 +43,24 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ThemeContext } from '../../../context/ThemeContext.js';
 
 // ✅ AdMob
-import { BannerAdSize } from 'react-native-google-mobile-ads';
-import AdBanner from '../../ads/AdBanner';
+import {
+  NativeAd,
+  NativeAdView,
+  NativeAsset,
+  NativeAssetType,
+  NativeMediaView,
+  NativeMediaAspectRatio,
+  NativeAdChoicesPlacement,
+  NativeAdEventType,
+} from 'react-native-google-mobile-ads';
+import { AD_UNITS } from '../../ads/adUnits';
+import { useAdsState, isAdFree } from '../../ads/adsManager';
+
+// Anúncio nativo só com consentimento resolvido, fora do período premiado e com bloco configurado.
+function useNativeAdsEnabled() {
+  const ads = useAdsState();
+  return ads.ready && ads.canRequestAds && !isAdFree() && !!AD_UNITS.native;
+}
 
 // ---------- Subcomponentes ----------
 const Rating = memo(({ rating, color, emptyColor }) => {
@@ -268,30 +284,213 @@ const isPdfBook = (b) => {
 
 
 // ✅ Seção de anúncio (vira um item do FlatList principal)
-const AdShelf = memo(({ styles }) => (
-  <View style={styles.section}>
-    {/* <Text style={styles.sectionTitle}>Patrocinado</Text> */}
-
-    <View style={styles.adShelfCard}>
-      <AdBanner
-        size={BannerAdSize.LARGE_BANNER}
-        onAdLoaded={() => console.log('[AdMob] MainScreen shelf loaded')}
-        onAdFailedToLoad={(e) => console.log('[AdMob] MainScreen shelf failed:', e)}
-      />
+const AdShelf = memo(({ styles }) => {
+  const enabled = useNativeAdsEnabled();
+  if (!enabled) return null;
+  return (
+    <View style={styles.section}>
+      <View style={styles.adShelfCard}>
+        <NativeAdvancedAd styles={styles} />
+      </View>
     </View>
-  </View>
-));
+  );
+});
 
 // ✅ Rodapé fixo (opcional)
-const AdFooter = memo(({ styles }) => (
-  <View style={styles.adFooter}>
-    <AdBanner
-      size={BannerAdSize.BANNER}
-      onAdLoaded={() => console.log('[AdMob] MainScreen footer loaded')}
-      onAdFailedToLoad={(e) => console.log('[AdMob] MainScreen footer failed:', e)}
-    />
-  </View>
-));
+const AdFooter = memo(({ styles }) => {
+  const enabled = useNativeAdsEnabled();
+  if (!enabled) return null;
+  return (
+    <View style={styles.adFooter}>
+      <NativeAdvancedAd styles={styles} compact />
+    </View>
+  );
+});
+
+const NativeAdvancedAd = memo(({ styles, compact = false }) => {
+  const { npa } = useAdsState();
+  const [nativeAd, setNativeAd] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const nativeAdRef = useRef(null);
+
+  const destroyNativeAd = useCallback(() => {
+    try {
+      if (nativeAdRef.current) {
+        nativeAdRef.current.destroy();
+      }
+    } catch (e) {
+      console.log('[AdMob][Native] destroy error:', e);
+    } finally {
+      nativeAdRef.current = null;
+    }
+  }, []);
+
+  const loadNativeAd = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+
+    destroyNativeAd();
+
+    try {
+      console.log('[AdMob][Native] __DEV__ =', __DEV__);
+      console.log('[AdMob][Native] unitId =', AD_UNITS.native);
+
+      const ad = await NativeAd.createForAdRequest(AD_UNITS.native, {
+        requestNonPersonalizedAdsOnly: npa,
+        aspectRatio: NativeMediaAspectRatio.LANDSCAPE,
+        adChoicesPlacement: NativeAdChoicesPlacement.TOP_RIGHT,
+        startVideoMuted: true,
+      });
+
+      nativeAdRef.current = ad;
+      setNativeAd(ad);
+
+      console.log('[AdMob][Native] loaded');
+    } catch (error) {
+      console.log('[AdMob][Native] failed:', JSON.stringify(error, null, 2));
+      setNativeAd(null);
+      setLoadError(error);
+    } finally {
+      setLoading(false);
+    }
+  }, [destroyNativeAd, npa]);
+
+  useEffect(() => {
+    let mounted = true;
+
+    (async () => {
+      try {
+        const ad = await NativeAd.createForAdRequest(AD_UNITS.native, {
+          requestNonPersonalizedAdsOnly: npa,
+          aspectRatio: NativeMediaAspectRatio.LANDSCAPE,
+          adChoicesPlacement: NativeAdChoicesPlacement.TOP_RIGHT,
+          startVideoMuted: true,
+        });
+
+        if (!mounted) {
+          try {
+            ad.destroy();
+          } catch { }
+          return;
+        }
+
+        nativeAdRef.current = ad;
+        setNativeAd(ad);
+        setLoadError(null);
+        console.log('[AdMob][Native] loaded');
+      } catch (error) {
+        if (!mounted) return;
+        console.log('[AdMob][Native] failed:', JSON.stringify(error, null, 2));
+        setNativeAd(null);
+        setLoadError(error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+      destroyNativeAd();
+    };
+  }, [destroyNativeAd, npa]);
+
+  useEffect(() => {
+    if (!nativeAd) return;
+
+    const clickedListener = nativeAd.addAdEventListener(
+      NativeAdEventType.CLICKED,
+      () => console.log('[AdMob][Native] clicked')
+    );
+
+    const impressionListener = nativeAd.addAdEventListener(
+      NativeAdEventType.IMPRESSION,
+      () => console.log('[AdMob][Native] impression')
+    );
+
+    return () => {
+      clickedListener.remove();
+      impressionListener.remove();
+    };
+  }, [nativeAd]);
+
+  if (loading) {
+    return (
+      <View style={[styles.nativeAdCard, compact && styles.nativeAdCardCompact]}>
+        <Text style={styles.nativeAdLoadingText}>Carregando anúncio…</Text>
+      </View>
+    );
+  }
+
+  // Sem anúncio (sem estoque ou erro): não ocupa espaço na tela.
+  if (!nativeAd) return null;
+
+  return (
+    <NativeAdView
+      nativeAd={nativeAd}
+      style={[styles.nativeAdCard, compact && styles.nativeAdCardCompact]}
+    >
+      <Text style={styles.nativeAdBadge}>Publicidade</Text>
+
+      <View style={styles.nativeAdHeader}>
+        {nativeAd.icon ? (
+          <NativeAsset assetType={NativeAssetType.ICON}>
+            <Image source={{ uri: nativeAd.icon.url }} style={styles.nativeAdIcon} />
+          </NativeAsset>
+        ) : (
+          <View style={styles.nativeAdIconFallback}>
+            <Ionicons name="megaphone-outline" size={20} color="#fff" />
+          </View>
+        )}
+
+        <View style={styles.nativeAdHeaderText}>
+          <NativeAsset assetType={NativeAssetType.HEADLINE}>
+            <Text
+              style={styles.nativeAdHeadline}
+              numberOfLines={compact ? 1 : 2}
+            >
+              {nativeAd.headline || 'Publicidade'}
+            </Text>
+          </NativeAsset>
+
+          {!!nativeAd.advertiser && (
+            <NativeAsset assetType={NativeAssetType.ADVERTISER}>
+              <Text style={styles.nativeAdAdvertiser} numberOfLines={1}>
+                {nativeAd.advertiser}
+              </Text>
+            </NativeAsset>
+          )}
+        </View>
+      </View>
+
+      {!compact && (
+        <NativeMediaView
+          style={styles.nativeAdMedia}
+          resizeMode="cover"
+        />
+      )}
+
+      {!!nativeAd.body && (
+        <NativeAsset assetType={NativeAssetType.BODY}>
+          <Text
+            style={styles.nativeAdBody}
+            numberOfLines={compact ? 2 : 3}
+          >
+            {nativeAd.body}
+          </Text>
+        </NativeAsset>
+      )}
+
+      {!!nativeAd.cta && (
+        <NativeAsset assetType={NativeAssetType.CTA}>
+          <Text style={styles.nativeAdCta} numberOfLines={1}>
+            {nativeAd.cta}
+          </Text>
+        </NativeAsset>
+      )}
+    </NativeAdView>
+  );
+});
 
 // ---------- Tela ----------
 export default function MainScreen() {
@@ -1811,6 +2010,127 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       fontSize: 26,
       fontWeight: '900',
       color: (t?.dark || t?.mode === 'dark') ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)',
+    },
+    nativeAdCard: {
+      width: '100%',
+      backgroundColor: t.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: t.border,
+      padding: 12,
+      overflow: 'hidden',
+    },
+
+    nativeAdCardCompact: {
+      marginHorizontal: 16,
+      padding: 10,
+    },
+
+    nativeAdBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: t.primary,
+      color: '#111827',
+      fontSize: 11,
+      fontWeight: '900',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      marginBottom: 10,
+    },
+
+    nativeAdHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginBottom: 10,
+      paddingRight: 28,
+    },
+
+    nativeAdHeaderText: {
+      flex: 1,
+      minWidth: 0,
+    },
+
+    nativeAdIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 12,
+      backgroundColor: '#E5E7EB',
+    },
+
+    nativeAdIconFallback: {
+      width: 48,
+      height: 48,
+      borderRadius: 12,
+      backgroundColor: '#4E8CFF',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    nativeAdHeadline: {
+      color: t.text,
+      fontSize: 15,
+      fontWeight: '800',
+    },
+
+    nativeAdAdvertiser: {
+      color: t.textSecondary,
+      fontSize: 12,
+      marginTop: 2,
+    },
+
+    nativeAdMedia: {
+      width: '100%',
+      height: 180,
+      borderRadius: 14,
+      backgroundColor: '#E5E7EB',
+      marginBottom: 10,
+    },
+
+    nativeAdBody: {
+      color: t.textSecondary,
+      fontSize: 13,
+      lineHeight: 18,
+      marginBottom: 10,
+    },
+
+    nativeAdCta: {
+      alignSelf: 'flex-start',
+      backgroundColor: t.primary,
+      color: '#111827',
+      fontSize: 13,
+      fontWeight: '900',
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+      overflow: 'hidden',
+    },
+
+    nativeAdLoadingText: {
+      color: t.textSecondary,
+      fontSize: 13,
+      textAlign: 'center',
+    },
+
+    nativeAdErrorText: {
+      color: t.textSecondary,
+      fontSize: 13,
+      textAlign: 'center',
+    },
+
+    nativeReloadBtn: {
+      alignSelf: 'center',
+      marginTop: 10,
+      backgroundColor: t.primary,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+
+    nativeReloadBtnText: {
+      color: '#111827',
+      fontWeight: '800',
+      fontSize: 13,
     },
   });
 }
