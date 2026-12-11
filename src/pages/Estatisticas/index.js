@@ -13,9 +13,9 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '../../hooks/useDarkMode.js';
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
-const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -372,7 +372,7 @@ const Statiscs = () => {
 
             {/* ── AdMob ──────────────────────────────────────────────────────── */}
             <View style={{ alignItems: 'center', marginBottom: 16 }}>
-              <BannerAd unitId={adUnitId} size={BannerAdSize.BANNER} requestOptions={{ requestNonPersonalizedAdsOnly: true }} />
+              <AdBanner size={BannerAdSize.BANNER} />
             </View>
 
             {/* ── VISÃO GERAL: 2 big stat cards lado a lado ──────────────────── */}

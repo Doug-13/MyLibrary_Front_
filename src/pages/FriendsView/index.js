@@ -32,7 +32,8 @@ import FollowButton from '../../components/FolowButton.js';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 const RADIUS = 16;
 const ELEV = 4;
@@ -50,10 +51,8 @@ function useMaybeTabBarHeight() {
 const AdItem = React.memo(function AdItem({ styles }) {
   return (
     <View style={styles.adItemWrap}>
-      <BannerAd
-        unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+      <AdBanner
         size={BannerAdSize.LARGE_BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdLoaded={() => console.log('[AdMob] FriendsView mid loaded')}
         onAdFailedToLoad={(e) => console.log('[AdMob] FriendsView mid failed:', e)}
       />
@@ -65,10 +64,8 @@ const AdItem = React.memo(function AdItem({ styles }) {
 const AdFooter = React.memo(function AdFooter({ styles }) {
   return (
     <View style={styles.adFooter}>
-      <BannerAd
-        unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+      <AdBanner
         size={BannerAdSize.BANNER}
-        requestOptions={{ requestNonPersonalizedAdsOnly: true }}
         onAdLoaded={() => console.log('[AdMob] FriendsView footer loaded')}
         onAdFailedToLoad={(e) => console.log('[AdMob] FriendsView footer failed:', e)}
       />

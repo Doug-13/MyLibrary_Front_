@@ -335,7 +335,7 @@ const CommunityMembers = () => {
             </View>
           </View>
 
-          <View style={styles.heroStatsRow}>
+          {/* <View style={styles.heroStatsRow}>
             {[
               { value: String(members.length), label: 'participantes' },
               { value: 'Moderação',            label: 'controle' },
@@ -349,7 +349,7 @@ const CommunityMembers = () => {
                 <Text style={[styles.heroStatLabel, { color: heroTextSub }]}>{stat.label}</Text>
               </View>
             ))}
-          </View>
+          </View> */}
         </View>
 
         {/* BUSCA — ✅ cor do texto corrigida */}

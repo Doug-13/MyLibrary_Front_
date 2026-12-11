@@ -25,6 +25,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { useDarkMode } from '../../hooks/useDarkMode.js';
+import { maybeShowInterstitial } from '../../ads/adsManager';
 
 // ── Input com cor garantida em dark mode ──────────────────────────────────────
 const StyledInput = ({ isDarkMode, bgColor, borderColor, style, ...props }) => (
@@ -327,6 +328,7 @@ const CreateChallenge = () => {
         setSelectedFriends([]);
         setSelectedBook(null);
 
+        await maybeShowInterstitial('challenge_created');
         Alert.alert('Sucesso', 'Desafio criado com sucesso!');
         navigation.navigate('ChallengesHome');
       }

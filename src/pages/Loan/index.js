@@ -19,7 +19,8 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { API_BASE_URL } from '../../config/api.js';
 
 // ✅ AdMob
-import { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
 
 /* ========================= HELPERS ========================= */
 
@@ -53,8 +54,6 @@ const LoanForm = ({ navigation, route }) => {
     imageUrl: imageUrl || '',
   });
 
-  // ✅ AdMob (DEV: TestIds.BANNER | PROD: troque pelo seu Ad Unit real)
-  const adUnitId = __DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312';
 
   useEffect(() => {
     if (bookId) {
@@ -157,10 +156,8 @@ const LoanForm = ({ navigation, route }) => {
 
         {/* ✅ AdMob Banner */}
         <View style={styles.adWrap}>
-          <BannerAd
-            unitId={adUnitId}
+          <AdBanner
             size={BannerAdSize.BANNER}
-            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
             onAdLoaded={() => console.log('[AdMob] LoanForm banner loaded')}
             onAdFailedToLoad={(e) => console.log('[AdMob] LoanForm banner failed:', e)}
           />

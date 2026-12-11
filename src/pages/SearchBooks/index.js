@@ -686,7 +686,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
-import mobileAds, { BannerAd, BannerAdSize, TestIds } from 'react-native-google-mobile-ads';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
+import AdBanner from '../../ads/AdBanner';
+import { initAds } from '../../ads/adsManager';
 
 
 
@@ -767,8 +769,7 @@ const SearchBooks = () => {
   }, [navigation]);
 
   useEffect(() => {
-    mobileAds()
-      .initialize()
+    initAds()
       .then((status) => console.log('[AdMob] initialized:', status))
       .catch((e) => console.log('[AdMob] init error:', e));
   }, []);
@@ -1564,10 +1565,8 @@ const SearchBooks = () => {
         />
         {/* AdMob Banner */}
         <View style={styles.adWrap}>
-          <BannerAd
-            unitId={__DEV__ ? TestIds.BANNER : 'ca-app-pub-2953229202202425/6587143312'}
+          <AdBanner
             size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
-            requestOptions={{ requestNonPersonalizedAdsOnly: true }}
           />
         </View>
 
