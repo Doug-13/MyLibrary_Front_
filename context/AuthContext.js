@@ -85,6 +85,17 @@ function safeJsonParse(str, fallback) {
   }
 }
 
+// ========= Setup Google Sign-In =========
+// webClientId = cliente OAuth do tipo "Web" (client_type 3) do projeto Firebase mylibrary-90151,
+// o mesmo que está em android/app/google-services.json. NÃO use o cliente Android aqui.
+export const GOOGLE_WEB_CLIENT_ID =
+  '920349589094-v6t2gasjo44s877lo0mp1tm9krbldok5.apps.googleusercontent.com';
+
+GoogleSignin.configure({
+  webClientId: GOOGLE_WEB_CLIENT_ID,
+  offlineAccess: false,
+});
+
 export function AuthProvider({ children }) {
   const [signed, setSigned] = useState(false);
 
@@ -154,14 +165,6 @@ export function AuthProvider({ children }) {
   const userLastFetchedAtRef = useRef(0);
   const USER_FETCH_TTL_MS = 15 * 1000;
 
-  // ========= Setup Google Sign-In =========
-  useEffect(() => {
-    GoogleSignin.configure({
-      webClientId: 'REPLACE_ME.apps.googleusercontent.com',
-      offlineAccess: false,
-      forceCodeForRefreshToken: false,
-    });
-  }, []);
 
   // ✅ lock/unlock
   const lockAuth = useCallback(() => {
@@ -628,12 +631,17 @@ export function AuthProvider({ children }) {
     setBusy(true);
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const { idToken } = await GoogleSignin.signIn();
-      if (!idToken) throw new Error('Google idToken ausente.');
+      // v13+ da lib: signIn() devolve { type: 'success' | 'cancelled', data }
+      // e não lança erro quando o usuário fecha o seletor de contas.
+      const res = await GoogleSignin.signIn();
+      if (res?.type === 'cancelled') return false;
+      const idToken = res?.data?.idToken ?? res?.idToken; // res.idToken = formato antigo (<= v12)
+      if (!idToken) throw new Error('Google idToken ausente (confira o webClientId).');
       // ✅ Modular API: GoogleAuthProvider.credential(idToken)
       const googleCredential = GoogleAuthProvider.credential(idToken);
       // ✅ Modular API: signInWithCredential(authInstance, credential)
       await signInWithCredential(firebaseAuth, googleCredential);
+      return true;
     } finally {
       setBusy(false);
     }
