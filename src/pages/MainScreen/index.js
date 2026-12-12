@@ -37,6 +37,8 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 
 import { AuthContext } from '../../../context/AuthContext.js';
 import ModalBook from '../../components/Modal/index.js';
+import GenreOnboardingModal from '../../components/GenreOnboardingModal.js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../../config/api.js';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,6 +89,40 @@ const Rating = memo(({ rating, color, emptyColor }) => {
     </View>
   );
 });
+
+// Converte a categoria do Google Books (inglês) para o gênero usado no app.
+const GENRE_RULES = [
+  [['science fiction', 'ficcao cientifica', 'ficção científica'], 'Ficção científica'],
+  [['fantasy', 'fantasia'], 'Fantasia'],
+  [['romance', 'love'], 'Romance'],
+  [['thriller', 'suspense'], 'Suspense'],
+  [['mystery', 'detective', 'mistério', 'misterio'], 'Mistério'],
+  [['horror', 'terror'], 'Terror'],
+  [['adventure', 'aventura'], 'Aventura'],
+  [['biography', 'biografia'], 'Biografia'],
+  [['history', 'história', 'historia'], 'História'],
+  [['self-help', 'autoajuda', 'personal growth'], 'Autoajuda'],
+  [['juvenile', 'infantil'], 'Infantil'],
+  [['comics', 'graphic', 'mangá', 'manga'], 'HQ / Mangá'],
+  [['religion', 'christian', 'religião', 'religiao'], 'Religião'],
+  [['business', 'economics', 'negócios', 'negocios'], 'Negócios'],
+  [['computers', 'technology', 'tecnologia'], 'Tecnologia'],
+  [['education', 'educação', 'educacao'], 'Educação'],
+  [['drama'], 'Drama'],
+  [['nonfiction', 'não-ficção'], 'Não-ficção'],
+  [['fiction', 'ficção', 'ficcao'], 'Ficção'],
+];
+const genreFromCategories = (cats = []) => {
+  const txt = (Array.isArray(cats) ? cats : []).join(' ').toLowerCase();
+  if (!txt) return 'Outro';
+  for (const [keys, v] of GENRE_RULES) {
+    if (keys.some((k) => txt.includes(k))) return v;
+  }
+  return 'Outro';
+};
+
+const genreOnboardingKey = (userId) => `mylibrary/genreOnboarding/${userId}`;
+const GENRE_SKIP_DAYS = 7;
 
 const fetchWithTimeout = async (url, options = {}, timeoutMs = 12000) => {
   const controller = new AbortController();
@@ -181,7 +217,13 @@ const BookCard = memo(
           {item.author}
         </Text>
 
-        <Rating rating={item.rating} color={starColor} emptyColor={emptyStarColor} />
+        {item.badge ? (
+          <Text style={[styles.cardAuthor, { color: textColorMuted }]} numberOfLines={1}>
+            {item.badge}
+          </Text>
+        ) : (
+          <Rating rating={item.rating} color={starColor} emptyColor={emptyStarColor} />
+        )}
 
         {item.status === 'lendo' && (
           <Progress
@@ -497,7 +539,15 @@ export default function MainScreen() {
   const navigation = useNavigation();
   const route = useRoute();
 
-  const { nome_completo, primeiro_nome, foto_perfil, userMongoId, timeStamp } = useContext(AuthContext);
+  const {
+    nome_completo,
+    primeiro_nome,
+    foto_perfil,
+    userMongoId,
+    timeStamp,
+    generos_favoritos,
+    updateProfile,
+  } = useContext(AuthContext);
 
   const { theme } = useContext(ThemeContext);
 
@@ -552,6 +602,17 @@ export default function MainScreen() {
   const [recoItems, setRecoItems] = useState([]);
   const [recommendationsLoading, setRecommendationsLoading] = useState(false);
   const [recommendationsError, setRecommendationsError] = useState('');
+  const [recoColdStart, setRecoColdStart] = useState(false);
+
+  // ✅ "Populares no MyLibrary" (livros mais adicionados pelos leitores)
+  const [communityItems, setCommunityItems] = useState([]);
+  const lastCommunityFetchRef = useRef(0);
+
+  // ✅ Onboarding de gêneros + "Quero ler" em 1 toque
+  const [genreModalVisible, setGenreModalVisible] = useState(false);
+  const [addingReco, setAddingReco] = useState(false);
+  const [addedRecoMsg, setAddedRecoMsg] = useState('');
+  const [addedRecoOk, setAddedRecoOk] = useState(false);
 
   // ✅ anúncios
   const [showAdShelf, setShowAdShelf] = useState(true);     // anúncio como seção (rolável)
@@ -883,6 +944,7 @@ export default function MainScreen() {
             : [],
         reason: it?.reason || '',
         score: Number(it?.score),
+        badge: it?.source === 'community' && it?.readers ? `👥 ${it.readers} leitores` : '',
 
         status: 'reco',
         visibility: 'public',
@@ -932,6 +994,7 @@ export default function MainScreen() {
         const normalized = normalizeRecoItems(data);
 
         setRecoItems(normalized);
+        setRecoColdStart(!!data?.profile?.coldStart);
 
         // ✅ atualiza timestamp mesmo se vier vazio
         lastRecoFetchRef.current = now;
@@ -951,6 +1014,66 @@ export default function MainScreen() {
     [userMongoId, normalizeRecoItems]
   );
 
+  // ✅ Populares da comunidade (não depende do Google, responde rápido)
+  const refreshCommunity = useCallback(
+    async ({ force = false } = {}) => {
+      if (!userMongoId) {
+        setCommunityItems([]);
+        return;
+      }
+      const now = Date.now();
+      if (!force && lastCommunityFetchRef.current > 0 && now - lastCommunityFetchRef.current < RECO_TTL_MS) return;
+      lastCommunityFetchRef.current = now;
+
+      try {
+        const url = `${API_BASE_URL}/recommendations/user/${encodeURIComponent(userMongoId)}/community?limit=15`;
+        const res = await fetchWithTimeout(url, {}, 8000);
+        if (!res.ok) throw new Error(`community ${res.status}`);
+        const data = await res.json();
+        setCommunityItems(normalizeRecoItems({ items: data?.items || [] }));
+      } catch (e) {
+        console.warn('[Community] erro:', e?.message || e);
+        setCommunityItems([]);
+      }
+    },
+    [userMongoId, normalizeRecoItems]
+  );
+
+  // ✅ Onboarding: pergunta os gêneros favoritos na primeira abertura
+  const hasFavoriteGenres = Array.isArray(generos_favoritos) && generos_favoritos.length > 0;
+
+  useEffect(() => {
+    if (loading || !userMongoId || hasFavoriteGenres) return;
+    let alive = true;
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(genreOnboardingKey(userMongoId));
+        if (raw === 'done') return;
+        const skippedAt = Number(raw || 0);
+        if (skippedAt && Date.now() - skippedAt < GENRE_SKIP_DAYS * 24 * 60 * 60 * 1000) return;
+        if (alive) setGenreModalVisible(true);
+      } catch { }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [loading, userMongoId, hasFavoriteGenres]);
+
+  const onSaveGenres = useCallback(
+    async (genres) => {
+      // updateProfile muda o timeStamp do contexto -> a Home recarrega as indicações
+      await updateProfile({ generos_favoritos: genres });
+      await AsyncStorage.setItem(genreOnboardingKey(userMongoId), 'done').catch(() => { });
+      setGenreModalVisible(false);
+    },
+    [updateProfile, userMongoId]
+  );
+
+  const onSkipGenres = useCallback(() => {
+    setGenreModalVisible(false);
+    AsyncStorage.setItem(genreOnboardingKey(userMongoId), String(Date.now())).catch(() => { });
+  }, [userMongoId]);
+
   // ✅ Foco: só busca se precisar (TTL) / e permite "force refresh" via param
   useFocusEffect(
     useCallback(() => {
@@ -968,12 +1091,13 @@ export default function MainScreen() {
 
       if (showRecoShelf) {
         refreshRecommendations({ force });
+        refreshCommunity({ force });
       }
 
       return () => {
         mounted.current = false;
       };
-    }, [fetchBooks, refreshRecommendations, showRecoShelf, route.params?.refresh, navigation])
+    }, [fetchBooks, refreshRecommendations, refreshCommunity, showRecoShelf, route.params?.refresh, navigation])
   );
 
   useEffect(() => {
@@ -1007,8 +1131,9 @@ export default function MainScreen() {
       setRefreshing(true);
       fetchBooks({ force: true });
       refreshRecommendations({ force: true });
+      refreshCommunity({ force: true });
     }
-  }, [timeStamp, fetchBooks, refreshRecommendations]);
+  }, [timeStamp, fetchBooks, refreshRecommendations, refreshCommunity]);
 
 
   // ---------- Handlers ----------
@@ -1019,7 +1144,8 @@ export default function MainScreen() {
     setRefreshing(true);
     fetchBooks({ force: true });
     refreshRecommendations({ force: true });
-  }, [fetchBooks, refreshRecommendations]);
+    refreshCommunity({ force: true });
+  }, [fetchBooks, refreshRecommendations, refreshCommunity]);
 
   const onBookPress = useCallback(
     async (book) => {
@@ -1043,6 +1169,8 @@ export default function MainScreen() {
       } catch { }
     }
 
+    setAddedRecoMsg('');
+    setAddedRecoOk(false);
     setSelectedReco(book);
     setRecoModalVisible(true);
   }, []);
@@ -1050,7 +1178,59 @@ export default function MainScreen() {
   const closeRecoModal = useCallback(() => {
     setRecoModalVisible(false);
     setSelectedReco(null);
+    setAddedRecoMsg('');
+    setAddedRecoOk(false);
   }, []);
+
+  // ✅ "Quero ler": adiciona a indicação na estante com 1 toque (prateleira "Quero ler")
+  const onAddRecoToLibrary = useCallback(async () => {
+    const b = selectedReco;
+    if (!b || !userMongoId || addingReco) return;
+    setAddingReco(true);
+    setAddedRecoMsg('');
+    try {
+      const payload = {
+        title: b.title || 'Título Desconhecido',
+        author: b.author && b.author !== 'Autor desconhecido' ? b.author : 'Autor Desconhecido',
+        isbn: b.isbn || 'N/A',
+        publishedDate: b.publishedDate || 'N/A',
+        description: b.description || 'Sem descrição',
+        image_url: b.coverUrl || '',
+        status: 'não lido',
+        visibility: 'private',
+        owner_id: userMongoId,
+        prateleira: 'Quero ler',
+        genre: genreFromCategories(b.categories),
+        source: {
+          provider: String(b.googleId || '').startsWith('community:') ? 'community' : 'google_books',
+          volumeId: String(b.googleId || '').startsWith('community:') ? null : b.googleId || null,
+          from: 'home_recommendation',
+        },
+      };
+      if (b.page_count > 0) payload.page_count = b.page_count;
+
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/books`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) },
+        12000
+      );
+      if (!res.ok) throw new Error(`POST /books ${res.status}`);
+
+      setAddedRecoOk(true);
+      setAddedRecoMsg('Adicionado na prateleira “Quero ler”! 🎉');
+      // tira das vitrines e atualiza a biblioteca
+      setRecoItems((prev) => prev.filter((x) => x.id !== b.id));
+      setCommunityItems((prev) => prev.filter((x) => x.id !== b.id));
+      booksCacheRef.current = null;
+      lastBooksFetchRef.current = 0;
+      fetchBooks({ force: true });
+    } catch (e) {
+      console.warn('[Reco] quero ler erro:', e?.message || e);
+      setAddedRecoMsg('Não foi possível adicionar agora. Tente de novo.');
+    } finally {
+      setAddingReco(false);
+    }
+  }, [selectedReco, userMongoId, addingReco, fetchBooks]);
 
   const goSearchFromReco = useCallback(() => {
     const q = `${selectedReco?.title || ''} ${selectedReco?.author || ''}`.trim();
@@ -1412,7 +1592,9 @@ export default function MainScreen() {
             {showRecoShelf && (
               <View style={styles.recoSection}>
                 <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>Indicações para você</Text>
+                  <Text style={styles.sectionTitle}>
+                    {allSections.length === 0 || recoColdStart ? 'Para começar sua estante' : 'Indicações para você'}
+                  </Text>
                   <TouchableOpacity
                     style={styles.recoRefreshBtn}
                     onPress={() => refreshRecommendations({ force: true }).catch(() => { })}
@@ -1433,6 +1615,15 @@ export default function MainScreen() {
                   <Text style={[styles.recoHint, { color: textMuted }]}>
                     Sem indicações no momento. Toque em atualizar.
                   </Text>
+                )}
+
+                {!recommendationsLoading && (recoColdStart || !hasFavoriteGenres) && (
+                  <TouchableOpacity style={styles.genreCta} onPress={() => setGenreModalVisible(true)}>
+                    <Ionicons name="sparkles" size={16} color={onPrimary} />
+                    <Text style={styles.genreCtaTxt}>
+                      {hasFavoriteGenres ? 'Ajustar meus gêneros' : 'Escolher meus gêneros favoritos'}
+                    </Text>
+                  </TouchableOpacity>
                 )}
 
                 {!!recommendationsError && (
@@ -1466,6 +1657,35 @@ export default function MainScreen() {
               </View>
             )}
 
+            {/* ✅ Populares no MyLibrary */}
+            {showRecoShelf && communityItems.length > 0 && debouncedQuery.length === 0 && (
+              <View style={styles.recoSection}>
+                <View style={styles.recoHeaderRow}>
+                  <Text style={styles.sectionTitle}>Populares no MyLibrary</Text>
+                </View>
+                <FlatList
+                  data={communityItems}
+                  horizontal
+                  nestedScrollEnabled
+                  showsHorizontalScrollIndicator={false}
+                  keyExtractor={(b) => `c-${String(b.id)}`}
+                  contentContainerStyle={styles.recoList}
+                  renderItem={({ item }) => (
+                    <BookCard
+                      item={item}
+                      onPress={onRecommendationPress}
+                      styles={styles}
+                      textColorMuted={textMuted}
+                      starColor={theme.primary}
+                      emptyStarColor={theme.label}
+                      barColor={theme.primary}
+                      trackColor={theme.border}
+                    />
+                  )}
+                />
+              </View>
+            )}
+
             {/* Sem resultados */}
             {debouncedQuery.length > 0 && sections.length === 0 && (
               <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
@@ -1486,7 +1706,8 @@ export default function MainScreen() {
                 <Text style={styles.emptyHello}>👋 Olá, {nome_completo}!</Text>
                 <Text style={styles.emptyTitle}>📚 Sua biblioteca está vazia</Text>
                 <Text style={styles.emptyMsg}>
-                  Toque em “+” para adicionar seus primeiros livros e começar sua estante dos sonhos.
+                  Toque em um livro das indicações acima e em “Quero ler” para começar, ou use o “+”
+                  para cadastrar um livro que você já tem.
                 </Text>
                 <Text style={styles.emptyMsg}>
                   Conecte-se com amigos e descubra novas leituras juntos! 🌟
@@ -1506,6 +1727,9 @@ export default function MainScreen() {
           showUnreadBooks,
           debouncedQuery,
           recoItems,
+          communityItems,
+          recoColdStart,
+          hasFavoriteGenres,
           recommendationsLoading,
           recommendationsError,
           showAdShelf,
@@ -1590,6 +1814,12 @@ export default function MainScreen() {
               </ScrollView>
             </View>
 
+            {!!addedRecoMsg && (
+              <Text style={[styles.recoHint, { color: theme.text, textAlign: 'center', marginTop: 8 }]}>
+                {addedRecoMsg}
+              </Text>
+            )}
+
             <View style={styles.recoModalActions}>
               <TouchableOpacity
                 style={[styles.recoActionBtn, { borderColor: theme.border }]}
@@ -1597,6 +1827,28 @@ export default function MainScreen() {
               >
                 <Text style={[styles.recoActionTxt, { color: theme.text }]}>Fechar</Text>
               </TouchableOpacity>
+
+              {addedRecoOk ? (
+                <TouchableOpacity
+                  style={[styles.recoActionBtnPrimary, { backgroundColor: theme.primary }]}
+                  onPress={closeRecoModal}
+                >
+                  <Text style={[styles.recoActionTxtPrimary, { color: onPrimary }]}>Pronto ✓</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.recoActionBtnPrimary, { backgroundColor: theme.primary }]}
+                  onPress={onAddRecoToLibrary}
+                  disabled={addingReco}
+                  accessibilityLabel="Adicionar à minha estante"
+                >
+                  {addingReco ? (
+                    <ActivityIndicator color={onPrimary} />
+                  ) : (
+                    <Text style={[styles.recoActionTxtPrimary, { color: onPrimary }]}>＋ Quero ler</Text>
+                  )}
+                </TouchableOpacity>
+              )}
 
               {/* Se quiser reativar:
               <TouchableOpacity
@@ -1646,6 +1898,17 @@ export default function MainScreen() {
         onEdit={onEdit}
         onDelete={() => fetchBooks({ force: true })}
       />
+
+      {/* ✅ Onboarding de gêneros (1ª abertura) */}
+      {genreModalVisible && (
+        <GenreOnboardingModal
+          visible={genreModalVisible}
+          theme={theme}
+          initialSelected={Array.isArray(generos_favoritos) ? generos_favoritos : []}
+          onSave={onSaveGenres}
+          onSkip={onSkipGenres}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -1782,6 +2045,19 @@ function mkStyles(t, onPrimary, recoCardHeight) {
 
     // ✅ Recommendations
     recoSection: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+    genreCta: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 6,
+      backgroundColor: t.primary,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      marginTop: 4,
+      marginBottom: 6,
+    },
+    genreCtaTxt: { color: onPrimary, fontWeight: '800', fontSize: 13 },
     recoHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
