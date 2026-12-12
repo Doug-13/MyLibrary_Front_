@@ -2,6 +2,8 @@ import React from 'react';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import BottomTabsRoutes from './bottomTabsRoutes';
 import CustomDrawerContent from '../src/components/CustomDrawer';
+import InviteFriends from '../src/pages/InviteFriends';
+import ImportGoodreads from '../src/pages/ImportGoodreads';
 
 import AddBooks from '../src/pages/AddBooks';
 import EditBooks from '../src/pages/EditBooks';
@@ -138,6 +140,8 @@ export default function DrawerRoutes() {
       <Drawer.Screen name="AboutScreen" component={AboutScreen} />
       <Drawer.Screen name="PrivacyScreen" component={PrivacyScreen} />
       <Drawer.Screen name="TermsScreen" component={TermsScreen} />
+      <Drawer.Screen name="InviteFriends" component={InviteFriends} />
+      <Drawer.Screen name="ImportGoodreads" component={ImportGoodreads} />
     </Drawer.Navigator>
   );
 }

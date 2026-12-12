@@ -12,6 +12,7 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  TextInput,
   StyleSheet,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
@@ -38,8 +39,10 @@ export const ONBOARDING_GENRES = [
   { label: 'Tecnologia', emoji: '💻' },
 ];
 
-function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, onSkip }) {
+function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, onSkip, showInviteField = false }) {
   const [selected, setSelected] = useState(() => new Set(initialSelected));
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteCode, setInviteCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -60,13 +63,13 @@ function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, on
     setSaving(true);
     setError('');
     try {
-      await onSave?.([...selected]);
+      await onSave?.([...selected], inviteCode.trim());
     } catch (e) {
-      setError('Não foi possível salvar agora. Tente de novo.');
+      setError(e?.message || 'Não foi possível salvar agora. Tente de novo.');
     } finally {
       setSaving(false);
     }
-  }, [selected, saving, onSave]);
+  }, [selected, saving, onSave, inviteCode]);
 
   return (
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onSkip}>
@@ -96,6 +99,25 @@ function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, on
               );
             })}
           </ScrollView>
+
+          {showInviteField && (
+            <View style={{ marginTop: 10 }}>
+              {inviteOpen ? (
+                <TextInput
+                  value={inviteCode}
+                  onChangeText={(v) => setInviteCode(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
+                  placeholder="Código de convite (opcional)"
+                  placeholderTextColor={theme.label}
+                  autoCapitalize="characters"
+                  style={styles.invite}
+                />
+              ) : (
+                <TouchableOpacity onPress={() => setInviteOpen(true)}>
+                  <Text style={styles.inviteLink}>🎁 Tenho um código de convite</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 
@@ -148,6 +170,17 @@ function mk(t) {
     chipTxt: { fontSize: 14, color: t.text },
     chipTxtOn: { color: '#111827', fontWeight: '800' },
     error: { color: t.error || '#B91C1C', marginTop: 8 },
+    inviteLink: { color: t.text, fontWeight: '700', fontSize: 14 },
+    invite: {
+      borderWidth: 1,
+      borderColor: t.border || '#ddd',
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 16,
+      letterSpacing: 2,
+      color: t.text,
+    },
     primary: {
       marginTop: 16,
       backgroundColor: t.primary || '#f3d00f',

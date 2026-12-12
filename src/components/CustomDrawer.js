@@ -113,6 +113,8 @@ const CustomDrawerContent = (props) => {
   const goChallenges  = useCallback(() => props.navigation.navigate('ChallengesHome'), [props.navigation]);
   const goCommunities = useCallback(() => props.navigation.navigate('CommunitiesHome'),[props.navigation]);
   const goSett        = useCallback(() => props.navigation.navigate('Settings'),       [props.navigation]);
+  const goInvite      = useCallback(() => props.navigation.navigate('InviteFriends'),  [props.navigation]);
+  const goImport      = useCallback(() => props.navigation.navigate('ImportGoodreads'),[props.navigation]);
 
   const handleLogout = useCallback(() => {
     Alert.alert(
@@ -238,6 +240,13 @@ const CustomDrawerContent = (props) => {
             isCommunity
             colors={colors}
           />
+          <MenuItem
+            icon="card-giftcard"
+            label="Convidar amigos (+50 XP)"
+            active={currentRoute === 'InviteFriends'}
+            onPress={goInvite}
+            colors={colors}
+          />
         </View>
 
         {/* Seção Outros */}
@@ -246,6 +255,13 @@ const CustomDrawerContent = (props) => {
         </View>
 
         <View style={styles.itemsWrap}>
+          <MenuItem
+            icon="file-upload"
+            label="Importar do Goodreads"
+            active={currentRoute === 'ImportGoodreads'}
+            onPress={goImport}
+            colors={colors}
+          />
           <MenuItem
             icon="settings"
             label="Configurações"

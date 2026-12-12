@@ -14,7 +14,7 @@ import { Provider as PaperProvider } from 'react-native-paper';
 
 import { displayRemoteMessage } from './src/service/push/displayRemoteMessage';
 import { popPendingPush, setPendingPush } from './src/service/push/pendingPush';
-import { navigationRef, goToChatFromPush } from './src/navigation/navigationRef';
+import { navigationRef, goFromPush } from './src/navigation/navigationRef';
 
 function PushHandler() {
   const { signed, loading } = useContext(AuthContext);
@@ -36,7 +36,7 @@ function PushHandler() {
           await setPendingPush(data);
           return;
         }
-        goToChatFromPush();
+        goFromPush(data);
       }
     });
     return unsub;
@@ -59,7 +59,7 @@ function PushHandler() {
       if (!navigationRef.isReady()) return;
 
       const pending = await popPendingPush();
-      if (pending) goToChatFromPush();
+      if (pending) goFromPush(pending);
     })();
   }, [signed, loading]);
 

@@ -24,6 +24,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Linking,
+  Alert,
   useWindowDimensions,
 } from 'react-native';
 import {
@@ -38,6 +39,9 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { AuthContext } from '../../../context/AuthContext.js';
 import ModalBook from '../../components/Modal/index.js';
 import GenreOnboardingModal from '../../components/GenreOnboardingModal.js';
+import HomeEngagementCard from '../../components/HomeEngagementCard.js';
+import { redeemInviteCode } from '../InviteFriends/index.js';
+import { track } from '../../service/analytics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../../config/api.js';
 
@@ -608,6 +612,14 @@ export default function MainScreen() {
   const [communityItems, setCommunityItems] = useState([]);
   const lastCommunityFetchRef = useRef(0);
 
+  // ✅ "Leitores com seus gostos" (sugestões de amizade)
+  const [readerSuggestions, setReaderSuggestions] = useState([]);
+  const lastReadersFetchRef = useRef(0);
+
+  // ✅ Card de engajamento (streak/meta/primeiros passos): muda para recarregar
+  const [engagementKey, setEngagementKey] = useState(0);
+  const bumpEngagement = useCallback(() => setEngagementKey((k) => k + 1), []);
+
   // ✅ Onboarding de gêneros + "Quero ler" em 1 toque
   const [genreModalVisible, setGenreModalVisible] = useState(false);
   const [addingReco, setAddingReco] = useState(false);
@@ -1060,19 +1072,94 @@ export default function MainScreen() {
   }, [loading, userMongoId, hasFavoriteGenres]);
 
   const onSaveGenres = useCallback(
-    async (genres) => {
+    async (genres, inviteCode) => {
       // updateProfile muda o timeStamp do contexto -> a Home recarrega as indicações
       await updateProfile({ generos_favoritos: genres });
       await AsyncStorage.setItem(genreOnboardingKey(userMongoId), 'done').catch(() => { });
+      track('onboarding_genres_saved', { count: genres.length, genres: genres.slice(0, 5).join(',') });
       setGenreModalVisible(false);
+      lastReadersFetchRef.current = 0;
+
+      if (inviteCode) {
+        try {
+          const out = await redeemInviteCode(userMongoId, inviteCode);
+          const name = String(out?.inviter?.nome_completo || 'seu amigo').split(' ')[0];
+          Alert.alert('Convite aceito! 🤝', `Você e ${name} agora se seguem. +${out?.xp || 25} XP`);
+        } catch (e) {
+          Alert.alert('Código de convite', `${e?.message || 'Código inválido.'}\n\nVocê pode tentar de novo em Menu › Convidar amigos.`);
+        }
+      }
+      bumpEngagement();
     },
-    [updateProfile, userMongoId]
+    [updateProfile, userMongoId, bumpEngagement]
   );
 
   const onSkipGenres = useCallback(() => {
     setGenreModalVisible(false);
-    AsyncStorage.setItem(genreOnboardingKey(userMongoId), String(Date.now())).catch(() => { });
+    track('onboarding_genres_skipped');
+    AsyncStorage.getItem(genreOnboardingKey(userMongoId))
+      .then((v) => (v === 'done' ? null : AsyncStorage.setItem(genreOnboardingKey(userMongoId), String(Date.now()))))
+      .catch(() => { });
   }, [userMongoId]);
+
+  // ✅ Leitores com gostos parecidos (amigo de amigo ou mesmos gêneros)
+  const refreshReaders = useCallback(
+    async ({ force = false } = {}) => {
+      if (!userMongoId) return;
+      const now = Date.now();
+      if (!force && lastReadersFetchRef.current > 0 && now - lastReadersFetchRef.current < RECO_TTL_MS) return;
+      lastReadersFetchRef.current = now;
+      try {
+        const res = await fetchWithTimeout(
+          `${API_BASE_URL}/users/id/${encodeURIComponent(userMongoId)}/suggestions?limit=12`,
+          {},
+          8000
+        );
+        if (!res.ok) throw new Error(`suggestions ${res.status}`);
+        const data = await res.json();
+        const list = (Array.isArray(data) ? data : data?.items || data?.suggestions || [])
+          .filter((u) => u && !u.isFollowing && u._id !== userMongoId)
+          .slice(0, 10);
+        setReaderSuggestions(list);
+      } catch (e) {
+        setReaderSuggestions([]);
+      }
+    },
+    [userMongoId]
+  );
+
+  // ✅ Ações do card de engajamento / primeiros passos
+  const onEngagementAction = useCallback(
+    (action) => {
+      switch (action) {
+        case 'genres':
+          setGenreModalVisible(true);
+          break;
+        case 'add_book':
+          navigation.navigate('AddBooks');
+          break;
+        case 'library': {
+          const first = allSections?.[0]?.books?.[0];
+          if (first?.id) navigation.navigate('BooksView', { bookId: first.id });
+          else navigation.navigate('AddBooks');
+          break;
+        }
+        case 'find_friends':
+          navigation.navigate('SearchFriends');
+          break;
+        case 'invite':
+          track('invite_open', { from: 'home' });
+          navigation.navigate('InviteFriends');
+          break;
+        case 'import':
+          navigation.navigate('ImportGoodreads');
+          break;
+        default:
+          break;
+      }
+    },
+    [navigation, allSections]
+  );
 
   // ✅ Foco: só busca se precisar (TTL) / e permite "force refresh" via param
   useFocusEffect(
@@ -1093,11 +1180,13 @@ export default function MainScreen() {
         refreshRecommendations({ force });
         refreshCommunity({ force });
       }
+      refreshReaders({ force });
+      bumpEngagement();
 
       return () => {
         mounted.current = false;
       };
-    }, [fetchBooks, refreshRecommendations, refreshCommunity, showRecoShelf, route.params?.refresh, navigation])
+    }, [fetchBooks, refreshRecommendations, refreshCommunity, refreshReaders, bumpEngagement, showRecoShelf, route.params?.refresh, navigation])
   );
 
   useEffect(() => {
@@ -1132,8 +1221,9 @@ export default function MainScreen() {
       fetchBooks({ force: true });
       refreshRecommendations({ force: true });
       refreshCommunity({ force: true });
+      bumpEngagement();
     }
-  }, [timeStamp, fetchBooks, refreshRecommendations, refreshCommunity]);
+  }, [timeStamp, fetchBooks, refreshRecommendations, refreshCommunity, bumpEngagement]);
 
 
   // ---------- Handlers ----------
@@ -1145,7 +1235,9 @@ export default function MainScreen() {
     fetchBooks({ force: true });
     refreshRecommendations({ force: true });
     refreshCommunity({ force: true });
-  }, [fetchBooks, refreshRecommendations, refreshCommunity]);
+    refreshReaders({ force: true });
+    bumpEngagement();
+  }, [fetchBooks, refreshRecommendations, refreshCommunity, refreshReaders, bumpEngagement]);
 
   const onBookPress = useCallback(
     async (book) => {
@@ -1173,6 +1265,7 @@ export default function MainScreen() {
     setAddedRecoOk(false);
     setSelectedReco(book);
     setRecoModalVisible(true);
+    track('reco_opened', { origin: String(book?.googleId || '').startsWith('community:') || book?.badge ? 'community' : 'reco' });
   }, []);
 
   const closeRecoModal = useCallback(() => {
@@ -1218,6 +1311,9 @@ export default function MainScreen() {
 
       setAddedRecoOk(true);
       setAddedRecoMsg('Adicionado na prateleira “Quero ler”! 🎉');
+      track('reco_quero_ler', { origin: b?.badge ? 'community' : 'reco', first_book: allSections.length === 0 ? 1 : 0 });
+      if (allSections.length === 0) track('first_book_added', { via: 'quero_ler' });
+      bumpEngagement();
       // tira das vitrines e atualiza a biblioteca
       setRecoItems((prev) => prev.filter((x) => x.id !== b.id));
       setCommunityItems((prev) => prev.filter((x) => x.id !== b.id));
@@ -1230,7 +1326,7 @@ export default function MainScreen() {
     } finally {
       setAddingReco(false);
     }
-  }, [selectedReco, userMongoId, addingReco, fetchBooks]);
+  }, [selectedReco, userMongoId, addingReco, fetchBooks, allSections.length, bumpEngagement]);
 
   const goSearchFromReco = useCallback(() => {
     const q = `${selectedReco?.title || ''} ${selectedReco?.author || ''}`.trim();
@@ -1491,6 +1587,17 @@ export default function MainScreen() {
         }
         ListHeaderComponent={
           <View>
+            {/* ✅ Streak, meta do ano, lendo agora (+páginas) e primeiros passos */}
+            {debouncedQuery.length === 0 && (
+              <HomeEngagementCard
+                userMongoId={userMongoId}
+                theme={theme}
+                refreshKey={`${engagementKey}-${timeStamp}`}
+                onAction={onEngagementAction}
+                hasBooks={allSections.length > 0}
+              />
+            )}
+
             {/* Header + toggle */}
             <View style={styles.headerRow}>
               <Text style={styles.headerTitle}>Minha Biblioteca</Text>
@@ -1686,6 +1793,54 @@ export default function MainScreen() {
               </View>
             )}
 
+            {/* ✅ Leitores com seus gostos */}
+            {readerSuggestions.length > 0 && debouncedQuery.length === 0 && (
+              <View style={styles.recoSection}>
+                <View style={styles.recoHeaderRow}>
+                  <Text style={styles.sectionTitle}>Leitores com seus gostos</Text>
+                  <TouchableOpacity onPress={() => navigation.navigate('SearchFriends')}>
+                    <Text style={[styles.recoHint, { color: theme.text, fontWeight: '800' }]}>Ver mais</Text>
+                  </TouchableOpacity>
+                </View>
+                <FlatList
+                  data={readerSuggestions}
+                  horizontal
+                  nestedScrollEnabled
+                  showsHorizontalScrollIndicator={false}
+                  keyExtractor={(u) => `r-${u._id}`}
+                  contentContainerStyle={styles.recoList}
+                  renderItem={({ item }) => {
+                    const shared = Number(item.sharedGenresCount || 0);
+                    const mutual = Number(item.mutualFollowingCount || 0);
+                    const why = mutual > 0 ? `${mutual} amigo${mutual > 1 ? 's' : ''} em comum` : shared > 0 ? `${shared} gênero${shared > 1 ? 's' : ''} em comum` : 'Leitor do MyLibrary';
+                    return (
+                      <Pressable
+                        style={styles.readerCard}
+                        onPress={() => {
+                          track('reader_suggestion_open');
+                          navigation.navigate('FriendsProfile', { friendId: item._id });
+                        }}
+                      >
+                        <Image
+                          source={item.foto_perfil ? { uri: item.foto_perfil } : require('../../../assets/perfilLendo.png')}
+                          style={styles.readerAvatar}
+                        />
+                        <Text style={styles.readerName} numberOfLines={1}>
+                          {String(item.nome_completo || item.username || 'Leitor').split(' ').slice(0, 2).join(' ')}
+                        </Text>
+                        <Text style={[styles.readerWhy, { color: textMuted }]} numberOfLines={2}>
+                          {why}
+                        </Text>
+                        <View style={styles.readerBtn}>
+                          <Text style={styles.readerBtnTxt}>Ver perfil</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  }}
+                />
+              </View>
+            )}
+
             {/* Sem resultados */}
             {debouncedQuery.length > 0 && sections.length === 0 && (
               <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
@@ -1709,9 +1864,11 @@ export default function MainScreen() {
                   Toque em um livro das indicações acima e em “Quero ler” para começar, ou use o “+”
                   para cadastrar um livro que você já tem.
                 </Text>
-                <Text style={styles.emptyMsg}>
-                  Conecte-se com amigos e descubra novas leituras juntos! 🌟
-                </Text>
+                <TouchableOpacity onPress={() => navigation.navigate('ImportGoodreads')}>
+                  <Text style={[styles.emptyMsg, { fontWeight: '800', color: theme.text }]}>
+                    Já usa o Goodreads? Importe sua estante em 1 minuto ›
+                  </Text>
+                </TouchableOpacity>
               </View>
             )}
             {/* Biblioteca vazia não tem prateleira para o anúncio entrar no meio: mostra aqui */}
@@ -1728,6 +1885,8 @@ export default function MainScreen() {
           debouncedQuery,
           recoItems,
           communityItems,
+          readerSuggestions,
+          engagementKey,
           recoColdStart,
           hasFavoriteGenres,
           recommendationsLoading,
@@ -1906,6 +2065,7 @@ export default function MainScreen() {
           theme={theme}
           initialSelected={Array.isArray(generos_favoritos) ? generos_favoritos : []}
           onSave={onSaveGenres}
+          showInviteField={allSections.length === 0}
           onSkip={onSkipGenres}
         />
       )}
@@ -2058,6 +2218,21 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       marginBottom: 6,
     },
     genreCtaTxt: { color: onPrimary, fontWeight: '800', fontSize: 13 },
+    readerCard: {
+      width: 130,
+      marginRight: 12,
+      padding: 12,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: t.border,
+      backgroundColor: t.card,
+      alignItems: 'center',
+    },
+    readerAvatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: t.border },
+    readerName: { marginTop: 8, fontWeight: '800', color: t.text, fontSize: 13, textAlign: 'center' },
+    readerWhy: { fontSize: 11, textAlign: 'center', marginTop: 2, minHeight: 28 },
+    readerBtn: { marginTop: 8, backgroundColor: t.primary, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+    readerBtnTxt: { color: onPrimary, fontWeight: '900', fontSize: 12 },
     recoHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
