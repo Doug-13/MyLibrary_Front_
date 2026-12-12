@@ -41,6 +41,7 @@ import ModalBook from '../../components/Modal/index.js';
 import GenreOnboardingModal from '../../components/GenreOnboardingModal.js';
 import HomeEngagementCard from '../../components/HomeEngagementCard.js';
 import { redeemInviteCode } from '../InviteFriends/index.js';
+import { fetchSimilarReaders } from '../../components/SimilarReaders.js';
 import { track } from '../../service/analytics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_BASE_URL } from '../../config/api.js';
@@ -1119,14 +1120,8 @@ export default function MainScreen() {
       if (!force && lastReadersFetchRef.current > 0 && now - lastReadersFetchRef.current < RECO_TTL_MS) return;
       lastReadersFetchRef.current = now;
       try {
-        const res = await fetchWithTimeout(
-          `${API_BASE_URL}/users/id/${encodeURIComponent(userMongoId)}/suggestions?limit=12`,
-          {},
-          8000
-        );
-        if (!res.ok) throw new Error(`suggestions ${res.status}`);
-        const data = await res.json();
-        const list = (Array.isArray(data) ? data : data?.items || data?.suggestions || [])
+        const out = await fetchSimilarReaders(userMongoId, 12);
+        const list = (out?.items || [])
           .filter((u) => u && !u.isFollowing && u._id !== userMongoId)
           .slice(0, 10);
         setReaderSuggestions(list);
@@ -1827,7 +1822,7 @@ export default function MainScreen() {
                   renderItem={({ item }) => {
                     const shared = Number(item.sharedGenresCount || 0);
                     const mutual = Number(item.mutualFollowingCount || 0);
-                    const why = mutual > 0 ? `${mutual} amigo${mutual > 1 ? 's' : ''} em comum` : shared > 0 ? `${shared} gênero${shared > 1 ? 's' : ''} em comum` : 'Leitor do MyLibrary';
+                    const why = item.reason ? item.reason : mutual > 0 ? `${mutual} amigo${mutual > 1 ? 's' : ''} em comum` : shared > 0 ? `${shared} gênero${shared > 1 ? 's' : ''} em comum` : 'Leitor do MyLibrary';
                     return (
                       <Pressable
                         style={styles.readerCard}
