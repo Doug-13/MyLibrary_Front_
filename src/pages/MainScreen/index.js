@@ -877,7 +877,7 @@ export default function MainScreen() {
   );
 
   // ✅ Recommendations
-  const normalizeRecoItems = useCallback((payload) => {
+  const normalizeRecoItems = useCallback((payload, { shuffle = false } = {}) => {
     const raw =
       payload?.recommendations ??
       payload?.items ??
@@ -931,8 +931,17 @@ export default function MainScreen() {
     const pickBuyLink = (it) => it?.price?.buyLink || it?.buyLink || '';
     const pickSaleability = (it) => it?.price?.saleability || it?.saleability || '';
 
-    return items
-      .filter(Boolean)
+    // ✅ Varia a vitrine: sorteia 12 entre os 24 melhores a cada carregamento
+    let pool = items.filter(Boolean);
+    if (shuffle && pool.length > 12) {
+      pool = pool.slice(0, 24);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+    }
+
+    return pool
       .slice(0, 12)
       .map((it, idx) => ({
         id: it?.googleId || it?._id || it?.id || `${idx}-${it?.title || 'reco'}`,
@@ -1003,7 +1012,7 @@ export default function MainScreen() {
         if (!res.ok) throw new Error(`Falha ao carregar indicações (${res.status})`);
 
         const data = await res.json();
-        const normalized = normalizeRecoItems(data);
+        const normalized = normalizeRecoItems(data, { shuffle: true });
 
         setRecoItems(normalized);
         setRecoColdStart(!!data?.profile?.coldStart);
@@ -1522,6 +1531,12 @@ export default function MainScreen() {
   }
 
   const hasBooks = sections.length > 0;
+
+  // ✅ "Populares" sem repetir o que já está em "Indicações" (quando o Google falha,
+  // as indicações caem nos populares e as duas prateleiras ficavam iguais)
+  const bookKey = (b) => `${String(b?.title || '').toLowerCase().trim()}|${String(b?.author || '').toLowerCase().trim()}`;
+  const shownReco = new Set(recoItems.map(bookKey));
+  const communityVisible = communityItems.filter((b) => !shownReco.has(bookKey(b)));
   const isDark = !!theme?.dark || theme?.mode === 'dark';
   const barStyle = isDark ? 'light-content' : 'dark-content';
 
@@ -1765,13 +1780,13 @@ export default function MainScreen() {
             )}
 
             {/* ✅ Populares no MyLibrary */}
-            {showRecoShelf && communityItems.length > 0 && debouncedQuery.length === 0 && (
+            {showRecoShelf && communityVisible.length >= 3 && debouncedQuery.length === 0 && (
               <View style={styles.recoSection}>
                 <View style={styles.recoHeaderRow}>
                   <Text style={styles.sectionTitle}>Populares no MyLibrary</Text>
                 </View>
                 <FlatList
-                  data={communityItems}
+                  data={communityVisible}
                   horizontal
                   nestedScrollEnabled
                   showsHorizontalScrollIndicator={false}
