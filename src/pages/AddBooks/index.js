@@ -45,6 +45,7 @@ import storage from '@react-native-firebase/storage';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { maybeShowInterstitial } from '../../ads/adsManager';
+import { t as tr, getLocale } from '../../i18n';
 
 const ELEV = 2;
 
@@ -232,7 +233,7 @@ const CoverImage = React.memo(({ uri, style, labelColor }) => {
     return (
       <View style={[style, { alignItems: 'center', justifyContent: 'center' }]}>
         <Icon name="image-not-supported" size={34} color={labelColor} />
-        <Text style={{ marginTop: 6, color: labelColor, fontWeight: '900' }}>Capa indisponível</Text>
+        <Text style={{ marginTop: 6, color: labelColor, fontWeight: '900' }}>{tr('Capa indisponível')}</Text>
       </View>
     );
   }
@@ -275,7 +276,7 @@ const sanitizeFileName = (name) =>
 const formatDateBR = (date) => {
   if (!date) return '';
   try {
-    return new Intl.DateTimeFormat('pt-BR').format(date instanceof Date ? date : new Date(date));
+    return new Intl.DateTimeFormat(getLocale()).format(date instanceof Date ? date : new Date(date));
   } catch {
     const d = date instanceof Date ? date : new Date(date);
     const day = String(d.getDate()).padStart(2, '0');
@@ -451,7 +452,7 @@ export default function AddBooks() {
 
   const [notes, setNotes] = useState('');
 
-  const [savingMsg, setSavingMsg] = useState('Salvando…');
+  const [savingMsg, setSavingMsg] = useState(tr('Salvando…'));
   const [isSaving, setIsSaving] = useState(false);
 
   // ✅ trava para não abrir picker 2x
@@ -528,7 +529,7 @@ export default function AddBooks() {
       setValue('readingComment', '');
       setValue('review', '');
 
-      setSavingMsg('Salvando…');
+      setSavingMsg(tr('Salvando…'));
       setIsSaving(false);
       setIsPickingPdf(false);
     });
@@ -578,19 +579,19 @@ export default function AddBooks() {
         storagePath: null,
       });
 
-      setTimeout(() => Alert.alert('PDF selecionado', name), 0);
+      setTimeout(() => Alert.alert(tr('PDF selecionado'), name), 0);
     } catch (err) {
       if (isErrorWithCode(err)) {
         if (err.code === errorCodes.OPERATION_CANCELED) return;
         if (err.code === errorCodes.IN_PROGRESS) {
-          Alert.alert('Atenção', 'A seleção de arquivo já está aberta.');
+          Alert.alert(tr('Atenção'), tr('A seleção de arquivo já está aberta.'));
           return;
         }
       }
       console.error('[AddBooks] pick pdf error:', err);
       Alert.alert(
-        'Erro',
-        'Não foi possível selecionar o PDF. Se estiver em transição de telas, tente novamente após 1 segundo.'
+        tr('Erro'),
+        tr('Não foi possível selecionar o PDF. Se estiver em transição de telas, tente novamente após 1 segundo.')
       );
     } finally {
       setIsPickingPdf(false);
@@ -608,7 +609,7 @@ export default function AddBooks() {
       });
     } catch (e) {
       console.warn('[AddBooks] preview pdf failed:', e?.message || e);
-      Alert.alert('Erro', 'Não foi possível abrir o PDF.');
+      Alert.alert(tr('Erro'), tr('Não foi possível abrir o PDF.'));
     }
   }, [pdfFile]);
 
@@ -651,7 +652,7 @@ export default function AddBooks() {
     Promise.race([
       promise,
       new Promise((_, reject) =>
-        setTimeout(() => reject(new Error('Timeout no upload do PDF (90s).')), ms)
+        setTimeout(() => reject(new Error(tr('Timeout no upload do PDF (90s).'))), ms)
       ),
     ]);
 
@@ -687,8 +688,8 @@ export default function AddBooks() {
         const transferred = snap.bytesTransferred || 0;
         const pct = total > 0 ? Math.round((transferred / total) * 100) : null;
 
-        if (pct != null) setSavingMsg(`Enviando PDF… ${pct}%`);
-        else setSavingMsg('Enviando PDF…');
+        if (pct != null) setSavingMsg(tr('Enviando PDF… {{pct}}%', { pct }));
+        else setSavingMsg(tr('Enviando PDF…'));
       });
 
       try {
@@ -709,17 +710,17 @@ export default function AddBooks() {
   const handleSaveChanges = useCallback(async () => {
     try {
       if (!bookDetails?.volumeInfo) {
-        Alert.alert('Atenção', 'Não foi possível carregar os dados do livro pela API.');
+        Alert.alert(tr('Atenção'), tr('Não foi possível carregar os dados do livro pela API.'));
         return;
       }
 
       if (bookFormat === 'pdf' && !pdfFile?.localUri && !pdfFile?.uri) {
-        Alert.alert('Atenção', 'Selecione um arquivo PDF para continuar.');
+        Alert.alert(tr('Atenção'), tr('Selecione um arquivo PDF para continuar.'));
         return;
       }
 
       setIsSaving(true);
-      setSavingMsg('Salvando…');
+      setSavingMsg(tr('Salvando…'));
 
       const normStatusForApi = (ui) => {
         switch (ui) {
@@ -736,18 +737,18 @@ export default function AddBooks() {
       const pageCountFromApi = digitsToInt(bookDetails?.volumeInfo?.pageCount || 0);
 
       if ((statusUi === 'Lendo' || statusUi === 'Lido') && pageCountFromApi > 0 && currentPageNum > pageCountFromApi) {
-        Alert.alert('Atenção', 'A página atual não pode ser maior que o total de páginas do livro.');
+        Alert.alert(tr('Atenção'), tr('A página atual não pode ser maior que o total de páginas do livro.'));
         return;
       }
 
       if (statusUi === 'Lido' && pageCountFromApi > 0 && currentPageNum === 0) {
-        Alert.alert('Atenção', 'Informe a página final do livro.');
+        Alert.alert(tr('Atenção'), tr('Informe a página final do livro.'));
         return;
       }
 
       let pdfPayload = null;
       if (bookFormat === 'pdf') {
-        setSavingMsg('Enviando PDF…');
+        setSavingMsg(tr('Enviando PDF…'));
 
         if (!pdfFile?.localUri && !pdfFile?.uri) {
           throw new Error('PDF sem URI/localUri');
@@ -763,7 +764,7 @@ export default function AddBooks() {
         };
       }
 
-      setSavingMsg('Salvando…');
+      setSavingMsg(tr('Salvando…'));
 
       const vi = bookDetails?.volumeInfo || {};
       const title = String(vi.title || '').trim();
@@ -879,8 +880,8 @@ export default function AddBooks() {
       });
 
       if (!res.ok) {
-        const msg = await res.text().catch(() => 'Erro ao cadastrar o livro');
-        throw new Error(msg || 'Erro ao cadastrar o livro');
+        const msg = await res.text().catch(() => tr('Erro ao cadastrar o livro'));
+        throw new Error(msg || tr('Erro ao cadastrar o livro'));
       }
 
       const created = await res.json();
@@ -901,14 +902,14 @@ export default function AddBooks() {
 
       // Pausa natural: intersticial (respeita limites de frequência em adsManager)
       await maybeShowInterstitial('add_book_saved');
-      Alert.alert('Sucesso', 'Livro cadastrado com sucesso!');
+      Alert.alert(tr('Sucesso'), tr('Livro cadastrado com sucesso!'));
       navigation.navigate('HomeTabs', { screen: 'HomeMainScreen', params: { newBookAdded: true } });
     } catch (e) {
       console.error(e);
-      Alert.alert('Erro', 'Não foi possível cadastrar o livro.');
+      Alert.alert(tr('Erro'), tr('Não foi possível cadastrar o livro.'));
     } finally {
       setIsSaving(false);
-      setSavingMsg('Salvando…');
+      setSavingMsg(tr('Salvando…'));
     }
   }, [
     bookDetails,
@@ -941,9 +942,9 @@ export default function AddBooks() {
   useFocusEffect(
     useCallback(() => {
       const onBackPress = () => {
-        Alert.alert('Voltar', 'Deseja salvar as alterações antes de sair?', [
-          { text: 'Não', style: 'cancel', onPress: () => navigation.goBack() },
-          { text: 'Sim', onPress: handleSubmit(handleSaveChanges) },
+        Alert.alert(tr('Voltar'), tr('Deseja salvar as alterações antes de sair?'), [
+          { text: tr('Não'), style: 'cancel', onPress: () => navigation.goBack() },
+          { text: tr('Sim'), onPress: handleSubmit(handleSaveChanges) },
         ]);
         return true;
       };
@@ -1068,7 +1069,7 @@ export default function AddBooks() {
           if (!res.ok) {
             setShelves([]);
             setSelectedShelf('');
-            setShelvesError(`Erro ao carregar prateleiras (${res.status})`);
+            setShelvesError(tr('Erro ao carregar prateleiras ({{status}})', { status: res.status }));
             return;
           }
 
@@ -1101,7 +1102,7 @@ export default function AddBooks() {
           if (!isActive) return;
           setShelves([]);
           setSelectedShelf('');
-          setShelvesError('Falha ao carregar prateleiras');
+          setShelvesError(tr('Falha ao carregar prateleiras'));
         } finally {
           if (isActive) setShelvesLoading(false);
         }
@@ -1129,7 +1130,7 @@ export default function AddBooks() {
   const handleCreateShelfAndSelect = () => {
     const name = newShelfName.trim();
     if (!name) {
-      Alert.alert('Atenção', 'Digite o nome da prateleira.');
+      Alert.alert(tr('Atenção'), tr('Digite o nome da prateleira.'));
       return;
     }
 
@@ -1143,7 +1144,7 @@ export default function AddBooks() {
     setSelectedShelf(name);
     setValue('shelf', name);
     setShelfMode('select');
-    Alert.alert('Pronto!', `Prateleira "${name}" selecionada.`);
+    Alert.alert(tr('Pronto!'), tr('Prateleira "{{name}}" selecionada.', { name }));
   };
 
   const TypeChip = ({ label }) => {
@@ -1168,7 +1169,7 @@ export default function AddBooks() {
           style={styles.pillIcon}
         />
         <Text style={[styles.pillTxt, active && styles.pillTxtSelected]} numberOfLines={1}>
-          {label}
+          {tr(label)}
         </Text>
       </TouchableOpacity>
     );
@@ -1183,7 +1184,7 @@ export default function AddBooks() {
         </TouchableOpacity>
 
         <Text style={styles.appbarTitle} numberOfLines={1} ellipsizeMode="tail">
-          Adicionar Livro
+          {tr('Adicionar Livro')}
         </Text>
 
         <TouchableOpacity
@@ -1212,18 +1213,18 @@ export default function AddBooks() {
             {loadingDetails ? (
               <View style={[styles.cover, styles.coverEmpty]}>
                 <ActivityIndicator size="large" color={styles.secondary.color} />
-                <Text style={[styles.smallMuted, { marginTop: 10 }]}>Carregando dados da API…</Text>
+                <Text style={[styles.smallMuted, { marginTop: 10 }]}>{tr('Carregando dados da API…')}</Text>
               </View>
             ) : (
               <CoverImage uri={image} style={styles.cover} labelColor={styles.label.color} />
             )}
 
             <Text style={styles.title} numberOfLines={2}>
-              {title || 'Título indisponível na API'}
+              {title || tr('Título indisponível na API')}
             </Text>
 
             <Text style={styles.subtitle} numberOfLines={1}>
-              {authors || 'Autor indisponível na API'}
+              {authors || tr('Autor indisponível na API')}
             </Text>
 
             <View style={styles.metaRow}>
@@ -1246,7 +1247,7 @@ export default function AddBooks() {
               <View style={styles.metaChip}>
                 <Icon name="menu-book" size={14} color={styles.text.color} />
                 <Text style={styles.metaChipTxt}>
-                  {pageCount > 0 ? `${pageCount} págs` : 'Páginas: não informado'}
+                  {pageCount > 0 ? tr('{{count}} págs', { count: pageCount }) : tr('Páginas: não informado')}
                 </Text>
               </View>
 
@@ -1264,13 +1265,13 @@ export default function AddBooks() {
                 <Text style={styles.metaChipTxt}>
                   {apiAverageRating != null
                     ? `${apiAverageRating.toFixed(1)}${apiRatingsCount > 0 ? ` (${apiRatingsCount})` : ''}`
-                    : 'Sem nota (API)'}
+                    : tr('Sem nota (API)')}
                 </Text>
               </View>
             </View>
 
             <Text style={styles.smallMuted} numberOfLines={2}>
-              Categorias (API): {categories?.length ? categories.join(', ') : 'não informado'}
+              {tr('Categorias (API):')} {categories?.length ? categories.join(', ') : tr('não informado')}
             </Text>
 
             {description ? (
@@ -1278,7 +1279,7 @@ export default function AddBooks() {
                 {description}
               </Text>
             ) : (
-              <Text style={styles.desc}>Descrição não informada pela API.</Text>
+              <Text style={styles.desc}>{tr('Descrição não informada pela API.')}</Text>
             )}
           </View>
 
@@ -1288,12 +1289,12 @@ export default function AddBooks() {
           {/* ✅ Observações / Comentários */}
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Observações</Text>
+              <Text style={styles.sectionTitle}>{tr('Observações')}</Text>
               <TouchableOpacity
                 onPress={() =>
                   Alert.alert(
-                    'Observações',
-                    'Anote suas impressões, trechos, comentários ou lembretes sobre este livro.'
+                    tr('Observações'),
+                    tr('Anote suas impressões, trechos, comentários ou lembretes sobre este livro.')
                   )
                 }
               >
@@ -1301,7 +1302,7 @@ export default function AddBooks() {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.smallMuted}>Comentários pessoais (não precisam ser públicos).</Text>
+            <Text style={styles.smallMuted}>{tr('Comentários pessoais (não precisam ser públicos).')}</Text>
 
             <Controller
               control={control}
@@ -1309,7 +1310,7 @@ export default function AddBooks() {
               render={({ field: { onChange, value } }) => (
                 <TextInput
                   style={[styles.input, styles.textArea]}
-                  placeholder="Escreva aqui suas observações…"
+                  placeholder={tr('Escreva aqui suas observações…')}
                   placeholderTextColor={styles.label.color}
                   value={value ?? notes}
                   onChangeText={(txt) => {
@@ -1331,12 +1332,12 @@ export default function AddBooks() {
           {/* ✅ Formato: Físico | PDF */}
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Formato do livro</Text>
+              <Text style={styles.sectionTitle}>{tr('Formato do livro')}</Text>
               <TouchableOpacity
                 onPress={() =>
                   Alert.alert(
-                    'Formato',
-                    'Escolha "PDF" para anexar um arquivo e ler no app. Em "Físico", você registra o livro normalmente.'
+                    tr('Formato'),
+                    tr('Escolha "PDF" para anexar um arquivo e ler no app. Em "Físico", você registra o livro normalmente.')
                   )
                 }
               >
@@ -1356,7 +1357,7 @@ export default function AddBooks() {
                   size={18}
                   color={bookFormat === 'physical' ? styles.text.color : styles.textSecondary.color}
                 />
-                <Text style={[styles.segTxt, bookFormat === 'physical' && styles.segTxtActive]}>Físico</Text>
+                <Text style={[styles.segTxt, bookFormat === 'physical' && styles.segTxtActive]}>{tr('Físico')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1375,7 +1376,7 @@ export default function AddBooks() {
             </View>
 
             <Text style={styles.smallMuted}>
-              {bookFormat === 'pdf' ? 'Você poderá anexar um PDF para leitura.' : 'Registro do livro físico (sem arquivo).'}
+              {bookFormat === 'pdf' ? tr('Você poderá anexar um PDF para leitura.') : tr('Registro do livro físico (sem arquivo).')}
             </Text>
           </View>
 
@@ -1383,12 +1384,12 @@ export default function AddBooks() {
           {bookFormat === 'pdf' && (
             <View style={styles.card}>
               <View style={styles.rowBetween}>
-                <Text style={styles.sectionTitle}>Arquivo PDF</Text>
+                <Text style={styles.sectionTitle}>{tr('Arquivo PDF')}</Text>
                 <TouchableOpacity
                   onPress={() =>
                     Alert.alert(
                       'PDF',
-                      'Selecione um PDF do seu dispositivo. Ele será enviado para o Storage e o link ficará salvo no livro.'
+                      tr('Selecione um PDF do seu dispositivo. Ele será enviado para o Storage e o link ficará salvo no livro.')
                     )
                   }
                 >
@@ -1398,7 +1399,7 @@ export default function AddBooks() {
 
               {!pdfFile?.name ? (
                 <>
-                  <Text style={styles.smallMuted}>Nenhum PDF selecionado.</Text>
+                  <Text style={styles.smallMuted}>{tr('Nenhum PDF selecionado.')}</Text>
 
                   <TouchableOpacity
                     style={[styles.btn, styles.secondaryBtn]}
@@ -1412,7 +1413,7 @@ export default function AddBooks() {
                       <>
                         <Icon name="attach-file" size={18} color={styles.text.color} />
                         <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>
-                          Selecionar PDF
+                          {tr('Selecionar PDF')}
                         </Text>
                       </>
                     )}
@@ -1438,7 +1439,7 @@ export default function AddBooks() {
                       disabled={isPickingPdf || isSaving}
                     >
                       <Icon name="swap-horiz" size={18} color={styles.text.color} />
-                      <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>Trocar PDF</Text>
+                      <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>{tr('Trocar PDF')}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -1448,7 +1449,7 @@ export default function AddBooks() {
                       disabled={isPickingPdf}
                     >
                       <Icon name="visibility" size={18} color={styles.text.color} />
-                      <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>Pré-visualizar</Text>
+                      <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>{tr('Pré-visualizar')}</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -1457,7 +1458,7 @@ export default function AddBooks() {
                       activeOpacity={0.85}
                       disabled={isPickingPdf || isSaving}
                     >
-                      <Text style={[styles.btnTxt, { color: '#DC3545' }]}>Remover PDF</Text>
+                      <Text style={[styles.btnTxt, { color: '#DC3545' }]}>{tr('Remover PDF')}</Text>
                     </TouchableOpacity>
                   </View>
                 </>
@@ -1468,13 +1469,13 @@ export default function AddBooks() {
           {/* Tipo do livro */}
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Gênero do livro</Text>
-              <TouchableOpacity onPress={() => Alert.alert('Tipo do livro', 'Você pode ajustar manualmente.')}>
+              <Text style={styles.sectionTitle}>{tr('Gênero do livro')}</Text>
+              <TouchableOpacity onPress={() => Alert.alert(tr('Tipo do livro'), tr('Você pode ajustar manualmente.'))}>
                 <Icon name="help-outline" size={20} color={styles.textSecondary.color} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.smallMuted}>Toque para selecionar</Text>
+            <Text style={styles.smallMuted}>{tr('Toque para selecionar')}</Text>
 
             <View style={styles.pillsWrap}>
               {BOOK_TYPES.map((t) => (
@@ -1485,7 +1486,7 @@ export default function AddBooks() {
             {isOtherType && (
               <TextInput
                 style={[styles.input, { marginTop: 10 }]}
-                placeholder="Digite o tipo (ex.: Distopia)"
+                placeholder={tr('Digite o tipo (ex.: Distopia)')}
                 value={customType}
                 onChangeText={(txt) => {
                   setCustomType(txt);
@@ -1499,13 +1500,13 @@ export default function AddBooks() {
           {/* Prateleira */}
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <Text style={styles.sectionTitle}>Prateleira</Text>
-              <TouchableOpacity onPress={() => Alert.alert('Prateleira', 'Organize como quiser (Favoritos, 2025, etc).')}>
+              <Text style={styles.sectionTitle}>{tr('Prateleira')}</Text>
+              <TouchableOpacity onPress={() => Alert.alert(tr('Prateleira'), tr('Organize como quiser (Favoritos, 2025, etc).'))}>
                 <Icon name="help-outline" size={20} color={styles.textSecondary.color} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.smallMuted}>Onde este livro vai ficar?</Text>
+            <Text style={styles.smallMuted}>{tr('Onde este livro vai ficar?')}</Text>
 
             <View style={styles.segmented}>
               <TouchableOpacity
@@ -1518,7 +1519,7 @@ export default function AddBooks() {
                   size={18}
                   color={shelfMode === 'select' ? styles.text.color : styles.textSecondary.color}
                 />
-                <Text style={[styles.segTxt, shelfMode === 'select' && styles.segTxtActive]}>Escolher</Text>
+                <Text style={[styles.segTxt, shelfMode === 'select' && styles.segTxtActive]}>{tr('Escolher')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -1531,14 +1532,14 @@ export default function AddBooks() {
                   size={18}
                   color={shelfMode === 'create' ? styles.text.color : styles.textSecondary.color}
                 />
-                <Text style={[styles.segTxt, shelfMode === 'create' && styles.segTxtActive]}>Criar</Text>
+                <Text style={[styles.segTxt, shelfMode === 'create' && styles.segTxtActive]}>{tr('Criar')}</Text>
               </TouchableOpacity>
             </View>
 
             {shelvesLoading && (
               <View style={{ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <ActivityIndicator color={styles.secondary.color} />
-                <Text style={styles.smallMuted}>Carregando estante/prateleiras…</Text>
+                <Text style={styles.smallMuted}>{tr('Carregando estante/prateleiras…')}</Text>
               </View>
             )}
 
@@ -1546,14 +1547,14 @@ export default function AddBooks() {
 
             {!shelvesLoading && shelfMode === 'select' && shelves.length === 0 && (
               <View style={{ marginTop: 10 }}>
-                <Text style={styles.smallMuted}>Você ainda não tem estantes cadastradas.</Text>
+                <Text style={styles.smallMuted}>{tr('Você ainda não tem estantes cadastradas.')}</Text>
                 <TouchableOpacity
                   style={[styles.btn, styles.secondaryBtn]}
                   onPress={() => setShelfMode('create')}
                   activeOpacity={0.85}
                 >
                   <Icon name="add" size={18} color={styles.text.color} />
-                  <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>Criar estante/prateleira</Text>
+                  <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>{tr('Criar estante/prateleira')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -1570,7 +1571,7 @@ export default function AddBooks() {
                         selectedValue={selectedShelf ?? ''}
                         enabled={!shelvesLoading && shelves.length > 0}
                         mode={Platform.OS === 'android' ? 'dropdown' : undefined}
-                        prompt="Selecione uma estante/prateleira"
+                        prompt={tr('Selecione uma estante/prateleira')}
                         onValueChange={(val) => {
                           setSelectedShelf(val);
                           onChange(val);
@@ -1578,7 +1579,7 @@ export default function AddBooks() {
                         style={styles.pickerStyle}
                         dropdownIconColor={styles.text.color}
                       >
-                        <Picker.Item label="Selecione uma estante/prateleira" value="" />
+                        <Picker.Item label={tr('Selecione uma estante/prateleira')} value="" />
                         {shelves.map((s) => (
                           <Picker.Item key={s} label={s} value={s} />
                         ))}
@@ -1588,7 +1589,7 @@ export default function AddBooks() {
                     <View style={{ marginTop: 10 }}>
                       <TextInput
                         style={styles.input}
-                        placeholder="Nome da nova estante/prateleira (ex.: Favoritos)"
+                        placeholder={tr('Nome da nova estante/prateleira (ex.: Favoritos)')}
                         value={newShelfName}
                         onChangeText={(txt) => {
                           setNewShelfName(txt);
@@ -1604,7 +1605,7 @@ export default function AddBooks() {
                       >
                         <Icon name="add" size={18} color={styles.text.color} />
                         <Text style={[styles.btnTxt, { marginLeft: 8, color: styles.text.color }]}>
-                          Criar e selecionar
+                          {tr('Criar e selecionar')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -1619,9 +1620,9 @@ export default function AddBooks() {
 
           {/* Opções */}
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Opções</Text>
+            <Text style={styles.sectionTitle}>{tr('Opções')}</Text>
 
-            <Text style={styles.labelText}>Deixar visível?</Text>
+            <Text style={styles.labelText}>{tr('Deixar visível?')}</Text>
             <View style={styles.radioRow}>
               <RadioButton
                 value="public"
@@ -1630,7 +1631,7 @@ export default function AddBooks() {
                 color={styles.primary.color}
                 uncheckedColor={styles.label.color}
               />
-              <Text style={styles.radioTxt}>Público</Text>
+              <Text style={styles.radioTxt}>{tr('Público')}</Text>
 
               <View style={{ width: 18 }} />
               <RadioButton
@@ -1640,10 +1641,10 @@ export default function AddBooks() {
                 color={styles.primary.color}
                 uncheckedColor={styles.label.color}
               />
-              <Text style={styles.radioTxt}>Privado</Text>
+              <Text style={styles.radioTxt}>{tr('Privado')}</Text>
             </View>
 
-            <Text style={[styles.labelText, { marginTop: 10 }]}>Notificar amigos?</Text>
+            <Text style={[styles.labelText, { marginTop: 10 }]}>{tr('Notificar amigos?')}</Text>
             <View style={styles.radioRow}>
               <RadioButton
                 value="yes"
@@ -1652,7 +1653,7 @@ export default function AddBooks() {
                 color={styles.primary.color}
                 uncheckedColor={styles.label.color}
               />
-              <Text style={styles.radioTxt}>Sim</Text>
+              <Text style={styles.radioTxt}>{tr(tr('Sim'))}</Text>
 
               <View style={{ width: 18 }} />
               <RadioButton
@@ -1662,13 +1663,13 @@ export default function AddBooks() {
                 color={styles.primary.color}
                 uncheckedColor={styles.label.color}
               />
-              <Text style={styles.radioTxt}>Não</Text>
+              <Text style={styles.radioTxt}>{tr(tr('Não'))}</Text>
             </View>
           </View>
 
           {/* Leitura + Avaliação */}
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Leitura</Text>
+            <Text style={styles.sectionTitle}>{tr('Leitura')}</Text>
 
             <RadioButton.Group
               onValueChange={(val) => {
@@ -1699,7 +1700,7 @@ export default function AddBooks() {
                 {['Lido', 'Lendo', 'Não lido'].map((opt) => (
                   <View key={opt} style={styles.radioItem}>
                     <RadioButton value={opt} color={styles.primary.color} uncheckedColor={styles.label.color} />
-                    <Text style={styles.radioTxt}>{opt}</Text>
+                    <Text style={styles.radioTxt}>{tr(opt)}</Text>
                   </View>
                 ))}
               </View>
@@ -1707,7 +1708,7 @@ export default function AddBooks() {
 
             {statusUi === 'Lendo' && (
               <>
-                <Text style={styles.fieldLabel}>Data de início da leitura</Text>
+                <Text style={styles.fieldLabel}>{tr('Data de início da leitura')}</Text>
                 <TouchableOpacity
                   style={styles.inputFake}
                   onPress={openStartDatePicker}
@@ -1720,7 +1721,7 @@ export default function AddBooks() {
                       !readingStartDate && { color: styles.label.color },
                     ]}
                   >
-                    {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar data'}
+                    {readingStartDate ? formatDateBR(readingStartDate) : tr('Selecionar data')}
                   </Text>
                 </TouchableOpacity>
               </>
@@ -1729,7 +1730,7 @@ export default function AddBooks() {
             {statusUi === 'Lido' && (
               <View style={styles.dateRow}>
                 <View style={styles.dateCol}>
-                  <Text style={styles.fieldLabel}>Data de início</Text>
+                  <Text style={styles.fieldLabel}>{tr('Data de início')}</Text>
                   <TouchableOpacity
                     style={styles.inputFake}
                     onPress={openStartDatePicker}
@@ -1742,13 +1743,13 @@ export default function AddBooks() {
                         !readingStartDate && { color: styles.label.color },
                       ]}
                     >
-                      {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar'}
+                      {readingStartDate ? formatDateBR(readingStartDate) : tr('Selecionar')}
                     </Text>
                   </TouchableOpacity>
                 </View>
 
                 <View style={styles.dateCol}>
-                  <Text style={styles.fieldLabel}>Data de conclusão</Text>
+                  <Text style={styles.fieldLabel}>{tr('Data de conclusão')}</Text>
                   <TouchableOpacity
                     style={styles.inputFake}
                     onPress={openEndDatePicker}
@@ -1761,7 +1762,7 @@ export default function AddBooks() {
                         !readingEndDate && { color: styles.label.color },
                       ]}
                     >
-                      {readingEndDate ? formatDateBR(readingEndDate) : 'Selecionar'}
+                      {readingEndDate ? formatDateBR(readingEndDate) : tr('Selecionar')}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1771,25 +1772,25 @@ export default function AddBooks() {
             {(statusUi === 'Lendo' || statusUi === 'Lido') && (
               <>
                 <Text style={styles.fieldLabel}>
-                  {statusUi === 'Lido' ? 'Páginas lidas / página final' : 'Página atual'}
+                  {statusUi === 'Lido' ? tr('Páginas lidas / página final') : tr('Página atual')}
                 </Text>
                 <TextInput
                   style={styles.input}
-                  placeholder={statusUi === 'Lido' ? 'Ex.: 320' : 'Ex.: 120'}
+                  placeholder={statusUi === 'Lido' ? tr('Ex.: 320') : tr('Ex.: 120')}
                   keyboardType="numeric"
                   value={currentPage}
                   onChangeText={setCurrentPage}
                   placeholderTextColor={styles.label.color}
                 />
 
-                <Text style={styles.fieldLabel}>Comentários sobre a leitura</Text>
+                <Text style={styles.fieldLabel}>{tr('Comentários sobre a leitura')}</Text>
                 <Controller
                   control={control}
                   name="readingComment"
                   render={({ field: { onChange, value } }) => (
                     <TextInput
                       style={[styles.input, styles.textArea]}
-                      placeholder="Escreva comentários, impressões ou observações"
+                      placeholder={tr('Escreva comentários, impressões ou observações')}
                       value={value ?? readingComment}
                       onChangeText={(txt) => {
                         setReadingComment(txt);
@@ -1806,14 +1807,14 @@ export default function AddBooks() {
 
             {statusUi === 'Lido' && (
               <>
-                <Text style={styles.fieldLabel}>Resenha</Text>
+                <Text style={styles.fieldLabel}>{tr('Resenha')}</Text>
                 <Controller
                   control={control}
                   name="review"
                   render={({ field: { onChange, value } }) => (
                     <TextInput
                       style={[styles.input, styles.textArea]}
-                      placeholder="Escreva sua opinião sobre o livro"
+                      placeholder={tr('Escreva sua opinião sobre o livro')}
                       value={value ?? review}
                       onChangeText={(txt) => {
                         setReview(txt);
@@ -1828,15 +1829,15 @@ export default function AddBooks() {
               </>
             )}
 
-            <Text style={[styles.labelText, { marginTop: 10 }]}>Avaliação</Text>
+            <Text style={[styles.labelText, { marginTop: 10 }]}>{tr('Avaliação')}</Text>
 
             {apiAverageRating != null ? (
               <Text style={styles.smallMuted}>
-                Avaliação Google: {apiAverageRating.toFixed(1)}
-                {apiRatingsCount > 0 ? ` (${apiRatingsCount} avaliações)` : ''}
+                {tr('Avaliação Google:')} {apiAverageRating.toFixed(1)}
+                {apiRatingsCount > 0 ? tr(' ({{count}} avaliações)', { count: apiRatingsCount }) : ''}
               </Text>
             ) : (
-              <Text style={styles.smallMuted}>Avaliação Google: não informada</Text>
+              <Text style={styles.smallMuted}>{tr('Avaliação Google: não informada')}</Text>
             )}
 
             <View style={styles.stars}>
@@ -1858,7 +1859,7 @@ export default function AddBooks() {
             activeOpacity={0.9}
             disabled={isPickingPdf || isSaving}
           >
-            <Text style={styles.btnTxt}>Adicionar Livro</Text>
+            <Text style={styles.btnTxt}>{tr('Adicionar Livro')}</Text>
           </TouchableOpacity>
 
           <View style={{ height: 24 }} />

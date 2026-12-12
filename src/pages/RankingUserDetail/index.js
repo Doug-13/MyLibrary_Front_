@@ -19,6 +19,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { t, getLocale } from '../../i18n';
 
 const AWARD_COLORS = {
   gold: '#D4AF37',
@@ -110,7 +111,7 @@ function BadgeStatChip({ icon, value, label, color, theme, ui }) {
         {value}
       </Text>
       <Text style={{ marginTop: 2, fontSize: 11, fontWeight: '600', color: theme.textSecondary }}>
-        {label}
+        {t(label)}
       </Text>
     </View>
   );
@@ -120,7 +121,7 @@ function BadgeCard({ badgeItem, theme, ui, onPress }) {
   if (!badgeItem?.badge) return null;
   const rarity = badgeItem.badge.rarity || 'common';
   const rarityConfig = RARITY_CONFIG[rarity] || RARITY_CONFIG.common;
-  const level = badgeItem.level ? `Nível ${badgeItem.level}` : '';
+  const level = badgeItem.level ? t('Nível {{level}}', { level: badgeItem.level }) : '';
 
   return (
     <TouchableOpacity
@@ -197,7 +198,7 @@ function BadgeCard({ badgeItem, theme, ui, onPress }) {
           >
             <Icon name="star" size={10} color={rarityConfig.color} />
             <Text style={{ marginLeft: 4, fontSize: 9, fontWeight: '800', color: rarityConfig.color }}>
-              PRINCIPAL
+              {t('PRINCIPAL')}
             </Text>
           </View>
         ) : (
@@ -221,7 +222,7 @@ function BadgeCard({ badgeItem, theme, ui, onPress }) {
       >
         <IconCommunity name={rarityConfig.icon} size={12} color={rarityConfig.color} />
         <Text style={{ fontSize: 10, fontWeight: '800', color: rarityConfig.color, marginLeft: 4 }}>
-          {rarityConfig.label}
+          {t(rarityConfig.label)}
         </Text>
       </View>
 
@@ -271,7 +272,7 @@ function BadgeCard({ badgeItem, theme, ui, onPress }) {
 
       <View style={{ marginTop: 'auto', paddingTop: 8, borderTopWidth: 1, borderTopColor: ui.badgeDivider }}>
         <Text style={{ fontSize: 10, color: theme.textSecondary, fontWeight: '600' }} numberOfLines={1}>
-          {badgeItem.earnedAt ? new Date(badgeItem.earnedAt).toLocaleDateString('pt-BR') : 'Bloqueado'}
+          {badgeItem.earnedAt ? new Date(badgeItem.earnedAt).toLocaleDateString(getLocale()) : t('Bloqueado')}
         </Text>
       </View>
     </TouchableOpacity>
@@ -359,7 +360,7 @@ function BadgeDetailsModal({ visible, badgeItem, onClose, theme, ui }) {
               >
                 <IconCommunity name={rarityConfig.icon} size={16} color={rarityConfig.color} />
                 <Text style={{ marginLeft: 6, color: rarityConfig.color, fontWeight: '800', fontSize: 12 }}>
-                  {rarityConfig.label}
+                  {t(rarityConfig.label)}
                 </Text>
               </View>
 
@@ -378,7 +379,7 @@ function BadgeDetailsModal({ visible, badgeItem, onClose, theme, ui }) {
                   }}
                 >
                   <Text style={{ fontSize: 13, fontWeight: '800', color: rarityConfig.color }}>
-                    Nível {badgeItem.level}
+                    {t('Nível {{level}}', { level: badgeItem.level })}
                   </Text>
                 </View>
               )}
@@ -409,14 +410,14 @@ function BadgeDetailsModal({ visible, badgeItem, onClose, theme, ui }) {
                   }}
                 >
                   <Text style={{ color: theme.text, fontWeight: '800', fontSize: 12 }}>
-                    Este é o selo principal do perfil
+                    {t('Este é o selo principal do perfil')}
                   </Text>
                 </View>
               )}
 
               {!!badgeItem.earnedAt && (
                 <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
-                  Conquistado em {new Date(badgeItem.earnedAt).toLocaleDateString('pt-BR')}
+                  {t('Conquistado em {{date}}', { date: new Date(badgeItem.earnedAt).toLocaleDateString(getLocale()) })}
                 </Text>
               )}
             </View>
@@ -459,7 +460,7 @@ function BadgesSection({ badges, theme, ui, onOpenProgress }) {
         </View>
 
         <Text style={{ fontSize: 18, fontWeight: '800', color: theme.text, marginBottom: 6 }}>
-          Nenhum selo conquistado
+          {t('Nenhum selo conquistado')}
         </Text>
 
         <Text
@@ -471,7 +472,7 @@ function BadgesSection({ badges, theme, ui, onOpenProgress }) {
             marginBottom: 16,
           }}
         >
-          Continue lendo, interagindo e concluindo desafios para desbloquear novos selos.
+          {t('Continue lendo, interagindo e concluindo desafios para desbloquear novos selos.')}
         </Text>
 
         <TouchableOpacity
@@ -490,7 +491,7 @@ function BadgesSection({ badges, theme, ui, onOpenProgress }) {
         >
           <IconCommunity name="chart-line" size={16} color={AWARD_COLORS.gold} />
           <Text style={{ marginLeft: 8, fontSize: 13, fontWeight: '800', color: AWARD_COLORS.gold }}>
-            Ver progresso dos selos
+            {t('Ver progresso dos selos')}
           </Text>
           <Icon name="chevron-right" size={18} color={AWARD_COLORS.gold} style={{ marginLeft: 4 }} />
         </TouchableOpacity>
@@ -512,7 +513,7 @@ function BadgesSection({ badges, theme, ui, onOpenProgress }) {
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14, gap: 12 }}>
           <Text style={{ flex: 1, fontSize: 15, fontWeight: '800', color: theme.text }}>
-            Resumo das conquistas
+            {t('Resumo das conquistas')}
           </Text>
 
           <TouchableOpacity
@@ -531,7 +532,7 @@ function BadgesSection({ badges, theme, ui, onOpenProgress }) {
           >
             <IconCommunity name="chart-line" size={15} color={AWARD_COLORS.gold} />
             <Text style={{ marginLeft: 6, fontSize: 12, fontWeight: '800', color: AWARD_COLORS.gold }}>
-              Ver progresso
+              {t('Ver progresso')}
             </Text>
             <Icon name="chevron-right" size={16} color={AWARD_COLORS.gold} style={{ marginLeft: 2 }} />
           </TouchableOpacity>
@@ -557,7 +558,7 @@ function BadgesSection({ badges, theme, ui, onOpenProgress }) {
           <BadgeStatChip
             icon="star-four-points"
             value={allBadges.length}
-            label="Total"
+            label={t('Total')}
             color={AWARD_COLORS.gold}
             theme={theme}
             ui={ui}
@@ -596,7 +597,7 @@ function BadgesSection({ badges, theme, ui, onOpenProgress }) {
               </View>
 
               <Text style={{ fontSize: 16, fontWeight: '900', color: theme.text, marginLeft: 10 }}>
-                Selos {config.label}
+                {t('Selos {{rarity}}', { rarity: t(config.label) })}
               </Text>
 
               <View
@@ -742,14 +743,14 @@ export default function RankingUserDetail() {
         onPress={handleBackPress}
         style={styles.iconBtn}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        accessibilityLabel="Voltar"
+        accessibilityLabel={t('Voltar')}
       >
         <Icon name="arrow-back" size={22} color={ui.onPrimary} />
       </TouchableOpacity>
 
       <View style={{ flex: 1, alignItems: 'center' }}>
-        <Text style={styles.topTitle}>Conquistas</Text>
-        <Text style={styles.topSub}>Pontos · Selos</Text>
+        <Text style={styles.topTitle}>{t('Conquistas')}</Text>
+        <Text style={styles.topSub}>{t('Pontos · Selos')}</Text>
       </View>
 
       <View style={styles.iconBtn} />
@@ -777,7 +778,7 @@ export default function RankingUserDetail() {
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['bottom']}>
           {Header}
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={styles.errorText}>Não foi possível carregar os dados.</Text>
+            <Text style={styles.errorText}>{t('Não foi possível carregar os dados.')}</Text>
           </View>
         </SafeAreaView>
       </SafeAreaView>
@@ -900,7 +901,7 @@ export default function RankingUserDetail() {
             <View style={styles.pointsBox}>
               <View>
                 <Text style={styles.pointsValue}>{stats.totalPoints}</Text>
-                <Text style={styles.pointsLabel}>pontos totais</Text>
+                <Text style={styles.pointsLabel}>{t('pontos totais')}</Text>
               </View>
               <View style={styles.pointsCircle}>
                 <Icon name="workspace-premium" size={26} color={AWARD_COLORS.gold} />
@@ -918,7 +919,7 @@ export default function RankingUserDetail() {
                 size={18}
                 color={activeTab === 'points' ? AWARD_COLORS.gold : theme.textSecondary}
               />
-              <Text style={[styles.tabText, activeTab === 'points' && styles.tabTextActive]}>Pontos</Text>
+              <Text style={[styles.tabText, activeTab === 'points' && styles.tabTextActive]}>{t('Pontos')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -931,7 +932,7 @@ export default function RankingUserDetail() {
                 color={activeTab === 'badges' ? AWARD_COLORS.gold : theme.textSecondary}
               />
               <Text style={[styles.tabText, activeTab === 'badges' && styles.tabTextActive]}>
-                Selos ({safeBadges.total || 0})
+                {t('Selos ({{count}})', { count: safeBadges.total || 0 })}
               </Text>
             </TouchableOpacity>
           </View>
@@ -943,7 +944,7 @@ export default function RankingUserDetail() {
                   <View style={styles.sectionIconWrap}>
                     <Icon name="emoji-events" size={18} color={AWARD_COLORS.gold} />
                   </View>
-                  <Text style={styles.sectionTitle}>Como os pontos foram conquistados</Text>
+                  <Text style={styles.sectionTitle}>{t('Como os pontos foram conquistados')}</Text>
                 </View>
 
                 {rows.map((item, index) => (
@@ -953,7 +954,7 @@ export default function RankingUserDetail() {
                         <Icon name={item.icon} size={22} color={item.color} />
                       </View>
                       <View style={styles.rowContent}>
-                        <Text style={styles.rowLabel}>{item.label}</Text>
+                        <Text style={styles.rowLabel}>{t(item.label)}</Text>
                         <View style={styles.rowValueBadge}>
                           <Text style={styles.rowValue}>{item.value}</Text>
                         </View>
@@ -962,7 +963,7 @@ export default function RankingUserDetail() {
 
                     <View style={styles.pointsBadge}>
                       <Text style={styles.rowPoints}>{item.points}</Text>
-                      <Text style={styles.pointsUnit}>pts</Text>
+                      <Text style={styles.pointsUnit}>{t('pts')}</Text>
                     </View>
                   </View>
                 ))}
@@ -973,7 +974,7 @@ export default function RankingUserDetail() {
                   <View style={styles.sectionIconWrap}>
                     <IconCommunity name="medal" size={18} color={AWARD_COLORS.gold} />
                   </View>
-                  <Text style={styles.sectionTitle}>Selos conquistados</Text>
+                  <Text style={styles.sectionTitle}>{t('Selos conquistados')}</Text>
                 </View>
 
                 <BadgesSection

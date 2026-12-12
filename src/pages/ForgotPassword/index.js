@@ -22,6 +22,7 @@ import Feather from 'react-native-vector-icons/Feather';
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t } from '../../i18n';
 
 export default function ForgotPassword() {
   const [userMail, setUserEmail] = useState('');
@@ -35,16 +36,16 @@ export default function ForgotPassword() {
       setLoading(true);
       sendPasswordResetEmail(auth, userMail)
         .then(() => {
-          Alert.alert('E-mail enviado', 'Enviamos instruções de redefinição para o seu e-mail.');
+          Alert.alert(t('E-mail enviado'), t('Enviamos instruções de redefinição para o seu e-mail.'));
           navigation.goBack();
         })
         .catch((error) => {
-          const errorMessage = error?.message || 'Tente novamente.';
-          Alert.alert('Ops', 'Algo não deu certo. ' + errorMessage);
+          const errorMessage = error?.message || t('Tente novamente.');
+          Alert.alert(t('Ops'), t('Algo não deu certo. {{error}}', { error: errorMessage }));
         })
         .finally(() => setLoading(false));
     } else {
-      Alert.alert('Atenção', 'Informe um e-mail válido para redefinir a senha.');
+      Alert.alert(t('Atenção'), t('Informe um e-mail válido para redefinir a senha.'));
     }
   }
 
@@ -72,29 +73,29 @@ export default function ForgotPassword() {
                 style={styles.logo}
                 resizeMode="contain"
                 accessible
-                accessibilityLabel="Logo do aplicativo"
+                accessibilityLabel={t('Logo do aplicativo')}
               />
             </View>
 
-            <Text style={styles.headline}>Redefinir senha</Text>
+            <Text style={styles.headline}>{t('Redefinir senha')}</Text>
             <Text style={styles.subtitle}>
-              Informe seu e-mail para receber as instruções de recuperação da sua conta.
+              {t('Informe seu e-mail para receber as instruções de recuperação da sua conta.')}
             </Text>
 
             <View style={styles.badgesRow}>
               <View style={styles.badge}>
                 <Feather name="mail" size={14} color={COLORS.textPrimary} />
-                <Text style={styles.badgeText}>E-mail</Text>
+                <Text style={styles.badgeText}>{t('E-mail')}</Text>
               </View>
 
               <View style={styles.badge}>
                 <Feather name="shield" size={14} color={COLORS.textPrimary} />
-                <Text style={styles.badgeText}>Seguro</Text>
+                <Text style={styles.badgeText}>{t('Seguro')}</Text>
               </View>
 
               <View style={styles.badge}>
                 <Feather name="key" size={14} color={COLORS.textPrimary} />
-                <Text style={styles.badgeText}>Recuperação</Text>
+                <Text style={styles.badgeText}>{t('Recuperação')}</Text>
               </View>
             </View>
           </View>
@@ -110,15 +111,15 @@ export default function ForgotPassword() {
 
           {/* Card */}
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Recuperar acesso</Text>
+            <Text style={styles.sectionTitle}>{t('Recuperar acesso')}</Text>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>E-mail</Text>
+              <Text style={styles.label}>{t('E-mail')}</Text>
 
               <View style={styles.inputWrapper}>
                 <Feather name="mail" size={18} style={styles.inputIcon} />
                 <TextInput
-                  placeholder="Digite seu e-mail"
+                  placeholder={t('Digite seu e-mail')}
                   placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userMail}
@@ -127,7 +128,7 @@ export default function ForgotPassword() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="done"
-                  accessibilityLabel="Campo de e-mail"
+                  accessibilityLabel={t('Campo de e-mail')}
                 />
               </View>
             </View>
@@ -137,7 +138,7 @@ export default function ForgotPassword() {
               onPress={replacePass}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityLabel="Enviar instruções por e-mail"
+              accessibilityLabel={t('Enviar instruções por e-mail')}
               activeOpacity={0.9}
             >
               {loading ? (
@@ -145,7 +146,7 @@ export default function ForgotPassword() {
               ) : (
                 <>
                   <Feather name="send" size={18} color={COLORS.textPrimary} style={styles.btnIcon} />
-                  <Text style={styles.primaryBtnText}>Enviar instruções</Text>
+                  <Text style={styles.primaryBtnText}>{t('Enviar instruções')}</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -158,14 +159,14 @@ export default function ForgotPassword() {
               activeOpacity={0.85}
             >
               <Feather name="arrow-left" size={15} color={COLORS.secondary} />
-              <Text style={styles.linkText}>Voltar para o login</Text>
+              <Text style={styles.linkText}>{t('Voltar para o login')}</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.footerNoteWrap}>
             <Feather name="info" size={14} color={COLORS.textSecondary} />
             <Text style={styles.footerNote}>
-              Verifique também a caixa de spam ou promoções.
+              {t('Verifique também a caixa de spam ou promoções.')}
             </Text>
           </View>
         </ScrollView>

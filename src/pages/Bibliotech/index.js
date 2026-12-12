@@ -20,6 +20,7 @@ import { APP_VERSION } from '../../config/appConfig.js';
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -47,11 +48,11 @@ export default function AboutScreen() {
 
   const features = useMemo(
     () => [
-      { icon: 'menu-book', text: 'Gerencie sua biblioteca pessoal de livros.' },
-      { icon: 'people-outline', text: 'Explore as bibliotecas dos seus amigos.' },
-      { icon: 'outgoing-mail', text: 'Solicite livros emprestados de outros usuários.' },
-      { icon: 'published-with-changes', text: 'Registre devoluções e acompanhe empréstimos.' },
-      { icon: 'star-border', text: 'Classifique e avalie seus livros favoritos.' },
+      { icon: 'menu-book', text: t('Gerencie sua biblioteca pessoal de livros.') },
+      { icon: 'people-outline', text: t('Explore as bibliotecas dos seus amigos.') },
+      { icon: 'outgoing-mail', text: t('Solicite livros emprestados de outros usuários.') },
+      { icon: 'published-with-changes', text: t('Registre devoluções e acompanhe empréstimos.') },
+      { icon: 'star-border', text: t('Classifique e avalie seus livros favoritos.') },
     ],
     []
   );
@@ -281,17 +282,15 @@ export default function AboutScreen() {
           </View>
 
           <Text style={styles.appName}>Bibliotech</Text>
-          <Text style={styles.appTagline}>Sua biblioteca, do seu jeito.</Text>
+          <Text style={styles.appTagline}>{t('Sua biblioteca, do seu jeito.')}</Text>
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollView} showsVerticalScrollIndicator={false}>
           {/* Apresentação */}
           <View style={styles.card}>
-            <Text style={styles.title}>Bem-vindo ao Bibliotech</Text>
+            <Text style={styles.title}>{t('Bem-vindo ao Bibliotech')}</Text>
             <Text style={styles.paragraph}>
-              O Bibliotech é o seu aplicativo pessoal para gerenciar e compartilhar sua biblioteca de
-              livros. Com ele, você pode organizar seus livros, explorar bibliotecas de amigos e muito
-              mais.
+              {t('O Bibliotech é o seu aplicativo pessoal para gerenciar e compartilhar sua biblioteca de livros. Com ele, você pode organizar seus livros, explorar bibliotecas de amigos e muito mais.')}
             </Text>
           </View>
 
@@ -308,7 +307,7 @@ export default function AboutScreen() {
 
           {/* Funcionalidades */}
           <View style={styles.card}>
-            <Text style={styles.subTitle}>Principais funcionalidades</Text>
+            <Text style={styles.subTitle}>{t('Principais funcionalidades')}</Text>
             <View style={styles.list}>
               {features.map((f, idx) => (
                 <View key={idx} style={styles.listItem}>
@@ -323,16 +322,15 @@ export default function AboutScreen() {
 
           {/* Missão */}
           <View style={styles.card}>
-            <Text style={styles.subTitle}>Nossa missão</Text>
+            <Text style={styles.subTitle}>{t('Nossa missão')}</Text>
             <Text style={styles.paragraph}>
-              Criar uma comunidade de leitores apaixonados, ajudando você a compartilhar histórias e
-              conectar-se com outras pessoas por meio dos livros.
+              {t('Criar uma comunidade de leitores apaixonados, ajudando você a compartilhar histórias e conectar-se com outras pessoas por meio dos livros.')}
             </Text>
           </View>
 
           {/* Contato */}
           <View style={styles.card}>
-            <Text style={styles.subTitle}>Entre em contato</Text>
+            <Text style={styles.subTitle}>{t('Entre em contato')}</Text>
 
             {/* E-mail */}
             <TouchableOpacity style={styles.contactRow} onPress={openMail} activeOpacity={0.85}>
@@ -386,7 +384,7 @@ export default function AboutScreen() {
             </View>
           </View>
 
-          <Text style={styles.version}>Versão {APP_VERSION}</Text>
+          <Text style={styles.version}>{t('Versão {{version}}', { version: APP_VERSION })}</Text>
 
 
         </ScrollView>

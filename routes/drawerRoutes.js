@@ -54,6 +54,7 @@ import ChallengeDetail from '../src/pages/ChallengeDetail';
 import ChallengeInvites from '../src/pages/ChallengeInvites';
 import NewChallengePost from '../src/pages/NewChallengePost';
 import BadgesProgressScreen from '../src/pages/BadgesProgressScreen';
+import { t } from '../src/i18n';
 
 const Drawer = createDrawerNavigator();
 
@@ -70,7 +71,7 @@ export default function DrawerRoutes() {
         sceneContainerStyle: { backgroundColor: '#F8F9FA' },
       }}
     >
-      <Drawer.Screen name="HomeTabs" component={BottomTabsRoutes} options={{ title: 'Início' }} />
+      <Drawer.Screen name="HomeTabs" component={BottomTabsRoutes} options={{ title: t('Início') }} />
 
       <Drawer.Screen name="AddBooks" component={AddBooks} />
       <Drawer.Screen name="SearchBooks" component={SearchBooks} />
@@ -107,27 +108,27 @@ export default function DrawerRoutes() {
       <Drawer.Screen
         name="ChallengesHome"
         component={ChallengesHome}
-        options={{ title: 'Desafios' }}
+        options={{ title: t('Desafios') }}
       />
       <Drawer.Screen
         name="CreateChallenge"
         component={CreateChallenge}
-        options={{ title: 'Criar Desafio' }}
+        options={{ title: t('Criar Desafio') }}
       />
       <Drawer.Screen
         name="ChallengeDetail"
         component={ChallengeDetail}
-        options={{ title: 'Detalhe do Desafio' }}
+        options={{ title: t('Detalhe do Desafio') }}
       />
       <Drawer.Screen
         name="ChallengeInvites"
         component={ChallengeInvites}
-        options={{ title: 'Convites' }}
+        options={{ title: t('Convites') }}
       />
       <Drawer.Screen
         name="NewChallengePost"
         component={NewChallengePost}
-        options={{ title: 'Nova Publicação' }}
+        options={{ title: t('Nova Publicação') }}
       />
 
       <Drawer.Screen name="PdfReader" component={PdfReader} />

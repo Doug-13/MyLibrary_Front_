@@ -17,6 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { t } from '../../i18n';
 
 // ─────────────────────────────────────────────
 // Cores
@@ -183,7 +184,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
 
   const progressLabel =
     item.status === 'completed'
-      ? `Meta máxima atingida${maxTarget ? ` · ${currentValue}/${maxTarget}` : ''}`
+      ? t('Meta máxima atingida') + (maxTarget ? ` · ${currentValue}/${maxTarget}` : '')
       : nextTarget > 0
         ? `${currentValue}/${nextTarget}`
         : `${currentValue}`;
@@ -274,7 +275,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
                   color: rarityVisual.color,
                 }}
               >
-                {rarityVisual.label}
+                {t(rarityVisual.label)}
               </Text>
             </View>
           </View>
@@ -318,7 +319,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
                   color: theme.textSecondary,
                 }}
               >
-                Nível atual: {currentLevel}
+                {t('Nível atual: {{level}}', { level: currentLevel })}
               </Text>
             </View>
 
@@ -346,7 +347,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
                     color: theme.textSecondary,
                   }}
                 >
-                  Próximo: nível {nextLevel}
+                  {t('Próximo: nível {{level}}', { level: nextLevel })}
                 </Text>
               </View>
             ) : null}
@@ -373,7 +374,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
                 color: statusVisual.color,
               }}
             >
-              {statusVisual.label}
+              {t(statusVisual.label)}
             </Text>
           </View>
 
@@ -401,7 +402,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
                   color: theme.text,
                 }}
               >
-                Progresso
+                {t('Progresso')}
               </Text>
 
               <Text
@@ -453,7 +454,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
                     fontWeight: '700',
                   }}
                 >
-                  Faltam {Math.max(nextTarget - currentValue, 0)}
+                  {t('Faltam {{count}}', { count: Math.max(nextTarget - currentValue, 0) })}
                 </Text>
               ) : (
                 <Text
@@ -463,7 +464,7 @@ function BadgeProgressCard({ item, theme, ui, isDark }) {
                     fontWeight: '700',
                   }}
                 >
-                  Objetivo concluído
+                  {t('Objetivo concluído')}
                 </Text>
               )}
             </View>
@@ -600,7 +601,7 @@ export default function BadgesProgressScreen() {
           <Icon name="arrow-back" size={24} color={ui.onPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.topTitle}>Progresso dos Selos</Text>
+        <Text style={styles.topTitle}>{t('Progresso dos Selos')}</Text>
 
         <TouchableOpacity onPress={fetchBadgesProgress} style={styles.iconBtn}>
           <Icon name="refresh" size={22} color={ui.onPrimary} />
@@ -609,16 +610,16 @@ export default function BadgesProgressScreen() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.heroCard}>
-          <Text style={styles.heroTitle}>Acompanhe sua evolução</Text>
+          <Text style={styles.heroTitle}>{t('Acompanhe sua evolução')}</Text>
           <Text style={styles.heroSubtitle}>
-            Veja quanto já conquistou e o que falta para alcançar os próximos níveis dos selos.
+            {t('Veja quanto já conquistou e o que falta para alcançar os próximos níveis dos selos.')}
           </Text>
 
           <View style={styles.summaryGrid}>
             <SummaryCard
-              title="Conquistados"
+              title={t('Conquistados')}
               value={summary?.completed ?? completedCount}
-              subtitle="selos no nível máximo"
+              subtitle={t('selos no nível máximo')}
               icon="check-decagram"
               color="#28A745"
               theme={theme}
@@ -626,9 +627,9 @@ export default function BadgesProgressScreen() {
             />
 
             <SummaryCard
-              title="Em progresso"
+              title={t('Em progresso')}
               value={summary?.inProgress ?? inProgressCount}
-              subtitle="mais próximos de evoluir"
+              subtitle={t('mais próximos de evoluir')}
               icon="chart-line"
               color="#4E8CFF"
               theme={theme}
@@ -636,9 +637,9 @@ export default function BadgesProgressScreen() {
             />
 
             <SummaryCard
-              title="Bloqueados"
+              title={t('Bloqueados')}
               value={summary?.locked ?? lockedCount}
-              subtitle="ainda sem avanço"
+              subtitle={t('ainda sem avanço')}
               icon="lock-outline"
               color="#B2BEC3"
               theme={theme}
@@ -646,9 +647,9 @@ export default function BadgesProgressScreen() {
             />
 
             <SummaryCard
-              title="Total"
+              title={t('Total')}
               value={summary?.total ?? sortedBadges.length}
-              subtitle="selos no catálogo"
+              subtitle={t('selos no catálogo')}
               icon="medal-outline"
               color="#C9A227"
               theme={theme}
@@ -663,7 +664,7 @@ export default function BadgesProgressScreen() {
             onPress={() => setFilter('closest')}
           >
             <Text style={[styles.filterChipText, filter === 'closest' && styles.filterChipTextActive]}>
-              Mais próximos
+              {t('Mais próximos')}
             </Text>
           </TouchableOpacity>
 
@@ -672,7 +673,7 @@ export default function BadgesProgressScreen() {
             onPress={() => setFilter('rarity')}
           >
             <Text style={[styles.filterChipText, filter === 'rarity' && styles.filterChipTextActive]}>
-              Raridade
+              {t('Raridade')}
             </Text>
           </TouchableOpacity>
 
@@ -681,7 +682,7 @@ export default function BadgesProgressScreen() {
             onPress={() => setFilter('category')}
           >
             <Text style={[styles.filterChipText, filter === 'category' && styles.filterChipTextActive]}>
-              Categoria
+              {t('Categoria')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -691,15 +692,15 @@ export default function BadgesProgressScreen() {
             <View style={styles.sectionIconWrap}>
               <IconCommunity name="trophy-award" size={18} color="#C9A227" />
             </View>
-            <Text style={styles.sectionTitle}>Todos os selos</Text>
+            <Text style={styles.sectionTitle}>{t('Todos os selos')}</Text>
           </View>
 
           {sortedBadges.length === 0 ? (
             <View style={styles.emptyBox}>
               <IconCommunity name="medal-outline" size={40} color={theme.textSecondary} />
-              <Text style={styles.emptyTitle}>Nenhum dado de progresso encontrado</Text>
+              <Text style={styles.emptyTitle}>{t('Nenhum dado de progresso encontrado')}</Text>
               <Text style={styles.emptySubtitle}>
-                Verifique se o endpoint de progresso dos selos já está retornando os dados.
+                {t('Verifique se o endpoint de progresso dos selos já está retornando os dados.')}
               </Text>
             </View>
           ) : (

@@ -12,6 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import { ThemeContext } from '../../../../context/ThemeContext.js';
+import { t } from '../../../i18n';
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅
 
 export default function CommunitiesHome() {
@@ -44,22 +45,22 @@ export default function CommunitiesHome() {
   const actions = [
     {
       key: 'explore',
-      title: 'Explorar comunidades',
-      subtitle: 'Descubra grupos literários, clubes de leitura e leitores com gostos parecidos.',
+      title: t('Explorar comunidades'),
+      subtitle: t('Descubra grupos literários, clubes de leitura e leitores com gostos parecidos.'),
       icon: 'explore',
       onPress: () => navigation.navigate('ExploreCommunities'),
     },
     {
       key: 'my',
-      title: 'Minhas comunidades',
-      subtitle: 'Acompanhe os grupos em que você participa ou administra.',
+      title: t('Minhas comunidades'),
+      subtitle: t('Acompanhe os grupos em que você participa ou administra.'),
       icon: 'groups',
       onPress: () => navigation.navigate('MyCommunities'),
     },
     {
       key: 'create',
-      title: 'Criar comunidade',
-      subtitle: 'Monte seu próprio espaço literário com regras, tipo de acesso e descrição.',
+      title: t('Criar comunidade'),
+      subtitle: t('Monte seu próprio espaço literário com regras, tipo de acesso e descrição.'),
       icon: 'add-circle-outline',
       onPress: () => navigation.navigate('CreateCommunity'),
     },
@@ -75,12 +76,12 @@ export default function CommunitiesHome() {
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
-            accessibilityLabel="Voltar"
+            accessibilityLabel={t('Voltar')}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
             <Icon name="arrow-back" size={22} color={onPrimary} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>Comunidades</Text>
+          <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Comunidades')}</Text>
           <View style={styles.iconBtn} />
         </View>
       </View>
@@ -98,19 +99,19 @@ export default function CommunitiesHome() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.heroTitle, { color: ui.heroTextPrimary }]}>
-                Comunidades do Bibliotech
+                {t('Comunidades do Bibliotech')}
               </Text>
               <Text style={[styles.heroSubtitle, { color: ui.heroTextSecondary }]}>
-                Organize clubes de leitura, compartilhe livros, publique posts e conecte leitores com os mesmos interesses.
+                {t('Organize clubes de leitura, compartilhe livros, publique posts e conecte leitores com os mesmos interesses.')}
               </Text>
             </View>
           </View>
 
           <View style={styles.heroStatsRow}>
             {[
-              { value: 'Aberta',  label: 'Entrada imediata' },
-              { value: 'Fechada', label: 'Solicitação' },
-              { value: 'Privada', label: 'Convite' },
+              { value: t('Aberta'),  label: t('Entrada imediata') },
+              { value: t('Fechada'), label: t('Solicitação') },
+              { value: t('Privada'), label: t('Convite') },
             ].map(stat => (
               <View
                 key={stat.value}
@@ -132,9 +133,9 @@ export default function CommunitiesHome() {
 
         {/* Ações principais */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>Ações principais</Text>
+          <Text style={[styles.sectionTitle,    { color: theme.text }]}>{t('Ações principais')}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Escolha como deseja navegar pelo módulo de comunidades
+            {t('Escolha como deseja navegar pelo módulo de comunidades')}
           </Text>
         </View>
 
@@ -160,9 +161,9 @@ export default function CommunitiesHome() {
 
         {/* O que você pode fazer */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>O que você pode fazer</Text>
+          <Text style={[styles.sectionTitle,    { color: theme.text }]}>{t('O que você pode fazer')}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Recursos disponíveis dentro das comunidades
+            {t('Recursos disponíveis dentro das comunidades')}
           </Text>
         </View>
 
@@ -172,20 +173,20 @@ export default function CommunitiesHome() {
               <Icon name="auto-awesome" size={22} color={ui.heroTextPrimary} />
             </View>
             <View style={[styles.featuredBadge, { backgroundColor: ui.whiteSoft }]}>
-              <Text style={[styles.featuredBadgeText, { color: theme.textSecondary }]}>Experiência social</Text>
+              <Text style={[styles.featuredBadgeText, { color: theme.textSecondary }]}>{t('Experiência social')}</Text>
             </View>
           </View>
 
-          <Text style={[styles.featuredTitle,       { color: ui.heroTextPrimary }]}>Viva a leitura em grupo</Text>
+          <Text style={[styles.featuredTitle,       { color: ui.heroTextPrimary }]}>{t('Viva a leitura em grupo')}</Text>
           <Text style={[styles.featuredDescription, { color: ui.heroTextSecondary }]}>
-            Entre em comunidades abertas, solicite participação em grupos fechados e crie seu próprio espaço literário com regras, membros e posts.
+            {t('Entre em comunidades abertas, solicite participação em grupos fechados e crie seu próprio espaço literário com regras, membros e posts.')}
           </Text>
 
           <View style={styles.infoList}>
             {[
-              'Entrar em comunidades abertas ou solicitar acesso',
-              'Compartilhar posts, perguntas, progresso e indicações',
-              'Gerenciar membros e aprovar solicitações pendentes',
+              t('Entrar em comunidades abertas ou solicitar acesso'),
+              t('Compartilhar posts, perguntas, progresso e indicações'),
+              t('Gerenciar membros e aprovar solicitações pendentes'),
             ].map((text, i) => (
               <View key={i} style={styles.infoItem}>
                 <Icon name="check-circle" size={18} color="#28A745" />

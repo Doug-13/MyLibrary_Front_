@@ -61,6 +61,7 @@ import {
 } from 'react-native-google-mobile-ads';
 import { AD_UNITS } from '../../ads/adUnits';
 import { useAdsState, isAdFree } from '../../ads/adsManager';
+import { t as tr, getLocale } from '../../i18n';
 
 // Anúncio nativo só com consentimento resolvido, fora do período premiado e com bloco configurado.
 function useNativeAdsEnabled() {
@@ -158,7 +159,7 @@ const Progress = memo(({ currentPage, pageCount, barColor, trackColor, textColor
         width: '100%',
         backgroundColor: trackColor,
       }}
-      accessibilityLabel={`Progresso de leitura ${Math.round(pct * 100)}%`}
+      accessibilityLabel={tr('Progresso de leitura {{pct}}%', { pct: Math.round(pct * 100) })}
     >
       <View
         style={{
@@ -463,7 +464,7 @@ const NativeAdvancedAd = memo(({ styles, compact = false }) => {
   if (loading) {
     return (
       <View style={[styles.nativeAdCard, compact && styles.nativeAdCardCompact]}>
-        <Text style={styles.nativeAdLoadingText}>Carregando anúncio…</Text>
+        <Text style={styles.nativeAdLoadingText}>{tr('Carregando anúncio…')}</Text>
       </View>
     );
   }
@@ -476,7 +477,7 @@ const NativeAdvancedAd = memo(({ styles, compact = false }) => {
       nativeAd={nativeAd}
       style={[styles.nativeAdCard, compact && styles.nativeAdCardCompact]}
     >
-      <Text style={styles.nativeAdBadge}>Publicidade</Text>
+      <Text style={styles.nativeAdBadge}>{tr('Publicidade')}</Text>
 
       <View style={styles.nativeAdHeader}>
         {nativeAd.icon ? (
@@ -495,7 +496,7 @@ const NativeAdvancedAd = memo(({ styles, compact = false }) => {
               style={styles.nativeAdHeadline}
               numberOfLines={compact ? 1 : 2}
             >
-              {nativeAd.headline || 'Publicidade'}
+              {nativeAd.headline || tr('Publicidade')}
             </Text>
           </NativeAsset>
 
@@ -608,11 +609,11 @@ export default function MainScreen() {
   const [recommendationsError, setRecommendationsError] = useState('');
   const [recoColdStart, setRecoColdStart] = useState(false);
 
-  // ✅ "Populares no MyLibrary" (livros mais adicionados pelos leitores)
+  // ✅ tr('Populares no MyLibrary') (livros mais adicionados pelos leitores)
   const [communityItems, setCommunityItems] = useState([]);
   const lastCommunityFetchRef = useRef(0);
 
-  // ✅ "Leitores com seus gostos" (sugestões de amizade)
+  // ✅ tr('Leitores com seus gostos') (sugestões de amizade)
   const [readerSuggestions, setReaderSuggestions] = useState([]);
   const lastReadersFetchRef = useRef(0);
 
@@ -860,7 +861,7 @@ export default function MainScreen() {
         });
       } catch (e) {
         if (!mounted.current) return;
-        setError('Falha ao carregar os livros. Tente novamente.');
+        setError(tr('Falha ao carregar os livros. Tente novamente.'));
         setAllSections([]);
         setSections([]);
         setHasPrivateBooks(false);
@@ -916,14 +917,14 @@ export default function MainScreen() {
       if (typeof best === 'number' && Number.isFinite(best)) {
         const cc = p?.retailPrice?.currencyCode || p?.listPrice?.currencyCode || 'BRL';
         try {
-          return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: cc }).format(best);
+          return new Intl.NumberFormat(getLocale(), { style: 'currency', currency: cc }).format(best);
         } catch {
           return `${cc} ${best.toFixed(2)}`;
         }
       }
 
-      if (p?.saleability === 'FOR_SALE') return 'À venda';
-      if (p?.saleability === 'FREE') return 'Grátis';
+      if (p?.saleability === 'FOR_SALE') return tr('À venda');
+      if (p?.saleability === 'FREE') return tr('Grátis');
 
       return '';
     };
@@ -937,8 +938,8 @@ export default function MainScreen() {
       .map((it, idx) => ({
         id: it?.googleId || it?._id || it?.id || `${idx}-${it?.title || 'reco'}`,
         googleId: it?.googleId || it?.id || '',
-        title: it?.title || it?.volumeInfo?.title || 'Título',
-        author: pickAuthors(it) || 'Autor desconhecido',
+        title: it?.title || it?.volumeInfo?.title || tr('Título'),
+        author: pickAuthors(it) || tr('Autor desconhecido'),
         coverUrl: toHttps(it?.thumbnail || it?.image_url || it?.volumeInfo?.imageLinks?.thumbnail || ''),
         description: it?.description || it?.volumeInfo?.description || '',
         rating: pickRating(it),
@@ -956,7 +957,7 @@ export default function MainScreen() {
             : [],
         reason: it?.reason || '',
         score: Number(it?.score),
-        badge: it?.source === 'community' && it?.readers ? `👥 ${it.readers} leitores` : '',
+        badge: it?.source === 'community' && it?.readers ? tr('👥 {{count}} leitores', { count: it.readers }) : '',
 
         status: 'reco',
         visibility: 'public',
@@ -1083,10 +1084,10 @@ export default function MainScreen() {
       if (inviteCode) {
         try {
           const out = await redeemInviteCode(userMongoId, inviteCode);
-          const name = String(out?.inviter?.nome_completo || 'seu amigo').split(' ')[0];
-          Alert.alert('Convite aceito! 🤝', `Você e ${name} agora se seguem. +${out?.xp || 25} XP`);
+          const name = String(out?.inviter?.nome_completo || tr('seu amigo')).split(' ')[0];
+          Alert.alert(tr('Convite aceito! 🤝'), tr('Você e {{name}} agora se seguem. +{{xp}} XP', { name, xp: out?.xp || 25 }));
         } catch (e) {
-          Alert.alert('Código de convite', `${e?.message || 'Código inválido.'}\n\nVocê pode tentar de novo em Menu › Convidar amigos.`);
+          Alert.alert(tr('Código de convite'), tr('{{error}}\n\nVocê pode tentar de novo em Menu › Convidar amigos.', { error: e?.message || tr('Código inválido.') }));
         }
       }
       bumpEngagement();
@@ -1284,7 +1285,7 @@ export default function MainScreen() {
     try {
       const payload = {
         title: b.title || 'Título Desconhecido',
-        author: b.author && b.author !== 'Autor desconhecido' ? b.author : 'Autor Desconhecido',
+        author: b.author && b.author !== tr('Autor desconhecido') ? b.author : 'Autor Desconhecido',
         isbn: b.isbn || 'N/A',
         publishedDate: b.publishedDate || 'N/A',
         description: b.description || 'Sem descrição',
@@ -1310,7 +1311,7 @@ export default function MainScreen() {
       if (!res.ok) throw new Error(`POST /books ${res.status}`);
 
       setAddedRecoOk(true);
-      setAddedRecoMsg('Adicionado na prateleira “Quero ler”! 🎉');
+      setAddedRecoMsg(tr('Adicionado na prateleira “Quero ler”! 🎉'));
       track('reco_quero_ler', { origin: b?.badge ? 'community' : 'reco', first_book: allSections.length === 0 ? 1 : 0 });
       if (allSections.length === 0) track('first_book_added', { via: 'quero_ler' });
       bumpEngagement();
@@ -1322,7 +1323,7 @@ export default function MainScreen() {
       fetchBooks({ force: true });
     } catch (e) {
       console.warn('[Reco] quero ler erro:', e?.message || e);
-      setAddedRecoMsg('Não foi possível adicionar agora. Tente de novo.');
+      setAddedRecoMsg(tr('Não foi possível adicionar agora. Tente de novo.'));
     } finally {
       setAddingReco(false);
     }
@@ -1455,7 +1456,7 @@ export default function MainScreen() {
 
       return (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>{item.title}</Text>
+          <Text style={styles.sectionTitle}>{tr(item.title)}</Text>
 
           <FlatList
             key={`${item.title}-${index}-${isGridView}-${showAllBooks}-${showPrivateBooks}-${showLoanedBooks}-${showReadBooks}-${showUnreadBooks}-${debouncedQuery}`}
@@ -1506,7 +1507,7 @@ export default function MainScreen() {
         <Text style={styles.errorText}>{error}</Text>
         <TouchableOpacity style={styles.retryBtn} onPress={() => fetchBooks({ force: true })}>
           <Ionicons name="refresh" size={18} color={onPrimary} />
-          <Text style={styles.retryTxt}>Tentar novamente</Text>
+          <Text style={styles.retryTxt}>{tr('Tentar novamente')}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -1516,7 +1517,7 @@ export default function MainScreen() {
     return (
       <SafeAreaView style={styles.loading} edges={['left', 'right', 'bottom']}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={styles.loadingText}>Carregando sua biblioteca…</Text>
+        <Text style={styles.loadingText}>{tr('Carregando sua biblioteca…')}</Text>
       </SafeAreaView>
     );
   }
@@ -1531,7 +1532,7 @@ export default function MainScreen() {
       : require('../../../assets/noImageAvailable.jpg');
 
   const primaryRecoAction = selectedReco?.buyLink ? onBuyReco : goSearchFromReco;
-  const primaryRecoLabel = selectedReco?.buyLink ? 'Comprar' : 'Buscar';
+  const primaryRecoLabel = selectedReco?.buyLink ? tr('Comprar') : tr('Buscar');
 
   return (
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
@@ -1542,19 +1543,19 @@ export default function MainScreen() {
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={() => navigation.openDrawer()}
-          accessibilityLabel="Abrir menu"
+          accessibilityLabel={tr('Abrir menu')}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <MaterialIcons name="menu" size={26} color={onPrimary} />
         </TouchableOpacity>
 
         <Text style={styles.hello}>
-          Olá, <Text style={{ fontWeight: '800', color: onPrimary }}>{primeiro_nome}</Text>
+          {tr('Olá,')} <Text style={{ fontWeight: '800', color: onPrimary }}>{primeiro_nome}</Text>
         </Text>
 
         <TouchableOpacity
           onPress={() => navigation.navigate('Profile')}
-          accessibilityLabel="Abrir perfil"
+          accessibilityLabel={tr('Abrir perfil')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
           <Image
@@ -1600,10 +1601,10 @@ export default function MainScreen() {
 
             {/* Header + toggle */}
             <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>Minha Biblioteca</Text>
-              <TouchableOpacity style={styles.toggle} onPress={onToggleView} accessibilityLabel="Alternar visualização">
+              <Text style={styles.headerTitle}>{tr('Minha Biblioteca')}</Text>
+              <TouchableOpacity style={styles.toggle} onPress={onToggleView} accessibilityLabel={tr('Alternar visualização')}>
                 <Ionicons name={isGridView ? 'list' : 'grid'} size={18} color={theme.text} />
-                <Text style={styles.toggleTxt}>{isGridView ? 'Lista' : 'Grade'}</Text>
+                <Text style={styles.toggleTxt}>{isGridView ? tr('Lista') : tr('Grade')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -1613,13 +1614,13 @@ export default function MainScreen() {
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Buscar por livro ou prateleira…"
+                placeholder={tr('Buscar por livro ou prateleira…')}
                 placeholderTextColor={theme.label}
                 style={styles.searchInput}
                 returnKeyType="search"
               />
               {searchQuery.length > 0 && (
-                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityLabel="Limpar busca">
+                <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityLabel={tr('Limpar busca')}>
                   <Ionicons name="close-circle" size={18} color={theme.label} />
                 </TouchableOpacity>
               )}
@@ -1634,7 +1635,7 @@ export default function MainScreen() {
                     style={[styles.chip, showAllBooks && styles.chipActive]}
                     accessibilityState={{ selected: showAllBooks }}
                   >
-                    <Text style={[styles.chipTxt, showAllBooks && styles.chipTxtActive]}>Todos</Text>
+                    <Text style={[styles.chipTxt, showAllBooks && styles.chipTxtActive]}>{tr('Todos')}</Text>
                     <View style={[styles.badge, showAllBooks && styles.badgeActive]}>
                       <Text style={styles.badgeTxt}>{counts.total}</Text>
                     </View>
@@ -1646,7 +1647,7 @@ export default function MainScreen() {
                       style={[styles.chip, showLoanedBooks && styles.chipActive]}
                       accessibilityState={{ selected: showLoanedBooks }}
                     >
-                      <Text style={[styles.chipTxt, showLoanedBooks && styles.chipTxtActive]}>Emprestados</Text>
+                      <Text style={[styles.chipTxt, showLoanedBooks && styles.chipTxtActive]}>{tr('Emprestados')}</Text>
                       <View style={[styles.badge, showLoanedBooks && styles.badgeActive]}>
                         <Text style={styles.badgeTxt}>{counts.loan}</Text>
                       </View>
@@ -1659,7 +1660,7 @@ export default function MainScreen() {
                       style={[styles.chip, showReadBooks && styles.chipActive]}
                       accessibilityState={{ selected: showReadBooks }}
                     >
-                      <Text style={[styles.chipTxt, showReadBooks && styles.chipTxtActive]}>Lidos</Text>
+                      <Text style={[styles.chipTxt, showReadBooks && styles.chipTxtActive]}>{tr('Lidos')}</Text>
                       <View style={[styles.badge, showReadBooks && styles.badgeActive]}>
                         <Text style={styles.badgeTxt}>{counts.read}</Text>
                       </View>
@@ -1672,7 +1673,7 @@ export default function MainScreen() {
                       style={[styles.chip, showUnreadBooks && styles.chipActive]}
                       accessibilityState={{ selected: showUnreadBooks }}
                     >
-                      <Text style={[styles.chipTxt, showUnreadBooks && styles.chipTxtActive]}>Não lidos</Text>
+                      <Text style={[styles.chipTxt, showUnreadBooks && styles.chipTxtActive]}>{tr('Não lidos')}</Text>
                       <View style={[styles.badge, showUnreadBooks && styles.badgeActive]}>
                         <Text style={styles.badgeTxt}>{counts.unread}</Text>
                       </View>
@@ -1685,7 +1686,7 @@ export default function MainScreen() {
                       style={[styles.chip, showPrivateBooks && styles.chipActive]}
                       accessibilityState={{ selected: showPrivateBooks }}
                     >
-                      <Text style={[styles.chipTxt, showPrivateBooks && styles.chipTxtActive]}>Privados</Text>
+                      <Text style={[styles.chipTxt, showPrivateBooks && styles.chipTxtActive]}>{tr('Privados')}</Text>
                       <View style={[styles.badge, showPrivateBooks && styles.badgeActive]}>
                         <Text style={styles.badgeTxt}>{counts.priv}</Text>
                       </View>
@@ -1700,12 +1701,12 @@ export default function MainScreen() {
               <View style={styles.recoSection}>
                 <View style={styles.recoHeaderRow}>
                   <Text style={styles.sectionTitle}>
-                    {allSections.length === 0 || recoColdStart ? 'Para começar sua estante' : 'Indicações para você'}
+                    {allSections.length === 0 || recoColdStart ? tr('Para começar sua estante') : tr('Indicações para você')}
                   </Text>
                   <TouchableOpacity
                     style={styles.recoRefreshBtn}
                     onPress={() => refreshRecommendations({ force: true }).catch(() => { })}
-                    accessibilityLabel="Atualizar indicações"
+                    accessibilityLabel={tr('Atualizar indicações')}
                   >
                     <Ionicons name="refresh" size={18} color={theme.text} />
                   </TouchableOpacity>
@@ -1714,13 +1715,13 @@ export default function MainScreen() {
                 {recommendationsLoading && (
                   <View style={styles.recoLoadingRow}>
                     <ActivityIndicator size="small" color={theme.primary} />
-                    <Text style={[styles.recoHint, { color: textMuted }]}>Carregando indicações…</Text>
+                    <Text style={[styles.recoHint, { color: textMuted }]}>{tr('Carregando indicações…')}</Text>
                   </View>
                 )}
 
                 {!recommendationsLoading && recoItems.length === 0 && (
                   <Text style={[styles.recoHint, { color: textMuted }]}>
-                    Sem indicações no momento. Toque em atualizar.
+                    {tr('Sem indicações no momento. Toque em atualizar.')}
                   </Text>
                 )}
 
@@ -1728,7 +1729,7 @@ export default function MainScreen() {
                   <TouchableOpacity style={styles.genreCta} onPress={() => setGenreModalVisible(true)}>
                     <Ionicons name="sparkles" size={16} color={onPrimary} />
                     <Text style={styles.genreCtaTxt}>
-                      {hasFavoriteGenres ? 'Ajustar meus gêneros' : 'Escolher meus gêneros favoritos'}
+                      {hasFavoriteGenres ? tr('Ajustar meus gêneros') : tr('Escolher meus gêneros favoritos')}
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -1768,7 +1769,7 @@ export default function MainScreen() {
             {showRecoShelf && communityItems.length > 0 && debouncedQuery.length === 0 && (
               <View style={styles.recoSection}>
                 <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>Populares no MyLibrary</Text>
+                  <Text style={styles.sectionTitle}>{tr('Populares no MyLibrary')}</Text>
                 </View>
                 <FlatList
                   data={communityItems}
@@ -1797,9 +1798,9 @@ export default function MainScreen() {
             {readerSuggestions.length > 0 && debouncedQuery.length === 0 && (
               <View style={styles.recoSection}>
                 <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>Leitores com seus gostos</Text>
+                  <Text style={styles.sectionTitle}>{tr('Leitores com seus gostos')}</Text>
                   <TouchableOpacity onPress={() => navigation.navigate('SearchFriends')}>
-                    <Text style={[styles.recoHint, { color: theme.text, fontWeight: '800' }]}>Ver mais</Text>
+                    <Text style={[styles.recoHint, { color: theme.text, fontWeight: '800' }]}>{tr('Ver mais')}</Text>
                   </TouchableOpacity>
                 </View>
                 <FlatList
@@ -1812,7 +1813,7 @@ export default function MainScreen() {
                   renderItem={({ item }) => {
                     const shared = Number(item.sharedGenresCount || 0);
                     const mutual = Number(item.mutualFollowingCount || 0);
-                    const why = mutual > 0 ? `${mutual} amigo${mutual > 1 ? 's' : ''} em comum` : shared > 0 ? `${shared} gênero${shared > 1 ? 's' : ''} em comum` : 'Leitor do MyLibrary';
+                    const why = mutual > 0 ? (mutual > 1 ? tr('{{count}} amigos em comum', { count: mutual }) : tr('1 amigo em comum')) : shared > 0 ? (shared > 1 ? tr('{{count}} gêneros em comum', { count: shared }) : tr('1 gênero em comum')) : tr('Leitor do MyLibrary');
                     return (
                       <Pressable
                         style={styles.readerCard}
@@ -1826,13 +1827,13 @@ export default function MainScreen() {
                           style={styles.readerAvatar}
                         />
                         <Text style={styles.readerName} numberOfLines={1}>
-                          {String(item.nome_completo || item.username || 'Leitor').split(' ').slice(0, 2).join(' ')}
+                          {String(item.nome_completo || item.username || tr('Leitor')).split(' ').slice(0, 2).join(' ')}
                         </Text>
                         <Text style={[styles.readerWhy, { color: textMuted }]} numberOfLines={2}>
                           {why}
                         </Text>
                         <View style={styles.readerBtn}>
-                          <Text style={styles.readerBtnTxt}>Ver perfil</Text>
+                          <Text style={styles.readerBtnTxt}>{tr('Ver perfil')}</Text>
                         </View>
                       </Pressable>
                     );
@@ -1845,7 +1846,7 @@ export default function MainScreen() {
             {debouncedQuery.length > 0 && sections.length === 0 && (
               <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
                 <Text style={{ color: textMuted }}>
-                  Nenhum resultado para “{debouncedQuery}”. Tente outro termo.
+                  {tr('Nenhum resultado para “{{query}}”. Tente outro termo.', { query: debouncedQuery })}
                 </Text>
               </View>
             )}
@@ -1858,15 +1859,14 @@ export default function MainScreen() {
                   style={styles.emptyImg}
                   resizeMode="contain"
                 />
-                <Text style={styles.emptyHello}>👋 Olá, {nome_completo}!</Text>
-                <Text style={styles.emptyTitle}>📚 Sua biblioteca está vazia</Text>
+                <Text style={styles.emptyHello}>{tr('👋 Olá, {{name}}!', { name: nome_completo })}</Text>
+                <Text style={styles.emptyTitle}>{tr('📚 Sua biblioteca está vazia')}</Text>
                 <Text style={styles.emptyMsg}>
-                  Toque em um livro das indicações acima e em “Quero ler” para começar, ou use o “+”
-                  para cadastrar um livro que você já tem.
+                  {tr('Toque em um livro das indicações acima e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.')}
                 </Text>
                 <TouchableOpacity onPress={() => navigation.navigate('ImportGoodreads')}>
                   <Text style={[styles.emptyMsg, { fontWeight: '800', color: theme.text }]}>
-                    Já usa o Goodreads? Importe sua estante em 1 minuto ›
+                    {tr('Já usa o Goodreads? Importe sua estante em 1 minuto ›')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1912,10 +1912,10 @@ export default function MainScreen() {
           <View style={styles.recoModalCard}>
             <View style={styles.recoModalHeader}>
               <Text style={styles.recoModalTitle} numberOfLines={2}>
-                {selectedReco?.title || 'Livro'}
+                {selectedReco?.title || tr('Livro')}
               </Text>
 
-              <TouchableOpacity onPress={closeRecoModal} accessibilityLabel="Fechar modal">
+              <TouchableOpacity onPress={closeRecoModal} accessibilityLabel={tr('Fechar modal')}>
                 <Ionicons name="close" size={22} color={theme.text} />
               </TouchableOpacity>
             </View>
@@ -1925,7 +1925,7 @@ export default function MainScreen() {
 
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.recoModalAuthor} numberOfLines={2}>
-                  {selectedReco?.author || 'Autor desconhecido'}
+                  {selectedReco?.author || tr('Autor desconhecido')}
                 </Text>
 
                 <Rating
@@ -1936,7 +1936,7 @@ export default function MainScreen() {
 
                 {!!selectedReco?.publishedDate && (
                   <Text style={[styles.recoMeta, { color: textMuted }]} numberOfLines={1}>
-                    Publicado: {selectedReco.publishedDate}
+                    {tr('Publicado:')} {selectedReco.publishedDate}
                   </Text>
                 )}
 
@@ -1957,18 +1957,18 @@ export default function MainScreen() {
               >
                 {!!selectedReco?.reason && (
                   <>
-                    <Text style={styles.recoSectionLabel}>Por que isso é para você</Text>
+                    <Text style={styles.recoSectionLabel}>{tr('Por que isso é para você')}</Text>
                     <Text style={[styles.recoModalDesc, { color: theme.textSecondary }]}>
                       {selectedReco.reason}
                     </Text>
                   </>
                 )}
 
-                <Text style={styles.recoSectionLabel}>Descrição</Text>
+                <Text style={styles.recoSectionLabel}>{tr('Descrição')}</Text>
                 <Text style={[styles.recoModalDesc, { color: theme.textSecondary }]}>
                   {selectedReco?.description?.trim()
                     ? selectedReco.description
-                    : 'Sem descrição disponível.'}
+                    : tr('Sem descrição disponível.')}
                 </Text>
               </ScrollView>
             </View>
@@ -1984,7 +1984,7 @@ export default function MainScreen() {
                 style={[styles.recoActionBtn, { borderColor: theme.border }]}
                 onPress={closeRecoModal}
               >
-                <Text style={[styles.recoActionTxt, { color: theme.text }]}>Fechar</Text>
+                <Text style={[styles.recoActionTxt, { color: theme.text }]}>{tr('Fechar')}</Text>
               </TouchableOpacity>
 
               {addedRecoOk ? (
@@ -1992,19 +1992,19 @@ export default function MainScreen() {
                   style={[styles.recoActionBtnPrimary, { backgroundColor: theme.primary }]}
                   onPress={closeRecoModal}
                 >
-                  <Text style={[styles.recoActionTxtPrimary, { color: onPrimary }]}>Pronto ✓</Text>
+                  <Text style={[styles.recoActionTxtPrimary, { color: onPrimary }]}>{tr('Pronto ✓')}</Text>
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   style={[styles.recoActionBtnPrimary, { backgroundColor: theme.primary }]}
                   onPress={onAddRecoToLibrary}
                   disabled={addingReco}
-                  accessibilityLabel="Adicionar à minha estante"
+                  accessibilityLabel={tr('Adicionar à minha estante')}
                 >
                   {addingReco ? (
                     <ActivityIndicator color={onPrimary} />
                   ) : (
-                    <Text style={[styles.recoActionTxtPrimary, { color: onPrimary }]}>＋ Quero ler</Text>
+                    <Text style={[styles.recoActionTxtPrimary, { color: onPrimary }]}>{tr('＋ Quero ler')}</Text>
                   )}
                 </TouchableOpacity>
               )}
@@ -2031,7 +2031,7 @@ export default function MainScreen() {
       >
         <View style={styles.modalBackground}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Notificações</Text>
+            <Text style={styles.modalTitle}>{tr('Notificações')}</Text>
             <FlatList
               data={notifications}
               keyExtractor={(_, i) => `n-${i}`}
@@ -2043,7 +2043,7 @@ export default function MainScreen() {
               )}
             />
             <TouchableOpacity style={styles.closeBtn} onPress={() => setNotificationModalVisible(false)}>
-              <Text style={styles.closeTxt}>Fechar</Text>
+              <Text style={styles.closeTxt}>{tr('Fechar')}</Text>
             </TouchableOpacity>
           </View>
         </View>

@@ -3,6 +3,7 @@ import { SafeAreaView, View, Text, StyleSheet, ScrollView, Pressable, Linking, B
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
+import { t } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -81,34 +82,34 @@ export default function HelpCenterScreen() {
       <View style={styles.hero}>
         <View style={styles.heroRow}>
           <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>Central de Ajuda</Text>
+          <Text style={styles.heroTitle}>{t('Central de Ajuda')}</Text>
           <View style={{ width: 26 }} />
         </View>
-        <Text style={styles.heroSubtitle}>Tire dúvidas e fale com a gente</Text>
+        <Text style={styles.heroSubtitle}>{t('Tire dúvidas e fale com a gente')}</Text>
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
         {/* Dúvidas rápidas */}
-        <Section title="Dúvidas rápidas" styles={styles}>
+        <Section title={t('Dúvidas rápidas')} styles={styles}>
           <Card>
             {/* Como adicionar livros */}
             <Row
               icon="search"
-              title="Como adicionar livros"
-              subtitle="Passo a passo para cadastrar pelo ISBN ou manual"
+              title={t('Como adicionar livros')}
+              subtitle={t('Passo a passo para cadastrar pelo ISBN ou manual')}
               expanded={open.addBooks}
               onPress={() => toggle('addBooks')}
             />
             {open.addBooks && (
               <View style={styles.contentBox}>
                 <Text style={styles.p}>
-                  Você pode adicionar livros de três formas:
+                  {t('Você pode adicionar livros de três formas:')}
                 </Text>
-                <Bullet>Busca por ISBN: informe o código e confirme o resultado.</Bullet>
-                <Bullet>Busca por título/autor: escolha na lista de resultados.</Bullet>
-                <Bullet>Cadastro manual: preencha título, autor, editora e status.</Bullet>
+                <Bullet>{t('Busca por ISBN: informe o código e confirme o resultado.')}</Bullet>
+                <Bullet>{t('Busca por título/autor: escolha na lista de resultados.')}</Bullet>
+                <Bullet>{t('Cadastro manual: preencha título, autor, editora e status.')}</Bullet>
                 <Text style={styles.p}>
-                  Dica: utilize a visibilidade da biblioteca em <Text style={styles.bold}>Configurações → Preferências</Text> para controlar quem vê seus livros.
+                  {t('Dica: utilize a visibilidade da biblioteca em')} <Text style={styles.bold}>{t('Configurações → Preferências')}</Text> {t('para controlar quem vê seus livros.')}
                 </Text>
               </View>
             )}
@@ -117,18 +118,18 @@ export default function HelpCenterScreen() {
             {/* Seguir amigos */}
             <Row
               icon="group"
-              title="Seguir amigos"
-              subtitle="Explorar bibliotecas e pedir empréstimos"
+              title={t('Seguir amigos')}
+              subtitle={t('Explorar bibliotecas e pedir empréstimos')}
               expanded={open.followFriends}
               onPress={() => toggle('followFriends')}
             />
             {open.followFriends && (
               <View style={styles.contentBox}>
-                <Bullet>Procure pessoas pelo nome de usuário ou código.</Bullet>
-                <Bullet>Toque em <Text style={styles.bold}>Seguir</Text> para ver a biblioteca deles.</Bullet>
-                <Bullet>Se permitido, solicite empréstimo a partir do card do livro.</Bullet>
+                <Bullet>{t('Procure pessoas pelo nome de usuário ou código.')}</Bullet>
+                <Bullet>{t('Toque em')} <Text style={styles.bold}>{t('Seguir')}</Text> {t('para ver a biblioteca deles.')}</Bullet>
+                <Bullet>{t('Se permitido, solicite empréstimo a partir do card do livro.')}</Bullet>
                 <Text style={styles.p}>
-                  Você será notificado quando houver resposta. Ajuste notificações em <Text style={styles.bold}>Configurações</Text>.
+                  {t('Você será notificado quando houver resposta. Ajuste notificações em')} <Text style={styles.bold}>{t('Configurações')}</Text>.
                 </Text>
               </View>
             )}
@@ -137,18 +138,18 @@ export default function HelpCenterScreen() {
             {/* Backup e sincronização */}
             <Row
               icon="sync"
-              title="Backup e sincronização"
-              subtitle="Mantenha tudo seguro e atualizado"
+              title={t('Backup e sincronização')}
+              subtitle={t('Mantenha tudo seguro e atualizado')}
               expanded={open.backup}
               onPress={() => toggle('backup')}
             />
             {open.backup && (
               <View style={styles.contentBox}>
-                <Bullet>Ative o <Text style={styles.bold}>Backup automático</Text> em Configurações → Dados e sincronização.</Bullet>
-                <Bullet>Quando ativo, alterações ficam salvas na nuvem e restauradas ao reinstalar.</Bullet>
-                <Bullet>Use <Text style={styles.bold}>Economia de dados</Text> se sua rede estiver limitada.</Bullet>
+                <Bullet>{t('Ative o')} <Text style={styles.bold}>{t('Backup automático')}</Text> {t('em Configurações → Dados e sincronização.')}</Bullet>
+                <Bullet>{t('Quando ativo, alterações ficam salvas na nuvem e restauradas ao reinstalar.')}</Bullet>
+                <Bullet>{t('Use')} <Text style={styles.bold}>{t('Economia de dados')}</Text> {t('se sua rede estiver limitada.')}</Bullet>
                 <Text style={styles.note}>
-                  Observação: o primeiro backup pode demorar um pouco dependendo do seu acervo.
+                  {t('Observação: o primeiro backup pode demorar um pouco dependendo do seu acervo.')}
                 </Text>
               </View>
             )}
@@ -157,32 +158,32 @@ export default function HelpCenterScreen() {
             {/* Políticas & segurança */}
             <Row
               icon="policy"
-              title="Políticas & segurança"
-              subtitle="Resumo de privacidade e termos"
+              title={t('Políticas & segurança')}
+              subtitle={t('Resumo de privacidade e termos')}
               expanded={open.policies}
               onPress={() => toggle('policies')}
             />
             {open.policies && (
               <View style={styles.contentBox}>
-                <Text style={styles.h3}>Privacidade</Text>
-                <Bullet>Coletamos dados mínimos para o app funcionar.</Bullet>
-                <Bullet>Não vendemos seus dados.</Bullet>
-                <Bullet>Você controla a visibilidade da sua biblioteca.</Bullet>
+                <Text style={styles.h3}>{t('Privacidade')}</Text>
+                <Bullet>{t('Coletamos dados mínimos para o app funcionar.')}</Bullet>
+                <Bullet>{t('Não vendemos seus dados.')}</Bullet>
+                <Bullet>{t('Você controla a visibilidade da sua biblioteca.')}</Bullet>
 
-                <Text style={styles.h3}>Segurança</Text>
-                <Bullet>Criptografia em trânsito e repouso (quando disponível).</Bullet>
-                <Bullet>Controles de acesso e boas práticas de armazenamento.</Bullet>
+                <Text style={styles.h3}>{t('Segurança')}</Text>
+                <Bullet>{t('Criptografia em trânsito e repouso (quando disponível).')}</Bullet>
+                <Bullet>{t('Controles de acesso e boas práticas de armazenamento.')}</Bullet>
 
-                <Text style={styles.h3}>Termos</Text>
-                <Bullet>Use o app de forma legal e respeitando outras pessoas.</Bullet>
-                <Bullet>Você é responsável pelo conteúdo que publica.</Bullet>
+                <Text style={styles.h3}>{t('Termos')}</Text>
+                <Bullet>{t('Use o app de forma legal e respeitando outras pessoas.')}</Bullet>
+                <Bullet>{t('Você é responsável pelo conteúdo que publica.')}</Bullet>
 
                 <Text style={styles.p}>
-                  Leia na íntegra:
+                  {t('Leia na íntegra:')}
                   {' '}
-                  <Text style={styles.link} onPress={() => openLink('https://example.com/privacy')}>Política de Privacidade</Text>
+                  <Text style={styles.link} onPress={() => openLink('https://example.com/privacy')}>{t('Política de Privacidade')}</Text>
                   {'  •  '}
-                  <Text style={styles.link} onPress={() => openLink('https://example.com/terms')}>Termos de Uso</Text>
+                  <Text style={styles.link} onPress={() => openLink('https://example.com/terms')}>{t('Termos de Uso')}</Text>
                 </Text>
               </View>
             )}
@@ -190,11 +191,11 @@ export default function HelpCenterScreen() {
         </Section>
 
         {/* Contato */}
-        <Section title="Contato" styles={styles}>
+        <Section title={t('Contato')} styles={styles}>
           <Card>
             <InlineRow
               icon="mail-outline"
-              title="E-mail de suporte"
+              title={t('E-mail de suporte')}
               subtitle="contato@mylibrary.app"
             />
             <Divider />
@@ -204,8 +205,8 @@ export default function HelpCenterScreen() {
                   <Icon name="bug-report" size={22} color={theme.textSecondary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.rowTitle}>Reportar um problema</Text>
-                  <Text style={styles.rowSubtitle}>Abra um issue no GitHub</Text>
+                  <Text style={styles.rowTitle}>{t('Reportar um problema')}</Text>
+                  <Text style={styles.rowSubtitle}>{t('Abra um issue no GitHub')}</Text>
                 </View>
                 <View style={styles.trailing}>
                   <Icon name="open-in-new" size={20} color={theme.label} />
@@ -215,7 +216,7 @@ export default function HelpCenterScreen() {
           </Card>
         </Section>
 
-        <Text style={styles.footerText}>Precisa de algo específico? Fale com a gente pelo e-mail.</Text>
+        <Text style={styles.footerText}>{t('Precisa de algo específico? Fale com a gente pelo e-mail.')}</Text>
         <View style={{ height: 12 }} />
       </ScrollView>
     </SafeAreaView>

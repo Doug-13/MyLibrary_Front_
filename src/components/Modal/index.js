@@ -4,6 +4,7 @@ import { AuthContext } from '../../../context/AuthContext';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api'; 
+import { t } from '../../i18n';
 
 const ModalBook = ({ modalVisible, closeModal, selectedBook, user }) => {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -43,12 +44,12 @@ const ModalBook = ({ modalVisible, closeModal, selectedBook, user }) => {
 
       if (response.status === 201) {
         setLoanRequested(true);
-        alert('Solicitação enviada com sucesso!');
+        alert(t('Solicitação enviada com sucesso!'));
       }
     } catch (error) {
       console.error('Erro ao enviar solicitação:', error);
-      const errorMessage = error.response?.data?.message || 'Erro desconhecido. Tente novamente.';
-      alert(`Erro ao enviar solicitação: ${errorMessage}`);
+      const errorMessage = error.response?.data?.message || t('Erro desconhecido. Tente novamente.');
+      alert(t('Erro ao enviar solicitação: {{error}}', { error: errorMessage }));
     } finally {
       setIsRequesting(false);
     }
@@ -75,7 +76,7 @@ const ModalBook = ({ modalVisible, closeModal, selectedBook, user }) => {
               {isExpanded ? description : `${description.substring(0, 200)}...`}
             </Text>
             <Pressable onPress={() => setIsExpanded(!isExpanded)}>
-              <Text style={styles.readMore}>{isExpanded ? 'Ler menos' : 'Ler mais'}</Text>
+              <Text style={styles.readMore}>{isExpanded ? t('Ler menos') : t('Ler mais')}</Text>
             </Pressable>
 
             {isRequesting && <ActivityIndicator size="small" color="#0000ff" />}
@@ -87,7 +88,7 @@ const ModalBook = ({ modalVisible, closeModal, selectedBook, user }) => {
               onPress={!loanRequested && !isRequesting ? handleLoanRequest : null}
             >
               <Text style={styles.actionButtonText}>
-                {loanRequested ? 'Solicitação Enviada!' : 'Me Empresta?'}
+                {loanRequested ? t('Solicitação Enviada!') : t('Me Empresta?')}
               </Text>
             </Pressable>
           </ScrollView>

@@ -22,6 +22,7 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
+import { t as tr } from '../../../i18n';
 
 // ── Tipos de post com identidade visual ───────────────────────────────────────
 const POST_TYPES = [
@@ -173,7 +174,7 @@ const CreateCommunityPost = () => {
   const groupedBooks = useMemo(() => {
     const groups = {};
     books.forEach(book => {
-      const shelfName = book.shelf || book.shelfName || book.section || book.genre || 'Sem prateleira';
+      const shelfName = book.shelf || book.shelfName || book.section || book.genre || tr('Sem prateleira');
       if (!groups[shelfName]) groups[shelfName] = [];
       groups[shelfName].push(book);
     });
@@ -230,23 +231,23 @@ const CreateCommunityPost = () => {
 
   // ── Validação por tipo ──
   const validate = () => {
-    if (!userMongoId) { Alert.alert('Erro', 'Não foi possível identificar o usuário.'); return false; }
+    if (!userMongoId) { Alert.alert(tr('Erro'), tr('Não foi possível identificar o usuário.')); return false; }
     if (type === 'text') {
-      if (!content.trim()) { Alert.alert('Atenção', 'Digite o conteúdo do post.'); return false; }
+      if (!content.trim()) { Alert.alert(tr('Atenção'), tr('Digite o conteúdo do post.')); return false; }
     }
     if (type === 'book') {
-      if (!bookId)          { Alert.alert('Atenção', 'Selecione um livro.'); return false; }
-      if (!content.trim())  { Alert.alert('Atenção', 'Digite o texto do post.'); return false; }
+      if (!bookId)          { Alert.alert(tr('Atenção'), tr('Selecione um livro.')); return false; }
+      if (!content.trim())  { Alert.alert(tr('Atenção'), tr('Digite o texto do post.')); return false; }
     }
     if (type === 'progress') {
-      if (!bookId)                    { Alert.alert('Atenção', 'Selecione um livro.'); return false; }
-      if (!currentPage.trim())        { Alert.alert('Atenção', 'Informe a página atual.'); return false; }
-      if (Number(currentPage) <= 0)   { Alert.alert('Atenção', 'Página atual deve ser maior que zero.'); return false; }
+      if (!bookId)                    { Alert.alert(tr('Atenção'), tr('Selecione um livro.')); return false; }
+      if (!currentPage.trim())        { Alert.alert(tr('Atenção'), tr('Informe a página atual.')); return false; }
+      if (Number(currentPage) <= 0)   { Alert.alert(tr('Atenção'), tr('Página atual deve ser maior que zero.')); return false; }
     }
     if (type === 'poll') {
-      if (!pollQuestion.trim()) { Alert.alert('Atenção', 'Digite a pergunta da enquete.'); return false; }
+      if (!pollQuestion.trim()) { Alert.alert(tr('Atenção'), tr('Digite a pergunta da enquete.')); return false; }
       const filled = pollOptions.filter(o => o.trim());
-      if (filled.length < 2)   { Alert.alert('Atenção', 'Adicione pelo menos 2 opções.'); return false; }
+      if (filled.length < 2)   { Alert.alert(tr('Atenção'), tr('Adicione pelo menos 2 opções.')); return false; }
     }
     return true;
   };
@@ -259,11 +260,11 @@ const CreateCommunityPost = () => {
       await axios.post(`${API_BASE_URL}/communities/${communityId}/posts`, payload, {
         headers: { Authorization: `Bearer ${userToken}` },
       });
-      Alert.alert('Sucesso', 'Post criado com sucesso.', [
+      Alert.alert(tr('Sucesso'), tr('Post criado com sucesso.'), [
         { text: 'OK', onPress: () => navigation.navigate('MyCommunities') },
       ]);
     } catch (error) {
-      Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível criar o post.');
+      Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível criar o post.'));
     } finally {
       setSaving(false);
     }
@@ -290,20 +291,20 @@ const CreateCommunityPost = () => {
             )}
             <View style={styles.selectedBookInfo}>
               <Text style={[styles.selectedBookTitle, { color: theme.text }]} numberOfLines={1}>
-                {selectedBook.title || 'Livro sem título'}
+                {selectedBook.title || tr('Livro sem título')}
               </Text>
               <Text style={[styles.selectedBookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
-                {selectedBook.author || 'Autor desconhecido'}
+                {selectedBook.author || tr('Autor desconhecido')}
               </Text>
               <Text style={[styles.selectedBookShelf, { color: theme.secondary || '#4E8CFF' }]} numberOfLines={1}>
-                {selectedBook.shelf || selectedBook.shelfName || selectedBook.section || selectedBook.genre || 'Sem prateleira'}
+                {selectedBook.shelf || selectedBook.shelfName || selectedBook.section || selectedBook.genre || tr('Sem prateleira')}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
           </View>
         ) : (
           <View style={styles.bookSelectorEmpty}>
-            <Text style={[styles.bookSelectorText, { color: theme.textSecondary }]}>Selecionar livro</Text>
+            <Text style={[styles.bookSelectorText, { color: theme.textSecondary }]}>{tr('Selecionar livro')}</Text>
             <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
           </View>
         )}
@@ -321,7 +322,7 @@ const CreateCommunityPost = () => {
           <TouchableOpacity onPress={() => navigation.navigate('MyCommunities')} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={22} color={onPrimary} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>Novo post</Text>
+          <Text style={[styles.headerTitle, { color: onPrimary }]}>{tr('Novo post')}</Text>
           <TouchableOpacity onPress={handleCreatePost} style={styles.iconBtn} disabled={saving}>
             {saving
               ? <ActivityIndicator size="small" color={onPrimary} />
@@ -343,10 +344,10 @@ const CreateCommunityPost = () => {
               <Ionicons name={activeType.icon} size={24} color={typeColor} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: typeColor }]}>{activeType.label}</Text>
+              <Text style={[styles.heroTitle, { color: typeColor }]}>{tr(activeType.label)}</Text>
               <Text style={[styles.heroSubtitle, { color: heroTextSub }]}>
-                {activeType.desc} na comunidade{' '}
-                <Text style={{ fontWeight: '800', color: typeColor }}>{communityName || 'Comunidade'}</Text>.
+                {tr('{{what}} na comunidade', { what: tr(activeType.desc) })}{' '}
+                <Text style={{ fontWeight: '800', color: typeColor }}>{communityName || tr('Comunidade')}</Text>.
               </Text>
             </View>
           </View>
@@ -354,9 +355,9 @@ const CreateCommunityPost = () => {
 
         {/* ── SELETOR DE TIPO — cards visuais ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Tipo do post</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{tr('Tipo do post')}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Escolha como deseja publicar
+            {tr('Escolha como deseja publicar')}
           </Text>
         </View>
 
@@ -382,8 +383,8 @@ const CreateCommunityPost = () => {
                 <View style={[styles.typeCardIcon, { backgroundColor: cardColor + '22' }]}>
                   <Ionicons name={t.icon} size={20} color={cardColor} />
                 </View>
-                <Text style={[styles.typeCardLabel, { color: cardColor }]}>{t.label}</Text>
-                <Text style={[styles.typeCardDesc,  { color: cardColor, opacity: 0.75 }]}>{t.desc}</Text>
+                <Text style={[styles.typeCardLabel, { color: cardColor }]}>{tr(t.label)}</Text>
+                <Text style={[styles.typeCardDesc,  { color: cardColor, opacity: 0.75 }]}>{tr(t.desc)}</Text>
               </TouchableOpacity>
             );
           })}
@@ -391,9 +392,9 @@ const CreateCommunityPost = () => {
 
         {/* ── FORM CARD ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Conteúdo do post</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{tr('Conteúdo do post')}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Preencha as informações abaixo
+            {tr('Preencha as informações abaixo')}
           </Text>
         </View>
 
@@ -402,7 +403,7 @@ const CreateCommunityPost = () => {
           {/* ── TEXTO ── */}
           {type === 'text' && (
             <>
-              <Text style={[styles.label, { color: theme.text }]}>Conteúdo</Text>
+              <Text style={[styles.label, { color: theme.text }]}>{tr('Conteúdo')}</Text>
               <StyledInput
                 isDarkMode={isDarkMode}
                 fieldBg={fieldBg}
@@ -410,7 +411,7 @@ const CreateCommunityPost = () => {
                 style={styles.textArea}
                 value={content}
                 onChangeText={setContent}
-                placeholder="Compartilhe uma reflexão, pergunta ou pensamento"
+                placeholder={tr('Compartilhe uma reflexão, pergunta ou pensamento')}
                 placeholderTextColor={theme.textSecondary}
                 multiline
               />
@@ -420,9 +421,9 @@ const CreateCommunityPost = () => {
           {/* ── LIVRO ── */}
           {type === 'book' && (
             <>
-              <Text style={[styles.label, { color: theme.text }]}>Livro</Text>
+              <Text style={[styles.label, { color: theme.text }]}>{tr('Livro')}</Text>
               <BookSelector />
-              <Text style={[styles.label, { color: theme.text }]}>Texto</Text>
+              <Text style={[styles.label, { color: theme.text }]}>{tr('Texto')}</Text>
               <StyledInput
                 isDarkMode={isDarkMode}
                 fieldBg={fieldBg}
@@ -430,7 +431,7 @@ const CreateCommunityPost = () => {
                 style={styles.textArea}
                 value={content}
                 onChangeText={setContent}
-                placeholder="Por que você indica este livro? Compartilhe sua opinião..."
+                placeholder={tr('Por que você indica este livro? Compartilhe sua opinião...')}
                 placeholderTextColor={theme.textSecondary}
                 multiline
               />
@@ -440,20 +441,20 @@ const CreateCommunityPost = () => {
           {/* ── ENQUETE ── */}
           {type === 'poll' && (
             <>
-              <Text style={[styles.label, { color: theme.text }]}>Pergunta</Text>
+              <Text style={[styles.label, { color: theme.text }]}>{tr('Pergunta')}</Text>
               <StyledInput
                 isDarkMode={isDarkMode}
                 fieldBg={fieldBg}
                 fieldBorder={fieldBorder}
                 value={pollQuestion}
                 onChangeText={setPollQuestion}
-                placeholder="Ex: Qual é o melhor livro do autor?"
+                placeholder={tr('Ex: Qual é o melhor livro do autor?')}
                 placeholderTextColor={theme.textSecondary}
               />
 
               <Text style={[styles.label, { color: theme.text }]}>
-                Opções de resposta{' '}
-                <Text style={[styles.labelHint, { color: theme.textSecondary }]}>(mín. 2, máx. 5)</Text>
+                {tr('Opções de resposta')}{' '}
+                <Text style={[styles.labelHint, { color: theme.textSecondary }]}>{tr('(mín. 2, máx. 5)')}</Text>
               </Text>
 
               {pollOptions.map((opt, i) => (
@@ -470,7 +471,7 @@ const CreateCommunityPost = () => {
                     style={{ flex: 1 }}
                     value={opt}
                     onChangeText={v => updatePollOption(i, v)}
-                    placeholder={`Opção ${String.fromCharCode(65 + i)}`}
+                    placeholder={tr('Opção {{letter}}', { letter: String.fromCharCode(65 + i) })}
                     placeholderTextColor={theme.textSecondary}
                   />
                   {pollOptions.length > 2 && (
@@ -492,17 +493,17 @@ const CreateCommunityPost = () => {
                   activeOpacity={0.8}
                 >
                   <Ionicons name="add-circle-outline" size={18} color={theme.primary} />
-                  <Text style={[styles.addOptionText, { color: theme.primary }]}>Adicionar opção</Text>
+                  <Text style={[styles.addOptionText, { color: theme.primary }]}>{tr('Adicionar opção')}</Text>
                 </TouchableOpacity>
               )}
 
-              <Text style={[styles.label, { color: theme.text }]}>Duração</Text>
+              <Text style={[styles.label, { color: theme.text }]}>{tr('Duração')}</Text>
               <View style={styles.durationRow}>
                 {[
-                  { label: '1 dia',    value: '1d'   },
-                  { label: '3 dias',   value: '3d'   },
-                  { label: '1 semana', value: '7d'   },
-                  { label: 'Sem prazo', value: 'none' },
+                  { label: tr('1 dia'),    value: '1d'   },
+                  { label: tr('3 dias'),   value: '3d'   },
+                  { label: tr('1 semana'), value: '7d'   },
+                  { label: tr('Sem prazo'), value: 'none' },
                 ].map(opt => {
                   const active = pollDuration === opt.value;
                   return (
@@ -518,7 +519,7 @@ const CreateCommunityPost = () => {
                       onPress={() => setPollDuration(opt.value)}
                     >
                       <Text style={[styles.durationChipText, { color: active ? onPrimary : theme.text }]}>
-                        {opt.label}
+                        {tr(opt.label)}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -530,17 +531,17 @@ const CreateCommunityPost = () => {
           {/* ── PROGRESSO ── */}
           {type === 'progress' && (
             <>
-              <Text style={[styles.label, { color: theme.text }]}>Livro</Text>
+              <Text style={[styles.label, { color: theme.text }]}>{tr('Livro')}</Text>
               <BookSelector />
 
-              <Text style={[styles.label, { color: theme.text }]}>Página atual</Text>
+              <Text style={[styles.label, { color: theme.text }]}>{tr('Página atual')}</Text>
               <StyledInput
                 isDarkMode={isDarkMode}
                 fieldBg={fieldBg}
                 fieldBorder={fieldBorder}
                 value={currentPage}
                 onChangeText={text => setCurrentPage(text.replace(/[^0-9]/g, ''))}
-                placeholder="Ex: 142"
+                placeholder={tr('Ex: 142')}
                 placeholderTextColor={theme.textSecondary}
                 keyboardType="numeric"
                 returnKeyType="done"
@@ -557,14 +558,14 @@ const CreateCommunityPost = () => {
                     />
                   </View>
                   <Text style={[styles.progressLabel, { color: theme.textSecondary }]}>
-                    Página {currentPage}
+                    {tr('Página')} {currentPage}
                   </Text>
                 </View>
               )}
 
               <Text style={[styles.label, { color: theme.text }]}>
-                Comentário{' '}
-                <Text style={[styles.labelHint, { color: theme.textSecondary }]}>(opcional)</Text>
+                {tr('Comentário')}{' '}
+                <Text style={[styles.labelHint, { color: theme.textSecondary }]}>{tr('(opcional)')}</Text>
               </Text>
               <StyledInput
                 isDarkMode={isDarkMode}
@@ -573,7 +574,7 @@ const CreateCommunityPost = () => {
                 style={[styles.textArea, { minHeight: 90 }]}
                 value={progressNote}
                 onChangeText={setProgressNote}
-                placeholder="Como está sendo a leitura até aqui?"
+                placeholder={tr('Como está sendo a leitura até aqui?')}
                 placeholderTextColor={theme.textSecondary}
                 multiline
               />
@@ -588,14 +589,14 @@ const CreateCommunityPost = () => {
               <Icon name="auto-awesome" size={22} color={theme.text} />
             </View>
             <View style={[styles.featuredBadge, { backgroundColor: isDarkMode ? 'rgba(255,255,255,0.10)' : '#FFFFFF' }]}>
-              <Text style={[styles.featuredBadgeText, { color: heroTextSub }]}>Dica</Text>
+              <Text style={[styles.featuredBadgeText, { color: heroTextSub }]}>{tr('Dica')}</Text>
             </View>
           </View>
           <Text style={[styles.featuredTitle, { color: theme.text }]}>
-            Posts mais claros geram mais interação
+            {tr('Posts mais claros geram mais interação')}
           </Text>
           <Text style={[styles.featuredDescription, { color: heroTextSub }]}>
-            Use textos objetivos, compartilhe contexto da leitura e aproveite o espaço para incentivar a participação dos outros membros.
+            {tr('Use textos objetivos, compartilhe contexto da leitura e aproveite o espaço para incentivar a participação dos outros membros.')}
           </Text>
         </View>
 
@@ -611,7 +612,7 @@ const CreateCommunityPost = () => {
           disabled={saving}
         >
           <Text style={[styles.submitButtonText, { color: isDarkMode ? activeType.bgDark : '#FFFFFF' }]}>
-            {saving ? 'Publicando...' : `Publicar ${activeType.label}`}
+            {saving ? tr('Publicando...') : tr('Publicar {{type}}', { type: tr(activeType.label) })}
           </Text>
         </TouchableOpacity>
       </ScrollView>
@@ -623,7 +624,7 @@ const CreateCommunityPost = () => {
             <TouchableOpacity onPress={() => setShowBookModal(false)} style={styles.iconBtn}>
               <Ionicons name="close" size={22} color={theme.text} />
             </TouchableOpacity>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Selecionar livro</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>{tr('Selecionar livro')}</Text>
             <View style={styles.iconBtnPlaceholder} />
           </View>
 
@@ -631,15 +632,15 @@ const CreateCommunityPost = () => {
             {groupedBooks.length === 0 ? (
               <View style={[styles.emptyContainer, { backgroundColor: theme.card, borderColor: theme.border }]}>
                 <Ionicons name="book-outline" size={48} color={theme.label || theme.textSecondary} />
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhum livro encontrado</Text>
+                <Text style={[styles.emptyTitle, { color: theme.text }]}>{tr('Nenhum livro encontrado')}</Text>
                 <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                  Adicione livros à sua biblioteca para criar posts com indicação de leitura.
+                  {tr('Adicione livros à sua biblioteca para criar posts com indicação de leitura.')}
                 </Text>
               </View>
             ) : (
               groupedBooks.map(([shelfName, shelfBooks]) => (
                 <View key={shelfName} style={styles.shelfBlock}>
-                  <Text style={[styles.shelfTitle, { color: theme.text }]}>{shelfName}</Text>
+                  <Text style={[styles.shelfTitle, { color: theme.text }]}>{tr(shelfName)}</Text>
                   {shelfBooks.map(book => (
                     <TouchableOpacity
                       key={book._id}
@@ -656,10 +657,10 @@ const CreateCommunityPost = () => {
                       )}
                       <View style={styles.bookInfo}>
                         <Text style={[styles.bookTitle, { color: theme.text }]} numberOfLines={1}>
-                          {book.title || 'Livro sem título'}
+                          {book.title || tr('Livro sem título')}
                         </Text>
                         <Text style={[styles.bookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
-                          {book.author || 'Autor desconhecido'}
+                          {book.author || tr('Autor desconhecido')}
                         </Text>
                       </View>
                       <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />

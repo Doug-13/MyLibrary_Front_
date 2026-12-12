@@ -36,6 +36,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import ReadingJournal from './../Readingjournal';
+import { t, getLocale } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV   = 2;
@@ -53,7 +54,7 @@ const normalizeStatus = (value) => {
 const formatDateBR = (date) => {
   if (!date) return '';
   try {
-    return new Intl.DateTimeFormat('pt-BR').format(date instanceof Date ? date : new Date(date));
+    return new Intl.DateTimeFormat(getLocale()).format(date instanceof Date ? date : new Date(date));
   } catch {
     const d     = date instanceof Date ? date : new Date(date);
     const day   = String(d.getDate()).padStart(2, '0');
@@ -101,6 +102,8 @@ const ScreenShell = React.memo(function ScreenShell({ children, theme, isDark })
   );
 });
 
+const VISIBILITY_LABELS = { public: 'Público', private: 'Privado', friends: 'Amigos', hidden: 'Oculto' };
+
 // ─── Tab bar ──────────────────────────────────────────────────────────────────
 const TABS = [
   { key: 'details', label: 'Detalhes', icon: 'book-open-page-variant-outline' },
@@ -147,7 +150,7 @@ function BookTabBar({ active, onChange, theme, isDark, journalCount }) {
           >
             <IconCommunity name={tab.icon} size={16} color={color} />
             <Text style={[tabStyles.label, { color }, isActive && tabStyles.labelActive]}>
-              {tab.label}
+              {t(tab.label)}
             </Text>
             {/* Badge de contagem no Diário */}
             {tab.key === 'journal' && journalCount > 0 && (
@@ -272,7 +275,7 @@ const BooksView = () => {
       if (!dirtyRef.current.review)
         setReview(String(data.book?.review || ''));
     } catch {
-      setError('Falha ao carregar os detalhes do livro');
+      setError(t('Falha ao carregar os detalhes do livro'));
     } finally {
       if (firstLoadRef.current) { firstLoadRef.current = false; setLoading(false); }
     }
@@ -316,10 +319,10 @@ const BooksView = () => {
     let parsedPage   = parseInt(String(currentPage || '').trim(), 10);
 
     if ((normalized === 'lendo' || normalized === 'lido') && (isNaN(parsedPage) || parsedPage <= 0)) {
-      alert('Por favor, insira um número válido para a página.'); return;
+      alert(t('Por favor, insira um número válido para a página.')); return;
     }
     if (bookDetails?.page_count && Number.isFinite(parsedPage) && parsedPage > Number(bookDetails.page_count)) {
-      alert('A página atual não pode ser maior que o total de páginas do livro.'); return;
+      alert(t('A página atual não pode ser maior que o total de páginas do livro.')); return;
     }
 
     let statusToSave = normalized;
@@ -351,7 +354,7 @@ const BooksView = () => {
       const raw  = await response.text();
       let data   = null;
       try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
-      if (!response.ok) throw new Error(data?.message || data?.error || raw || 'Erro ao atualizar progresso');
+      if (!response.ok) throw new Error(data?.message || data?.error || raw || t('Erro ao atualizar progresso'));
 
       const u = data;
       setBookDetails(u);
@@ -363,9 +366,9 @@ const BooksView = () => {
       setReview(String(u?.review || ''));
       dirtyRef.current = { status: false, page: false, startDate: false, endDate: false, comment: false, review: false };
       await fetchBookDetails();
-      alert('Progresso atualizado com sucesso!');
+      alert(t('Progresso atualizado com sucesso!'));
     } catch (err) {
-      alert(`Erro ao atualizar progresso.\n${String(err?.message || err)}`);
+      alert(t('Erro ao atualizar progresso.\n{{error}}', { error: String(err?.message || err) }));
     }
   }, [bookId, currentPage, isLearn, readingStartDate, readingEndDate, readingComment, review, bookDetails, fetchBookDetails]);
 
@@ -397,7 +400,7 @@ const BooksView = () => {
       setSelectedLoanId(null);
       fetchBookDetails();
     } catch (error) {
-      alert(`Erro ao registrar devolução.\n${String(error?.message || error)}`);
+      alert(t('Erro ao registrar devolução.\n{{error}}', { error: String(error?.message || error) }));
     }
   }, [selectedLoanId, fetchBookDetails]);
 
@@ -414,7 +417,7 @@ const BooksView = () => {
     ? bookDetails.description.length > 300
       ? `${bookDetails.description.substring(0, 300)}…`
       : bookDetails.description
-    : 'Sem descrição disponível.';
+    : t('Sem descrição disponível.');
 
   const isPdf = useMemo(() => {
     const fmt = String(bookDetails?.book_format || '').toLowerCase();
@@ -427,7 +430,7 @@ const BooksView = () => {
   }, [bookDetails]);
 
   const goReadPdf = useCallback(() => {
-    if (!bookDetails?.pdf_url) { alert('PDF indisponível.'); return; }
+    if (!bookDetails?.pdf_url) { alert(t('PDF indisponível.')); return; }
     navigation.navigate('PdfReader', {
       bookId:   bookDetails._id, title:    bookDetails.title,
       pdf_url:  bookDetails.pdf_url, pdf_name: bookDetails.pdf_name,
@@ -445,7 +448,7 @@ const BooksView = () => {
       <ScreenShell theme={theme} isDark={isDark}>
         <View style={[styles.loadingContainer, { backgroundColor: theme.bg }]}>
           <LottieView source={require('../../../assets/animation3.json')} autoPlay loop style={{ width: 200, height: 200 }} />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Carregando livro, aguarde…</Text>
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>{t('Carregando livro, aguarde…')}</Text>
         </View>
       </ScreenShell>
     );
@@ -460,7 +463,7 @@ const BooksView = () => {
             style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 }]}
             onPress={fetchBookDetails}
           >
-            <Text style={styles.btnText}>Tentar novamente</Text>
+            <Text style={styles.btnText}>{t('Tentar novamente')}</Text>
           </TouchableOpacity>
         </View>
       </ScreenShell>
@@ -471,7 +474,7 @@ const BooksView = () => {
     return (
       <ScreenShell theme={theme} isDark={isDark}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: theme.textSecondary }}>Nenhum dado do livro.</Text>
+          <Text style={{ color: theme.textSecondary }}>{t('Nenhum dado do livro.')}</Text>
         </View>
       </ScreenShell>
     );
@@ -488,7 +491,7 @@ const BooksView = () => {
             <Icon name="arrow-back" size={26} color={onPrimary} />
           </TouchableOpacity>
           <Text style={[styles.heroTitle, { color: onPrimary }]} numberOfLines={1}>
-            {bookDetails.title || 'Detalhes do Livro'}
+            {bookDetails.title || t('Detalhes do Livro')}
           </Text>
           <TouchableOpacity onPress={handleEditPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Icon name="edit" size={22} color={onPrimary} />
@@ -555,22 +558,22 @@ const BooksView = () => {
             <>
               {/* Detalhes */}
               <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Detalhes</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Detalhes')}</Text>
                 {[
                   { label: 'Prateleira',   val: bookDetails.prateleira },
                   { label: 'ISBN',         val: bookDetails.isbn },
                   { label: 'Publicado',    val: bookDetails.publishedDate },
                   { label: 'Páginas',      val: bookDetails.page_count != null ? String(bookDetails.page_count) : null },
-                  { label: 'Visibilidade', val: bookDetails.visibility },
+                  { label: 'Visibilidade', val: bookDetails.visibility ? t(VISIBILITY_LABELS[bookDetails.visibility] || bookDetails.visibility) : null },
                 ].map((row) => (
                   <View key={row.label} style={styles.kvRow}>
-                    <Text style={[styles.kvKey, { color: theme.textSecondary }]}>{row.label}</Text>
+                    <Text style={[styles.kvKey, { color: theme.textSecondary }]}>{t(row.label)}</Text>
                     <Text style={[styles.kvVal, { color: theme.text }]} numberOfLines={1}>{row.val || '—'}</Text>
                   </View>
                 ))}
                 {!!bookDetails.notes && (
                   <View style={{ marginTop: 10 }}>
-                    <Text style={[styles.sectionTitle, { color: theme.text }]}>Anotações</Text>
+                    <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Anotações')}</Text>
                     <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>{bookDetails.notes}</Text>
                   </View>
                 )}
@@ -579,13 +582,13 @@ const BooksView = () => {
               {/* PDF */}
               {isPdf && (
                 <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <Text style={[styles.sectionTitle, { color: theme.text }]}>Arquivo</Text>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Arquivo')}</Text>
                   <View style={styles.fileRow}>
                     <View style={[styles.fileIcon, { backgroundColor: softTile, borderColor: theme.border }]}>
                       <Icon name="picture-as-pdf" size={20} color={theme.text} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: theme.text, fontWeight: '900' }} numberOfLines={1}>{bookDetails.pdf_name || 'PDF do livro'}</Text>
+                      <Text style={{ color: theme.text, fontWeight: '900' }} numberOfLines={1}>{bookDetails.pdf_name || t('PDF do livro')}</Text>
                       <Text style={{ color: theme.textSecondary, fontWeight: '700', marginTop: 2 }}>{prettyPdfSize || '—'}</Text>
                     </View>
                   </View>
@@ -593,21 +596,21 @@ const BooksView = () => {
                     style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 }]}
                     onPress={goReadPdf}
                   >
-                    <Text style={styles.btnText}>Ler PDF</Text>
+                    <Text style={styles.btnText}>{t('Ler PDF')}</Text>
                   </TouchableOpacity>
                 </View>
               )}
 
               {/* Descrição */}
               <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Descrição</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Descrição')}</Text>
                 <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>
                   {showFullDescription ? bookDetails.description : descriptionPreview}
                 </Text>
                 {bookDetails.description && bookDetails.description.length > 300 && (
                   <TouchableOpacity onPress={() => setShowFullDescription(!showFullDescription)} style={styles.linkBtn}>
                     <Text style={[styles.linkBtnText, { color: theme.secondary }]}>
-                      {showFullDescription ? 'Ver menos' : 'Ver mais'}
+                      {showFullDescription ? t('Ver menos') : t('Ver mais')}
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -616,19 +619,19 @@ const BooksView = () => {
               {/* Empréstimo pendente */}
               {isBookLoaned && (
                 <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <Text style={[styles.sectionTitle, { color: theme.text }]}>Empréstimo (Pendente)</Text>
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Empréstimo (Pendente)')}</Text>
                   {pendingLoans.map((loan) => (
                     <View key={loan._id} style={styles.loanRow}>
                       <Icon name="person" size={16} color={theme.textSecondary} />
-                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>Solicitante: {loan.borrowerName}</Text>
-                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>Empréstimo: {new Date(loan.loanDate).toLocaleDateString()}</Text>
-                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>Devolução: {new Date(loan.returnDate).toLocaleDateString()}</Text>
-                      <View style={styles.badgeWarn}><Text style={styles.badgeWarnTxt}>{loan.status}</Text></View>
+                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>{t('Solicitante:')} {loan.borrowerName}</Text>
+                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>{t('Empréstimo:')} {new Date(loan.loanDate).toLocaleDateString(getLocale())}</Text>
+                      <Text style={[styles.loanText, { color: theme.textSecondary }]}>{t('Devolução:')} {new Date(loan.returnDate).toLocaleDateString(getLocale())}</Text>
+                      <View style={styles.badgeWarn}><Text style={styles.badgeWarnTxt}>{t(loan.status)}</Text></View>
                       <TouchableOpacity
                         style={[styles.btn, { backgroundColor: '#FF9800', borderWidth: 1, borderColor: '#E58D00', marginTop: 8 }]}
                         onPress={() => { setSelectedLoanId(loan._id); setModalVisible(true); }}
                       >
-                        <Text style={styles.btnText}>Registrar devolução</Text>
+                        <Text style={styles.btnText}>{t('Registrar devolução')}</Text>
                       </TouchableOpacity>
                     </View>
                   ))}
@@ -637,7 +640,7 @@ const BooksView = () => {
 
               {/* Progresso da leitura */}
               <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Progresso da leitura</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Progresso da leitura')}</Text>
 
                 <View style={styles.radioGroup}>
                   {['lido', 'lendo', 'não lido'].map((opt) => (
@@ -670,7 +673,7 @@ const BooksView = () => {
                         uncheckedColor={theme.label}
                       />
                       <Text style={[styles.radioLabel, { color: theme.text }]}>
-                        {opt === 'não lido' ? 'Não lido' : opt[0].toUpperCase() + opt.slice(1)}
+                        {opt === 'não lido' ? t('Não lido') : opt === 'lido' ? t('Lido') : t('Lendo')}
                       </Text>
                     </View>
                   ))}
@@ -678,14 +681,14 @@ const BooksView = () => {
 
                 {normalizeStatus(isLearn) === 'lendo' && (
                   <>
-                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início da leitura</Text>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('Data de início da leitura')}</Text>
                     <TouchableOpacity
                       style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
                       onPress={openStartDatePicker} activeOpacity={0.85}
                     >
                       <Icon name="calendar-month" size={18} color={theme.textSecondary} />
                       <Text style={[styles.inputFakeText, { color: readingStartDate ? theme.text : theme.label }]}>
-                        {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar data'}
+                        {readingStartDate ? formatDateBR(readingStartDate) : t('Selecionar data')}
                       </Text>
                     </TouchableOpacity>
                   </>
@@ -694,26 +697,26 @@ const BooksView = () => {
                 {normalizeStatus(isLearn) === 'lido' && (
                   <View style={styles.dateRow}>
                     <View style={styles.dateCol}>
-                      <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início</Text>
+                      <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('Data de início')}</Text>
                       <TouchableOpacity
                         style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
                         onPress={openStartDatePicker} activeOpacity={0.85}
                       >
                         <Icon name="calendar-month" size={18} color={theme.textSecondary} />
                         <Text style={[styles.inputFakeText, { color: readingStartDate ? theme.text : theme.label }]}>
-                          {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar'}
+                          {readingStartDate ? formatDateBR(readingStartDate) : t('Selecionar')}
                         </Text>
                       </TouchableOpacity>
                     </View>
                     <View style={styles.dateCol}>
-                      <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de conclusão</Text>
+                      <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('Data de conclusão')}</Text>
                       <TouchableOpacity
                         style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
                         onPress={openEndDatePicker} activeOpacity={0.85}
                       >
                         <Icon name="event" size={18} color={theme.textSecondary} />
                         <Text style={[styles.inputFakeText, { color: readingEndDate ? theme.text : theme.label }]}>
-                          {readingEndDate ? formatDateBR(readingEndDate) : 'Selecionar'}
+                          {readingEndDate ? formatDateBR(readingEndDate) : t('Selecionar')}
                         </Text>
                       </TouchableOpacity>
                     </View>
@@ -723,12 +726,12 @@ const BooksView = () => {
                 {(normalizeStatus(isLearn) === 'lendo' || normalizeStatus(isLearn) === 'lido') && (
                   <>
                     <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                      {normalizeStatus(isLearn) === 'lido' ? 'Páginas lidas / página final' : 'Página atual'}
+                      {normalizeStatus(isLearn) === 'lido' ? t('Páginas lidas / página final') : t('Página atual')}
                     </Text>
                     <TextInput
                       ref={pageInputRef}
                       style={[styles.input, { borderColor: theme.border, backgroundColor: theme.card, color: theme.text }]}
-                      placeholder={normalizeStatus(isLearn) === 'lido' ? 'Ex.: 320' : 'Ex.: 120'}
+                      placeholder={normalizeStatus(isLearn) === 'lido' ? t('Ex.: 320') : t('Ex.: 120')}
                       keyboardType={Platform.OS === 'ios' ? 'number-pad' : 'numeric'}
                       value={currentPage}
                       onFocus={() => { editingPageRef.current = true; }}
@@ -742,10 +745,10 @@ const BooksView = () => {
                       blurOnSubmit={false}
                       selectionColor={theme.primary}
                     />
-                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Comentários sobre a leitura</Text>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('Comentários sobre a leitura')}</Text>
                     <TextInput
                       style={[styles.input, styles.textArea, { borderColor: theme.border, backgroundColor: theme.card, color: theme.text }]}
-                      placeholder="Escreva comentários, impressões ou observações"
+                      placeholder={t('Escreva comentários, impressões ou observações')}
                       value={readingComment}
                       onChangeText={(txt) => { dirtyRef.current.comment = true; setReadingComment(txt); }}
                       placeholderTextColor={theme.label}
@@ -756,10 +759,10 @@ const BooksView = () => {
 
                 {normalizeStatus(isLearn) === 'lido' && (
                   <>
-                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Resenha</Text>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('Resenha')}</Text>
                     <TextInput
                       style={[styles.input, styles.textArea, { borderColor: theme.border, backgroundColor: theme.card, color: theme.text }]}
-                      placeholder="Escreva sua opinião sobre o livro"
+                      placeholder={t('Escreva sua opinião sobre o livro')}
                       value={review}
                       onChangeText={(txt) => { dirtyRef.current.review = true; setReview(txt); }}
                       placeholderTextColor={theme.label}
@@ -772,7 +775,7 @@ const BooksView = () => {
                   style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 }]}
                   onPress={handleUpdateProgress}
                 >
-                  <Text style={styles.btnText}>Atualizar progresso</Text>
+                  <Text style={styles.btnText}>{t('Atualizar progresso')}</Text>
                 </TouchableOpacity>
               </View>
             </>
@@ -820,27 +823,27 @@ const BooksView = () => {
         activeOpacity={0.9}
       >
         <Icon name={isBookLoaned ? 'assignment-turned-in' : 'volunteer-activism'} size={22} color={onPrimary} />
-        <Text style={[styles.fabText, { color: onPrimary }]}>{isBookLoaned ? 'Devolução' : 'Emprestar'}</Text>
+        <Text style={[styles.fabText, { color: onPrimary }]}>{isBookLoaned ? t('Devolução') : t('Emprestar')}</Text>
       </TouchableOpacity>
 
       {/* Modal devolução */}
       <Modal transparent animationType="fade" visible={isModalVisible} onRequestClose={() => setModalVisible(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Confirmar devolução?</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>{t('Confirmar devolução?')}</Text>
             <View style={styles.modalRow}>
               <TouchableOpacity
                 style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', flex: 1 }]}
                 onPress={handleReturn}
               >
-                <Text style={styles.btnText}>Sim</Text>
+                <Text style={styles.btnText}>{t('Sim')}</Text>
               </TouchableOpacity>
               <View style={{ width: 10 }} />
               <TouchableOpacity
                 style={[styles.btn, { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, flex: 1 }]}
                 onPress={() => setModalVisible(false)}
               >
-                <Text style={{ fontWeight: '800', color: theme.text }}>Cancelar</Text>
+                <Text style={{ fontWeight: '800', color: theme.text }}>{t('Cancelar')}</Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -10,6 +10,7 @@ import {
   Platform,
   StatusBar,
   useWindowDimensions,
+  Modal,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -18,9 +19,11 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+import { LanguageContext } from '../../../context/LanguageContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { APP_VERSION } from '../../config/appConfig';
 import AdFreeRewardCard from '../../ads/AdFreeRewardCard';
+import { t } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -45,7 +48,8 @@ export default function SettingsScreen() {
   const [dataSaver, setDataSaver] = useState(false);
   const [autoBackup, setAutoBackup] = useState(true);
   const [libraryVisibility, setLibraryVisibility] = useState('friends');
-  const [language, setLanguage] = useState('pt-BR');
+  const { preference: languagePref, setLanguage: setAppLanguage, languages } = useContext(LanguageContext);
+  const [langModal, setLangModal] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const STORAGE_KEYS = {
@@ -53,7 +57,6 @@ export default function SettingsScreen() {
     libraryVisibility: 'settings.libraryVisibility',
     dataSaver: 'settings.dataSaver',
     autoBackup: 'settings.autoBackup',
-    language: 'settings.language',
   };
 
   // resolve id do Firebase a partir do contexto
@@ -63,19 +66,17 @@ export default function SettingsScreen() {
     log('mounted. signed=', signed, 'firebaseId=', firebaseId, 'API_BASE_URL=', API_BASE_URL);
     (async () => {
       try {
-        const [n, v, ds, ab, lang] = await Promise.all([
+        const [n, v, ds, ab] = await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.notifications),
           AsyncStorage.getItem(STORAGE_KEYS.libraryVisibility),
           AsyncStorage.getItem(STORAGE_KEYS.dataSaver),
           AsyncStorage.getItem(STORAGE_KEYS.autoBackup),
-          AsyncStorage.getItem(STORAGE_KEYS.language),
         ]);
-        log('AsyncStorage loaded:', { n, v, ds, ab, lang });
+        log('AsyncStorage loaded:', { n, v, ds, ab });
         if (n !== null) setNotifications(n === 'true');
         if (v !== null) setLibraryVisibility(v);
         if (ds !== null) setDataSaver(ds === 'true');
         if (ab !== null) setAutoBackup(ab === 'true');
-        if (lang !== null) setLanguage(lang);
       } catch (e) {
         log('AsyncStorage load error:', e?.message || e);
       } finally {
@@ -90,7 +91,7 @@ export default function SettingsScreen() {
       log('persisted in AsyncStorage:', key, value);
     } catch (e) {
       log('persist error:', e?.message || e);
-      Alert.alert('Não foi possível salvar sua preferência agora.');
+      Alert.alert(t('Não foi possível salvar sua preferência agora.'));
     }
   }, []);
 
@@ -116,15 +117,15 @@ export default function SettingsScreen() {
       log('PATCH ← status=', res.status, 'ok=', res.ok, 'response=', data);
 
       if (!res.ok) {
-        const msg = (data && (data.message || data.error)) || raw || 'Erro desconhecido';
-        Alert.alert('Falha ao salvar no servidor', `${res.status} • ${msg}`);
+        const msg = (data && (data.message || data.error)) || raw || t('Erro desconhecido');
+        Alert.alert(t('Falha ao salvar no servidor'), `${res.status} • ${msg}`);
         return { ok: false, status: res.status, data };
       }
 
       return { ok: true, status: res.status, data };
     } catch (e) {
       log('fetch error:', e?.message || e);
-      Alert.alert('Não foi possível sincronizar com o servidor agora.');
+      Alert.alert(t('Não foi possível sincronizar com o servidor agora.'));
       return { ok: false, error: e?.message || String(e) };
     }
   }, [signed, firebaseId]);
@@ -140,12 +141,12 @@ export default function SettingsScreen() {
   }, [mode, setMode, patchPrefs]);
 
   const labelTheme = useMemo(() => (
-    mode === 'system' ? 'Acompanhar sistema' : mode === 'light' ? 'Claro' : 'Escuro'
+    mode === 'system' ? t('Acompanhar sistema') : mode === 'light' ? t('Claro') : t('Escuro')
   ), [mode]);
 
   const profileLabel = useMemo(() => {
-    if (!signed) return 'Entrar / Criar conta';
-    const name = userFirstName || userName || 'Usuário';
+    if (!signed) return t('Entrar / Criar conta');
+    const name = userFirstName || userName || t('Usuário');
     return name;
   }, [signed, userFirstName, userName]);
 
@@ -202,12 +203,12 @@ export default function SettingsScreen() {
             <Icon name="arrow-back" size={26} color={theme.newText} />
           </Pressable>
 
-          <Text style={styles.heroTitle} numberOfLines={1}>Configurações</Text>
+          <Text style={styles.heroTitle} numberOfLines={1}>{t('Configurações')}</Text>
 
           <View style={styles.heroIconBtn} />
         </View>
         <Text style={styles.heroSubtitle} numberOfLines={2}>
-          Personalize sua experiência no MyLibrary
+          {t('Personalize sua experiência no MyLibrary')}
         </Text>
       </View>
 
@@ -226,12 +227,12 @@ export default function SettingsScreen() {
         />
 
         {/* Conta */}
-        <Section title="Conta" styles={styles}>
+        <Section title={t('Conta')} styles={styles}>
           <Card>
             <Row
               icon="person-outline"
               title={profileLabel}
-              subtitle={signed ? 'Toque para editar seu perfil' : 'Entre para salvar suas preferências'}
+              subtitle={signed ? t('Toque para editar seu perfil') : t('Entre para salvar suas preferências')}
               onPress={() => (signed ? navigation.navigate('Profile') : navigation.navigate('Auth'))}
               trailing={<Chevron />}
             />
@@ -239,15 +240,15 @@ export default function SettingsScreen() {
         </Section>
 
         {/* Preferências */}
-        <Section title="Preferências" styles={styles}>
+        <Section title={t('Preferências')} styles={styles}>
           <Card>
-            <Row icon="dark-mode" title="Tema" subtitle={labelTheme} onPress={cycleTheme} trailing={<Chevron />} />
+            <Row icon="dark-mode" title={t('Tema')} subtitle={labelTheme} onPress={cycleTheme} trailing={<Chevron />} />
             <Divider />
 
             <Row
               icon="notifications-none"
-              title="Notificações"
-              subtitle="Alertas de pedidos de empréstimo, retornos e amigos"
+              title={t('Notificações')}
+              subtitle={t('Alertas de pedidos de empréstimo, retornos e amigos')}
               onPress={async () => {
                 const next = !notifications;
                 setNotifications(next);
@@ -261,8 +262,8 @@ export default function SettingsScreen() {
 
             <Row
               icon="visibility"
-              title="Visibilidade da biblioteca"
-              subtitle={libraryVisibility === 'public' ? 'Pública' : libraryVisibility === 'private' ? 'Somente você' : 'Apenas amigos'}
+              title={t('Visibilidade da biblioteca')}
+              subtitle={libraryVisibility === 'public' ? t('Pública') : libraryVisibility === 'private' ? t('Somente você') : t('Apenas amigos')}
               onPress={async () => {
                 const order = ['public', 'friends', 'private'];
                 const idx = order.indexOf(libraryVisibility);
@@ -278,29 +279,23 @@ export default function SettingsScreen() {
 
             <Row
               icon="language"
-              title="Idioma"
-              subtitle={language === 'pt-BR' ? 'Português (Brasil)' : 'English (US)'}
-              onPress={async () => {
-                const order = ['pt-BR', 'en-US'];
-                const idx = order.indexOf(language);
-                const next = order[(idx + 1) % order.length];
-                setLanguage(next);
-                await persist(STORAGE_KEYS.language, next);
-                log('language.toggle →', next);
-                await patchPrefs({ language: next });
-              }}
+              title={t('Idioma')}
+              subtitle={languagePref === 'system'
+                ? t('Idioma do aparelho')
+                : (languages.find(l => l.code === languagePref)?.label || languagePref)}
+              onPress={() => setLangModal(true)}
               trailing={<Chevron />}
             />
           </Card>
         </Section>
 
         {/* Dados & Sincronização */}
-        <Section title="Dados e sincronização" styles={styles}>
+        <Section title={t('Dados e sincronização')} styles={styles}>
           <Card>
             <Row
               icon="speed"
-              title="Economia de dados"
-              subtitle={dataSaver ? 'Ativado' : 'Desativado'}
+              title={t('Economia de dados')}
+              subtitle={dataSaver ? t('Ativado') : t('Desativado')}
               onPress={async () => {
                 const next = !dataSaver;
                 setDataSaver(next);
@@ -312,8 +307,8 @@ export default function SettingsScreen() {
             <Divider />
             <Row
               icon="backup"
-              title="Backup automático"
-              subtitle={autoBackup ? 'Ativado' : 'Desativado'}
+              title={t('Backup automático')}
+              subtitle={autoBackup ? t('Ativado') : t('Desativado')}
               onPress={async () => {
                 const next = !autoBackup;
                 setAutoBackup(next);
@@ -326,31 +321,31 @@ export default function SettingsScreen() {
         </Section>
 
         {/* Ajuda */}
-        <Section title="Ajuda" styles={styles}>
+        <Section title={t('Ajuda')} styles={styles}>
           <Card>
-            <Row icon="help-outline" title="Central de ajuda" onPress={() => navigation.navigate('HelpCenterScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
+            <Row icon="help-outline" title={t('Central de ajuda')} onPress={() => navigation.navigate('HelpCenterScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
             <Divider />
-            <Row icon="info-outline" title="Sobre o app" onPress={() => navigation.navigate('AboutScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
+            <Row icon="info-outline" title={t('Sobre o app')} onPress={() => navigation.navigate('AboutScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
             <Divider />
-            <Row icon="policy" title="Privacidade" onPress={() => navigation.navigate('PrivacyScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
+            <Row icon="policy" title={t('Privacidade')} onPress={() => navigation.navigate('PrivacyScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
             <Divider />
-            <Row icon="article" title="Termos de uso" onPress={() => navigation.navigate('TermsScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
+            <Row icon="article" title={t('Termos de uso')} onPress={() => navigation.navigate('TermsScreen', { returnTo: 'Settings' })} trailing={<Chevron />} />
           </Card>
         </Section>
 
         {/* Conta (Destrutivas) */}
-        <Section title="Conta" styles={styles}>
+        <Section title={t('Conta')} styles={styles}>
           <Card>
             <Row
               icon="logout"
-              title="Sair"
+              title={t('Sair')}
               onPress={() => {
                 Alert.alert(
-                  'Sair da conta',
-                  'Deseja realmente sair?',
+                  t('Sair da conta'),
+                  t('Deseja realmente sair?'),
                   [
-                    { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Sair', style: 'destructive', onPress: () => logout(() => navigation.navigate('Login')) },
+                    { text: t('Cancelar'), style: 'cancel' },
+                    { text: t('Sair'), style: 'destructive', onPress: () => logout(() => navigation.navigate('Login')) },
                   ],
                   { cancelable: true }
                 );
@@ -362,14 +357,14 @@ export default function SettingsScreen() {
                 <Divider />
                 <Row
                   icon="delete-forever"
-                  title="Excluir conta"
-                  subtitle="Remove permanentemente seus dados"
+                  title={t('Excluir conta')}
+                  subtitle={t('Remove permanentemente seus dados')}
                   danger
                   onPress={() => {
-                    Alert.alert('Excluir conta', 'Essa ação é permanente e removerá seus dados. Deseja continuar?', [
-                      { text: 'Cancelar', style: 'cancel' },
+                    Alert.alert(t('Excluir conta'), t('Essa ação é permanente e removerá seus dados. Deseja continuar?'), [
+                      { text: t('Cancelar'), style: 'cancel' },
                       {
-                        text: 'Excluir',
+                        text: t('Excluir'),
                         style: 'destructive',
                         onPress: async () => {
                           try {
@@ -379,10 +374,10 @@ export default function SettingsScreen() {
                             const raw = await res.text();
                             log('DELETE ← status=', res.status, 'ok=', res.ok, 'response=', raw);
                             if (!res.ok) throw new Error(raw || 'Falha ao excluir');
-                            Alert.alert('Conta excluída com sucesso.');
+                            Alert.alert(t('Conta excluída com sucesso.'));
                           } catch (e) {
                             log('delete error:', e?.message || e);
-                            Alert.alert('Não foi possível excluir sua conta.');
+                            Alert.alert(t('Não foi possível excluir sua conta.'));
                           }
                         }
                       }
@@ -395,8 +390,38 @@ export default function SettingsScreen() {
         </Section>
 
         <View style={{ height: 12 }} />
-        <Text style={styles.footerText}>Versão {APP_VERSION} • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
+        <Text style={styles.footerText}>{t('Versão {{version}}', { version: APP_VERSION })} • {Platform.OS === 'android' ? 'Android' : 'iOS'}</Text>
       </ScrollView>
+
+      {/* Seleção de idioma */}
+      <Modal visible={langModal} transparent animationType="fade" onRequestClose={() => setLangModal(false)}>
+        <Pressable style={styles.langBackdrop} onPress={() => setLangModal(false)}>
+          <Pressable style={styles.langSheet} onPress={() => { }}>
+            <Text style={styles.langTitle}>{t(t('Idioma'))}</Text>
+            {[{ code: 'system', label: t(t('Idioma do aparelho')) }, ...languages].map(opt => {
+              const selected = languagePref === opt.code;
+              return (
+                <Pressable
+                  key={opt.code}
+                  style={styles.langOption}
+                  android_ripple={{ color: '#00000010' }}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  onPress={async () => {
+                    setLangModal(false);
+                    if (selected) return;
+                    log('language →', opt.code);
+                    await setAppLanguage(opt.code);
+                  }}
+                >
+                  <Text style={[styles.langOptionText, selected && { fontWeight: '700' }]}>{opt.label}</Text>
+                  {selected ? <Icon name="check" size={20} color={theme.text} /> : null}
+                </Pressable>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -414,6 +439,15 @@ function Section({ title, styles, children }) {
 function createStyles(theme, mode, isSmall) {
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: theme.bg },
+
+    langBackdrop: { flex: 1, backgroundColor: '#00000066', justifyContent: 'center', padding: 24 },
+    langSheet: { backgroundColor: theme.card, borderRadius: RADIUS, paddingVertical: 8, elevation: 6 },
+    langTitle: { fontSize: 16, fontWeight: '700', color: theme.text, paddingHorizontal: 16, paddingVertical: 12 },
+    langOption: {
+      flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+      paddingHorizontal: 16, paddingVertical: 14,
+    },
+    langOptionText: { fontSize: 15, color: theme.text },
 
     hero: {
       backgroundColor: theme.primary,

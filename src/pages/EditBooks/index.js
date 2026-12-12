@@ -32,6 +32,7 @@ import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t as tr, getLocale } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -106,7 +107,7 @@ const mapApiCategoryToType = (cats = []) => {
 const formatDateBR = (date) => {
   if (!date) return '';
   try {
-    return new Intl.DateTimeFormat('pt-BR').format(date instanceof Date ? date : new Date(date));
+    return new Intl.DateTimeFormat(getLocale()).format(date instanceof Date ? date : new Date(date));
   } catch {
     const d = date instanceof Date ? date : new Date(date);
     const day = String(d.getDate()).padStart(2, '0');
@@ -174,7 +175,7 @@ const TypeChip = ({ label, active, onPress, theme }) => (
     ]}
   >
     <Text style={[styles.typeChipTxt, { color: active ? '#111827' : theme.textSecondary }]}>
-      {label}
+      {tr(label)}
     </Text>
   </TouchableOpacity>
 );
@@ -322,14 +323,14 @@ const EditBooks = ({ route }) => {
       compressImageQuality: 0.85,
       mediaType: 'photo',
       includeBase64: false,
-      cropperToolbarTitle: 'Cortar capa',
+      cropperToolbarTitle: tr('Cortar capa'),
     })
       .then((img) => {
         setImage(img.path);
       })
       .catch((error) => {
         if (error?.code !== 'E_PICKER_CANCELLED') {
-          Alert.alert('Erro', 'Não foi possível selecionar a imagem');
+          Alert.alert(tr('Erro'), tr('Não foi possível selecionar a imagem'));
         }
       });
   }, []);
@@ -391,7 +392,7 @@ const EditBooks = ({ route }) => {
       setIsLoading(true);
       const resp = await fetch(`${API_BASE_URL}/books/${bookId}/book`);
       const data = await resp.json();
-      if (!resp.ok) throw new Error('Não foi possível obter os detalhes do livro');
+      if (!resp.ok) throw new Error(tr('Não foi possível obter os detalhes do livro'));
 
       setBookDetails(data);
 
@@ -432,7 +433,7 @@ const EditBooks = ({ route }) => {
       setReview(String(data.review || ''));
     } catch (e) {
       console.error(e);
-      Alert.alert('Erro', e.message || 'Erro ao buscar detalhes do livro.');
+      Alert.alert(tr('Erro'), e.message || tr('Erro ao buscar detalhes do livro.'));
     } finally {
       setIsLoading(false);
     }
@@ -448,7 +449,7 @@ const EditBooks = ({ route }) => {
   const handleCreateShelfAndSelect = useCallback(() => {
     const name = String(newShelfName || '').trim();
     if (!name) {
-      Alert.alert('Atenção', 'Digite um nome para a nova prateleira.');
+      Alert.alert(tr('Atenção'), tr('Digite um nome para a nova prateleira.'));
       return;
     }
 
@@ -467,13 +468,13 @@ const EditBooks = ({ route }) => {
         const currentPageNum = parseInt(String(currentPage || 0).replace(/[^\d]/g, ''), 10) || 0;
 
         if ((isLearn === 'lendo' || isLearn === 'lido') && pageCountNum > 0 && currentPageNum > pageCountNum) {
-          Alert.alert('Atenção', 'A página atual não pode ser maior que o total de páginas do livro.');
+          Alert.alert(tr('Atenção'), tr('A página atual não pode ser maior que o total de páginas do livro.'));
           setIsLoading(false);
           return;
         }
 
         if (isLearn === 'lido' && pageCountNum > 0 && currentPageNum === 0) {
-          Alert.alert('Atenção', 'Informe a página final do livro.');
+          Alert.alert(tr('Atenção'), tr('Informe a página final do livro.'));
           setIsLoading(false);
           return;
         }
@@ -518,14 +519,14 @@ const EditBooks = ({ route }) => {
         });
 
         if (!resp.ok) {
-          throw new Error(bookId ? 'Não foi possível atualizar o livro.' : 'Não foi possível criar o livro.');
+          throw new Error(bookId ? tr('Não foi possível atualizar o livro.') : tr('Não foi possível criar o livro.'));
         }
 
-        Alert.alert('Sucesso', bookId ? 'Livro atualizado com sucesso!' : 'Livro criado com sucesso!');
+        Alert.alert(tr('Sucesso'), bookId ? tr('Livro atualizado com sucesso!') : tr('Livro criado com sucesso!'));
         navigation.goBack();
       } catch (e) {
         console.error('Erro ao salvar:', e);
-        Alert.alert('Erro', e.message || 'Erro ao salvar os dados.');
+        Alert.alert(tr('Erro'), e.message || tr('Erro ao salvar os dados.'));
       } finally {
         setIsLoading(false);
       }
@@ -556,12 +557,12 @@ const EditBooks = ({ route }) => {
   const handleDeleteBook = useCallback(() => {
     if (!bookId) return;
     Alert.alert(
-      'Confirmação',
-      'Tem certeza de que deseja deletar este livro?',
+      tr('Confirmação'),
+      tr('Tem certeza de que deseja deletar este livro?'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: tr('Cancelar'), style: 'cancel' },
         {
-          text: 'Deletar',
+          text: tr('Deletar'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -575,11 +576,11 @@ const EditBooks = ({ route }) => {
               }
 
               const resp = await fetch(`${API_BASE_URL}/books/${bookId}`, { method: 'DELETE' });
-              if (!resp.ok) throw new Error('Não foi possível deletar o livro.');
-              Alert.alert('Sucesso', 'Livro deletado com sucesso!');
+              if (!resp.ok) throw new Error(tr('Não foi possível deletar o livro.'));
+              Alert.alert(tr('Sucesso'), tr('Livro deletado com sucesso!'));
               navigation.goBack();
             } catch (e) {
-              Alert.alert('Erro', e.message || 'Erro ao deletar o livro.');
+              Alert.alert(tr('Erro'), e.message || tr('Erro ao deletar o livro.'));
             } finally {
               setIsLoading(false);
             }
@@ -592,7 +593,7 @@ const EditBooks = ({ route }) => {
 
   const renderRating = () => (
     <View style={styles.ratingContainer}>
-      <Text style={[styles.label, { color: theme.textSecondary }]}>Avaliação do Livro</Text>
+      <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Avaliação do Livro')}</Text>
       <View style={styles.stars}>
         {[1, 2, 3, 4, 5].map((star) => (
           <TouchableOpacity
@@ -629,7 +630,7 @@ const EditBooks = ({ route }) => {
             </TouchableOpacity>
 
             <Text style={[styles.heroTitle, { color: '#111827' }]} numberOfLines={1}>
-              {bookId ? 'Editar Livro' : 'Novo Livro'}
+              {bookId ? tr('Editar Livro') : tr('Novo Livro')}
             </Text>
 
             <TouchableOpacity
@@ -681,7 +682,7 @@ const EditBooks = ({ route }) => {
                       { width: coverW, height: coverH, backgroundColor: tile, borderColor: theme.border },
                     ]}
                   >
-                    <Text style={{ color: theme.textSecondary }}>Imagem não disponível</Text>
+                    <Text style={{ color: theme.textSecondary }}>{tr('Imagem não disponível')}</Text>
                   </View>
                 )}
 
@@ -691,7 +692,7 @@ const EditBooks = ({ route }) => {
                   activeOpacity={0.9}
                 >
                   <Icon name="photo-library" size={20} color="#111827" />
-                  <Text style={[styles.imageText, { color: '#111827' }]}> Nova Capa</Text>
+                  <Text style={[styles.imageText, { color: '#111827' }]}> {tr('Nova Capa')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -703,9 +704,9 @@ const EditBooks = ({ route }) => {
                 { backgroundColor: theme.card, borderColor: theme.border, maxWidth: cardMaxWidth },
               ]}
             >
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Informações</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{tr('Informações')}</Text>
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Título</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Título')}</Text>
               <Controller
                 control={control}
                 name="title"
@@ -716,7 +717,7 @@ const EditBooks = ({ route }) => {
                       styles.input,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder="Digite o título do livro"
+                    placeholder={tr('Digite o título do livro')}
                     placeholderTextColor={theme.label}
                     value={value}
                     onChangeText={onChange}
@@ -724,7 +725,7 @@ const EditBooks = ({ route }) => {
                 )}
               />
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Autor</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Autor')}</Text>
               <Controller
                 control={control}
                 name="author"
@@ -735,7 +736,7 @@ const EditBooks = ({ route }) => {
                       styles.input,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder="Digite o autor do livro"
+                    placeholder={tr('Digite o autor do livro')}
                     placeholderTextColor={theme.label}
                     value={value}
                     onChangeText={onChange}
@@ -743,7 +744,7 @@ const EditBooks = ({ route }) => {
                 )}
               />
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Editora</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Editora')}</Text>
               <Controller
                 control={control}
                 name="publisher"
@@ -754,7 +755,7 @@ const EditBooks = ({ route }) => {
                       styles.input,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder="Digite a editora"
+                    placeholder={tr('Digite a editora')}
                     placeholderTextColor={theme.label}
                     value={value}
                     onChangeText={onChange}
@@ -762,7 +763,7 @@ const EditBooks = ({ route }) => {
                 )}
               />
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Número de páginas</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Número de páginas')}</Text>
               <Controller
                 control={control}
                 name="page_count"
@@ -773,7 +774,7 @@ const EditBooks = ({ route }) => {
                       styles.input,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder="Quantidade de páginas"
+                    placeholder={tr('Quantidade de páginas')}
                     placeholderTextColor={theme.label}
                     keyboardType="numeric"
                     value={value ? String(value) : ''}
@@ -782,12 +783,12 @@ const EditBooks = ({ route }) => {
                 )}
               />
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Gênero</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Gênero')}</Text>
 
               <View style={styles.rowBetween}>
-                <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>Toque para selecionar</Text>
+                <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>{tr('Toque para selecionar')}</Text>
                 <TouchableOpacity
-                  onPress={() => Alert.alert('Gênero', 'Escolha um tipo ou use "Outro" para digitar.')}
+                  onPress={() => Alert.alert(tr('Gênero'), tr('Escolha um tipo ou use "Outro" para digitar.'))}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <Icon name="help-outline" size={20} color={theme.textSecondary} />
@@ -824,7 +825,7 @@ const EditBooks = ({ route }) => {
                     styles.input,
                     { marginTop: 10, backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                   ]}
-                  placeholder="Digite o gênero (ex.: Distopia)"
+                  placeholder={tr('Digite o gênero (ex.: Distopia)')}
                   placeholderTextColor={theme.label}
                   value={customGenre}
                   onChangeText={(txt) => {
@@ -834,12 +835,12 @@ const EditBooks = ({ route }) => {
                 />
               )}
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Prateleira</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Prateleira')}</Text>
 
               <View style={styles.rowBetween}>
-                <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>Onde este livro vai ficar?</Text>
+                <Text style={[styles.smallMuted, { color: theme.textSecondary }]}>{tr('Onde este livro vai ficar?')}</Text>
                 <TouchableOpacity
-                  onPress={() => Alert.alert('Prateleira', 'Ex.: Favoritos, 2025, Para emprestar...')}
+                  onPress={() => Alert.alert(tr('Prateleira'), tr('Ex.: Favoritos, 2025, Para emprestar...'))}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
                   <Icon name="help-outline" size={20} color={theme.textSecondary} />
@@ -868,7 +869,7 @@ const EditBooks = ({ route }) => {
                       { color: shelfMode === 'select' ? '#111827' : theme.textSecondary },
                     ]}
                   >
-                    Escolher
+                    {tr('Escolher')}
                   </Text>
                 </TouchableOpacity>
 
@@ -893,7 +894,7 @@ const EditBooks = ({ route }) => {
                       { color: shelfMode === 'create' ? '#111827' : theme.textSecondary },
                     ]}
                   >
-                    Criar
+                    {tr('Criar')}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -920,7 +921,7 @@ const EditBooks = ({ route }) => {
                           dropdownIconColor={theme.textSecondary}
                           mode="dropdown"
                         >
-                          <Picker.Item label="Selecione uma prateleira" value="" />
+                          <Picker.Item label={tr('Selecione uma prateleira')} value="" />
                           {shelves.map((s) => (
                             <Picker.Item key={s} label={s} value={s} />
                           ))}
@@ -933,7 +934,7 @@ const EditBooks = ({ route }) => {
                             styles.input,
                             { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                           ]}
-                          placeholder="Nome da nova prateleira (ex.: Favoritos)"
+                          placeholder={tr('Nome da nova prateleira (ex.: Favoritos)')}
                           placeholderTextColor={theme.label}
                           value={newShelfName}
                           onChangeText={(txt) => {
@@ -951,14 +952,14 @@ const EditBooks = ({ route }) => {
                           activeOpacity={0.85}
                         >
                           <Icon name="add" size={18} color={theme.text} />
-                          <Text style={[styles.inlineBtnTxt, { color: theme.text }]}>Criar e selecionar</Text>
+                          <Text style={[styles.inlineBtnTxt, { color: theme.text }]}>{tr('Criar e selecionar')}</Text>
                         </TouchableOpacity>
                       </View>
                     )}
 
                     {!!String(value || '').trim() && (
                       <Text style={[styles.smallMuted, { color: theme.textSecondary, marginTop: 8 }]}>
-                        Selecionado:{' '}
+                        {tr('Selecionado:')}{' '}
                         <Text style={{ fontWeight: '800', color: theme.text }}>{String(value).trim()}</Text>
                       </Text>
                     )}
@@ -966,7 +967,7 @@ const EditBooks = ({ route }) => {
                 )}
               />
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Data de publicação</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Data de publicação')}</Text>
               <Controller
                 control={control}
                 name="publishedDate"
@@ -977,7 +978,7 @@ const EditBooks = ({ route }) => {
                       styles.input,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder="Data de publicação"
+                    placeholder={tr('Data de publicação')}
                     placeholderTextColor={theme.label}
                     value={value}
                     editable
@@ -985,7 +986,7 @@ const EditBooks = ({ route }) => {
                 )}
               />
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Descrição</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Descrição')}</Text>
               <Controller
                 control={control}
                 name="description"
@@ -996,7 +997,7 @@ const EditBooks = ({ route }) => {
                       styles.textArea,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder="Descrição"
+                    placeholder={tr('Descrição')}
                     placeholderTextColor={theme.label}
                     value={value}
                     onChangeText={onChange}
@@ -1014,9 +1015,9 @@ const EditBooks = ({ route }) => {
                 { backgroundColor: theme.card, borderColor: theme.border, maxWidth: cardMaxWidth },
               ]}
             >
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Progresso da leitura</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{tr('Progresso da leitura')}</Text>
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Visibilidade</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Visibilidade')}</Text>
               <View style={styles.radioGroup}>
                 <View style={styles.radioItem}>
                   <RadioButton
@@ -1026,7 +1027,7 @@ const EditBooks = ({ route }) => {
                     color={theme.primary}
                     uncheckedColor={theme.label}
                   />
-                  <Text style={[styles.radioLabel, { color: theme.text }]}>Público</Text>
+                  <Text style={[styles.radioLabel, { color: theme.text }]}>{tr('Público')}</Text>
                 </View>
                 <View style={styles.radioItem}>
                   <RadioButton
@@ -1036,11 +1037,11 @@ const EditBooks = ({ route }) => {
                     color={theme.primary}
                     uncheckedColor={theme.label}
                   />
-                  <Text style={[styles.radioLabel, { color: theme.text }]}>Privado</Text>
+                  <Text style={[styles.radioLabel, { color: theme.text }]}>{tr('Privado')}</Text>
                 </View>
               </View>
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Status de leitura</Text>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>{tr('Status de leitura')}</Text>
               <View style={styles.radioGroup}>
                 {['lido', 'lendo', 'não lido'].map((opt) => (
                   <View key={opt} style={styles.radioItem}>
@@ -1076,7 +1077,7 @@ const EditBooks = ({ route }) => {
                       uncheckedColor={theme.label}
                     />
                     <Text style={[styles.radioLabel, { color: theme.text }]}>
-                      {opt === 'não lido' ? 'Não lido' : opt[0].toUpperCase() + opt.slice(1)}
+                      {opt === 'não lido' ? tr('Não lido') : opt === 'lido' ? tr('Lido') : tr('Lendo')}
                     </Text>
                   </View>
                 ))}
@@ -1084,7 +1085,7 @@ const EditBooks = ({ route }) => {
 
               {isLearn === 'lendo' && (
                 <>
-                  <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início da leitura</Text>
+                  <Text style={[styles.fieldLabel, { color: theme.text }]}>{tr('Data de início da leitura')}</Text>
                   <TouchableOpacity
                     style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
                     onPress={openStartDatePicker}
@@ -1097,7 +1098,7 @@ const EditBooks = ({ route }) => {
                         { color: readingStartDate ? theme.text : theme.label },
                       ]}
                     >
-                      {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar data'}
+                      {readingStartDate ? formatDateBR(readingStartDate) : tr('Selecionar data')}
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -1106,7 +1107,7 @@ const EditBooks = ({ route }) => {
               {isLearn === 'lido' && (
                 <View style={styles.dateRow}>
                   <View style={styles.dateCol}>
-                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de início</Text>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>{tr('Data de início')}</Text>
                     <TouchableOpacity
                       style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
                       onPress={openStartDatePicker}
@@ -1119,13 +1120,13 @@ const EditBooks = ({ route }) => {
                           { color: readingStartDate ? theme.text : theme.label },
                         ]}
                       >
-                        {readingStartDate ? formatDateBR(readingStartDate) : 'Selecionar'}
+                        {readingStartDate ? formatDateBR(readingStartDate) : tr('Selecionar')}
                       </Text>
                     </TouchableOpacity>
                   </View>
 
                   <View style={styles.dateCol}>
-                    <Text style={[styles.fieldLabel, { color: theme.text }]}>Data de conclusão</Text>
+                    <Text style={[styles.fieldLabel, { color: theme.text }]}>{tr('Data de conclusão')}</Text>
                     <TouchableOpacity
                       style={[styles.inputFake, { borderColor: theme.border, backgroundColor: theme.card }]}
                       onPress={openEndDatePicker}
@@ -1138,7 +1139,7 @@ const EditBooks = ({ route }) => {
                           { color: readingEndDate ? theme.text : theme.label },
                         ]}
                       >
-                        {readingEndDate ? formatDateBR(readingEndDate) : 'Selecionar'}
+                        {readingEndDate ? formatDateBR(readingEndDate) : tr('Selecionar')}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -1148,21 +1149,21 @@ const EditBooks = ({ route }) => {
               {(isLearn === 'lendo' || isLearn === 'lido') && (
                 <>
                   <Text style={[styles.fieldLabel, { color: theme.text }]}>
-                    {isLearn === 'lido' ? 'Páginas lidas / página final' : 'Página atual'}
+                    {isLearn === 'lido' ? tr('Páginas lidas / página final') : tr('Página atual')}
                   </Text>
                   <TextInput
                     style={[
                       styles.input,
                       { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                     ]}
-                    placeholder={isLearn === 'lido' ? 'Ex.: 320' : 'Ex.: 120'}
+                    placeholder={isLearn === 'lido' ? tr('Ex.: 320') : tr('Ex.: 120')}
                     placeholderTextColor={theme.label}
                     keyboardType="numeric"
                     value={currentPage}
                     onChangeText={setCurrentPage}
                   />
 
-                  <Text style={[styles.fieldLabel, { color: theme.text }]}>Comentários sobre a leitura</Text>
+                  <Text style={[styles.fieldLabel, { color: theme.text }]}>{tr('Comentários sobre a leitura')}</Text>
                   <Controller
                     control={control}
                     name="readingComment"
@@ -1173,7 +1174,7 @@ const EditBooks = ({ route }) => {
                           styles.textArea,
                           { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                         ]}
-                        placeholder="Escreva comentários, impressões ou observações"
+                        placeholder={tr('Escreva comentários, impressões ou observações')}
                         placeholderTextColor={theme.label}
                         value={value ?? readingComment}
                         onChangeText={(txt) => {
@@ -1190,7 +1191,7 @@ const EditBooks = ({ route }) => {
 
               {isLearn === 'lido' && (
                 <>
-                  <Text style={[styles.fieldLabel, { color: theme.text }]}>Resenha</Text>
+                  <Text style={[styles.fieldLabel, { color: theme.text }]}>{tr('Resenha')}</Text>
                   <Controller
                     control={control}
                     name="review"
@@ -1201,7 +1202,7 @@ const EditBooks = ({ route }) => {
                           styles.textArea,
                           { backgroundColor: theme.card, borderColor: theme.border, color: theme.text },
                         ]}
-                        placeholder="Escreva sua opinião sobre o livro"
+                        placeholder={tr('Escreva sua opinião sobre o livro')}
                         placeholderTextColor={theme.label}
                         value={value ?? review}
                         onChangeText={(txt) => {
@@ -1230,7 +1231,7 @@ const EditBooks = ({ route }) => {
                   onPress={handleSubmit(handleSaveChanges)}
                   activeOpacity={0.9}
                 >
-                  <Text style={styles.btnText}>{bookId ? 'Salvar alterações' : 'Criar livro'}</Text>
+                  <Text style={styles.btnText}>{bookId ? tr('Salvar alterações') : tr('Criar livro')}</Text>
                 </TouchableOpacity>
 
                 {!!bookId && (
@@ -1243,7 +1244,7 @@ const EditBooks = ({ route }) => {
                     onPress={handleDeleteBook}
                     activeOpacity={0.9}
                   >
-                    <Text style={styles.btnText}>Deletar livro</Text>
+                    <Text style={styles.btnText}>{tr('Deletar livro')}</Text>
                   </TouchableOpacity>
                 )}
               </View>

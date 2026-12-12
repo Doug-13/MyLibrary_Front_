@@ -39,6 +39,7 @@ import FollowButton from '../../components/FolowButton.js';
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t as tr } from '../../i18n';
 
 // Constantes visuais
 const RADIUS = 12;
@@ -194,7 +195,7 @@ const SearchFriends = ({ navigation }) => {
     } catch (e) {
       console.error('carregarBase erro', e);
       setBaseUsuarios([]);
-      setError('Não foi possível carregar a lista inicial.');
+      setError(tr('Não foi possível carregar a lista inicial.'));
     } finally {
       setLoadingBase(false);
       setRefreshing(false);
@@ -320,7 +321,7 @@ const SearchFriends = ({ navigation }) => {
           shareOptions = {
             title: SHARE_CONFIG.INVITE_TITLE,
             subject: SHARE_CONFIG.INVITE_TITLE,
-            message: `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\nBaixe o app aqui:\n${APP_LINK}`,
+            message: `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\n${tr('Baixe o app aqui:')}\n${APP_LINK}`,
             url: normalizeFileUrl(rawUri),
             type: 'image/png',
             filename: `${APP_NAME.toLowerCase().replace(/\s/g, '-')}-convite`,
@@ -338,7 +339,7 @@ const SearchFriends = ({ navigation }) => {
         shareOptions = {
           title: SHARE_CONFIG.INVITE_TITLE,
           subject: SHARE_CONFIG.INVITE_TITLE,
-          message: `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\nBaixe o app aqui:\n${APP_LINK}`,
+          message: `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\n${tr('Baixe o app aqui:')}\n${APP_LINK}`,
           failOnCancel: false,
         };
       }
@@ -347,7 +348,7 @@ const SearchFriends = ({ navigation }) => {
     } catch (e) {
       if (String(e?.message || '').toLowerCase().includes('cancel')) return;
       console.warn('[Share] erro:', e);
-      Alert.alert('Erro', 'Não foi possível compartilhar o convite.');
+      Alert.alert(tr('Erro'), tr('Não foi possível compartilhar o convite.'));
     }
   }, []);
 
@@ -417,8 +418,8 @@ const SearchFriends = ({ navigation }) => {
         <Icon name="person-add" size={22} color={theme.primary} />
       </View>
       <View style={styles.inviteTextWrap}>
-        <Text style={styles.inviteTitle}>Não achou seu amigo?</Text>
-        <Text style={styles.inviteSubtitle}>Convide compartilhando um link 🔗</Text>
+        <Text style={styles.inviteTitle}>{tr('Não achou seu amigo?')}</Text>
+        <Text style={styles.inviteSubtitle}>{tr('Convide compartilhando um link 🔗')}</Text>
       </View>
       <Icon name="share" size={20} color={theme.primary} />
     </TouchableOpacity>
@@ -441,7 +442,7 @@ const SearchFriends = ({ navigation }) => {
         </TouchableOpacity>
 
         <Text style={styles.heroTitle} numberOfLines={1}>
-          Procurar Amigos
+          {tr('Procurar Amigos')}
         </Text>
 
         <View style={{ width: 26 }} />
@@ -452,7 +453,7 @@ const SearchFriends = ({ navigation }) => {
 
         <TextInput
           style={styles.searchInput}
-          placeholder="Pesquise pelo nome..."
+          placeholder={tr('Pesquise pelo nome...')}
           placeholderTextColor={theme.label}
           value={textoBusca}
           onChangeText={setTextoBusca}
@@ -498,12 +499,12 @@ const SearchFriends = ({ navigation }) => {
             </View>
           </View>
           <View style={styles.shareInviteBadge}>
-            <Text style={styles.shareInviteBadgeText}>Convite especial</Text>
+            <Text style={styles.shareInviteBadgeText}>{tr('Convite especial')}</Text>
           </View>
           <Text style={styles.shareInviteTitle}>{SHARE_CONFIG.INVITE_CARD_TITLE}</Text>
           <Text style={styles.shareInviteDescription}>{SHARE_CONFIG.INVITE_CARD_DESCRIPTION}</Text>
           <View style={styles.shareInviteLinkBox}>
-            <Text style={styles.shareInviteLinkLabel}>Baixe o app</Text>
+            <Text style={styles.shareInviteLinkLabel}>{tr('Baixe o app')}</Text>
             <Text style={styles.shareInviteLink}>{APP_LINK}</Text>
           </View>
           <View style={styles.shareInviteFooter}>
@@ -520,7 +521,7 @@ const SearchFriends = ({ navigation }) => {
         {loadingBase && baseUsuarios.length === 0 ? (
           <View style={styles.loadingWrap}>
             <ActivityIndicator size="large" color={theme.primary} />
-            <Text style={{ color: theme.textSecondary, marginTop: 8 }}>Carregando sugestões…</Text>
+            <Text style={{ color: theme.textSecondary, marginTop: 8 }}>{tr('Carregando sugestões…')}</Text>
           </View>
         ) : (
           <FlatList
@@ -538,9 +539,9 @@ const SearchFriends = ({ navigation }) => {
                 <Text style={styles.emptyText}>
                   {searchResults !== null
                     ? searching
-                      ? 'Buscando...'
-                      : 'Nenhum usuário encontrado para sua pesquisa.'
-                    : 'Nenhum usuário disponível.'}
+                      ? tr('Buscando...')
+                      : tr('Nenhum usuário encontrado para sua pesquisa.')
+                    : tr('Nenhum usuário disponível.')}
                 </Text>
               </View>
             }

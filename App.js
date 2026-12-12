@@ -10,6 +10,7 @@ import Routes from './routes';
 import { AuthProvider, AuthContext } from './context/AuthContext';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, ThemeContext } from './context/ThemeContext';
+import { LanguageProvider, LanguageContext } from './context/LanguageContext';
 import { Provider as PaperProvider } from 'react-native-paper';
 
 import { displayRemoteMessage } from './src/service/push/displayRemoteMessage';
@@ -66,8 +67,24 @@ function PushHandler() {
   return null;
 }
 
+// Mantém o idioma salvo no perfil (o back usa para as notificações push).
+function LanguageSync() {
+  const { signed, user, updateSettings } = useContext(AuthContext);
+  const { language } = useContext(LanguageContext);
+
+  useEffect(() => {
+    if (!signed || !user?.idFirebase || typeof updateSettings !== 'function') return;
+    if (user.language === language) return;
+    updateSettings({ language }).catch?.(() => { });
+  }, [signed, user?.idFirebase, user?.language, language, updateSettings]);
+
+  return null;
+}
+
 function AppShell() {
   const { navTheme, theme, paperTheme } = useContext(ThemeContext);
+  // Ao trocar o idioma, as telas são remontadas para pegar os novos textos.
+  const { language } = useContext(LanguageContext);
   const barStyle = navTheme.dark ? 'light-content' : 'dark-content';
 
   return (
@@ -77,7 +94,8 @@ function AppShell() {
           <StatusBar backgroundColor={theme.bg} barStyle={barStyle} />
           <AuthProvider>
             <PushHandler />
-            <Routes />
+            <LanguageSync />
+            <Routes key={language} />
           </AuthProvider>
         </NavigationContainer>
       </SafeAreaProvider>
@@ -88,7 +106,9 @@ function AppShell() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AppShell />
+      <LanguageProvider>
+        <AppShell />
+      </LanguageProvider>
     </ThemeProvider>
   );
 }

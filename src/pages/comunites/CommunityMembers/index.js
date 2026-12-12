@@ -21,6 +21,7 @@ import axios from 'axios';
 import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
+import { t } from '../../../i18n';
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅ hook correto
 
 const PAGE_SIZE = 10;
@@ -88,7 +89,7 @@ const CommunityMembers = () => {
       setMembers(sortMembers(data));
     } catch (error) {
       console.log('Erro ao buscar membros:', error?.response?.data || error?.message);
-      Alert.alert('Erro', 'Não foi possível carregar os membros.');
+      Alert.alert(t('Erro'), t('Não foi possível carregar os membros.'));
     } finally {
       setLoading(false);
     }
@@ -117,18 +118,18 @@ const CommunityMembers = () => {
         { role: 'moderator', userId: userMongoId },
         { headers: { Authorization: `Bearer ${userToken}` } },
       );
-      Alert.alert('Sucesso', 'Membro promovido para moderador.');
+      Alert.alert(t('Sucesso'), t('Membro promovido para moderador.'));
       load();
     } catch (error) {
-      Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível alterar o papel do membro.');
+      Alert.alert(t('Erro'), error?.response?.data?.message || t('Não foi possível alterar o papel do membro.'));
     }
   };
 
   const demoteToMember = async targetUserId => {
-    Alert.alert('Remover moderação', 'Deseja remover o papel de moderador deste membro?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('Remover moderação'), t('Deseja remover o papel de moderador deste membro?'), [
+      { text: t('Cancelar'), style: 'cancel' },
       {
-        text: 'Remover', style: 'destructive',
+        text: t('Remover'), style: 'destructive',
         onPress: async () => {
           try {
             await axios.patch(
@@ -136,10 +137,10 @@ const CommunityMembers = () => {
               { role: 'member', userId: userMongoId },
               { headers: { Authorization: `Bearer ${userToken}` } },
             );
-            Alert.alert('Sucesso', 'Moderação removida.');
+            Alert.alert(t('Sucesso'), t('Moderação removida.'));
             load();
           } catch (error) {
-            Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível alterar o papel do membro.');
+            Alert.alert(t('Erro'), error?.response?.data?.message || t('Não foi possível alterar o papel do membro.'));
           }
         },
       },
@@ -147,20 +148,20 @@ const CommunityMembers = () => {
   };
 
   const removeMember = async targetUserId => {
-    Alert.alert('Remover membro', 'Deseja realmente remover este membro?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('Remover membro'), t('Deseja realmente remover este membro?'), [
+      { text: t('Cancelar'), style: 'cancel' },
       {
-        text: 'Remover', style: 'destructive',
+        text: t('Remover'), style: 'destructive',
         onPress: async () => {
           try {
             await axios.delete(
               `${API_BASE_URL}/communities/${communityId}/members/${targetUserId}`,
               { headers: { Authorization: `Bearer ${userToken}` } },
             );
-            Alert.alert('Sucesso', 'Membro removido com sucesso.');
+            Alert.alert(t('Sucesso'), t('Membro removido com sucesso.'));
             load();
           } catch (error) {
-            Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível remover o membro.');
+            Alert.alert(t('Erro'), error?.response?.data?.message || t('Não foi possível remover o membro.'));
           }
         },
       },
@@ -169,23 +170,23 @@ const CommunityMembers = () => {
 
   const deleteCommunity = async () => {
     Alert.alert(
-      'Excluir comunidade',
-      `Deseja realmente excluir a comunidade "${communityName || 'Comunidade'}"? Esta ação não poderá ser desfeita.`,
+      t('Excluir comunidade'),
+      t('Deseja realmente excluir a comunidade "{{name}}"? Esta ação não poderá ser desfeita.', { name: communityName || t('Comunidade') }),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('Cancelar'), style: 'cancel' },
         {
-          text: 'Excluir', style: 'destructive',
+          text: t('Excluir'), style: 'destructive',
           onPress: async () => {
             try {
               setDeleting(true);
               await axios.delete(`${API_BASE_URL}/communities/${communityId}`, {
                 headers: { Authorization: `Bearer ${userToken}` },
               });
-              Alert.alert('Sucesso', 'Comunidade excluída com sucesso.', [
+              Alert.alert(t('Sucesso'), t('Comunidade excluída com sucesso.'), [
                 { text: 'OK', onPress: () => navigation.navigate('CommunitiesHome') },
               ]);
             } catch (error) {
-              Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível excluir a comunidade.');
+              Alert.alert(t('Erro'), error?.response?.data?.message || t('Não foi possível excluir a comunidade.'));
             } finally {
               setDeleting(false);
             }
@@ -195,11 +196,11 @@ const CommunityMembers = () => {
     );
   };
 
-  const getRoleLabel     = role => ({ owner: 'Criador', moderator: 'Moderador', member: 'Membro' }[role] || 'Participante');
+  const getRoleLabel     = role => ({ owner: t('Criador'), moderator: t('Moderador'), member: t('Membro') }[role] || t('Participante'));
   const getUserObject    = item => (item?.user && typeof item.user === 'object') ? item.user : (item?.userId && typeof item.userId === 'object') ? item.userId : {};
   const getUserId        = item => { const u = getUserObject(item); return u?._id || u?.id || (typeof item?.userId === 'string' ? item.userId : null) || item?.participantId || null; };
   const getUserPhoto     = item => { const u = getUserObject(item); return u?.foto_perfil || u?.profileImage || null; };
-  const getUserName      = item => { const u = getUserObject(item); return u?.nome_completo || u?.name || u?.nome || u?.fullName || u?.displayName || u?.username || 'Usuário'; };
+  const getUserName      = item => { const u = getUserObject(item); return u?.nome_completo || u?.name || u?.nome || u?.fullName || u?.displayName || u?.username || t('Usuário'); };
   const getUserSubtitle  = item => { const u = getUserObject(item); return u?.username || u?.email || u?.apelido || getRoleLabel(item.role); };
 
   const filteredMembers = useMemo(() => {
@@ -255,7 +256,7 @@ const CommunityMembers = () => {
                 activeOpacity={0.9}
                 onPress={() => promoteToModerator(targetUserId)}
               >
-                <Text style={styles.promoteButtonText}>Promover moderador</Text>
+                <Text style={styles.promoteButtonText}>{t('Promover moderador')}</Text>
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
@@ -263,7 +264,7 @@ const CommunityMembers = () => {
                 activeOpacity={0.9}
                 onPress={() => demoteToMember(targetUserId)}
               >
-                <Text style={styles.demoteButtonText}>Remover moderação</Text>
+                <Text style={styles.demoteButtonText}>{t('Remover moderação')}</Text>
               </TouchableOpacity>
             )}
             <TouchableOpacity
@@ -271,7 +272,7 @@ const CommunityMembers = () => {
               activeOpacity={0.9}
               onPress={() => removeMember(targetUserId)}
             >
-              <Text style={styles.removeButtonText}>Remover</Text>
+              <Text style={styles.removeButtonText}>{t('Remover')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -288,7 +289,7 @@ const CommunityMembers = () => {
             <TouchableOpacity onPress={() => navigation.navigate('CommunityDetail', { communityId })} style={styles.iconBtn}>
               <Ionicons name="chevron-back" size={22} color={onPrimary} />
             </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: onPrimary }]}>Membros</Text>
+            <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Membros')}</Text>
             <View style={styles.iconBtn} />
           </View>
         </View>
@@ -305,11 +306,11 @@ const CommunityMembers = () => {
 
       <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
         <View style={styles.heroRow}>
-          <TouchableOpacity onPress={() => navigation.navigate('CommunityDetail', { communityId })} style={styles.iconBtn} accessibilityLabel="Voltar">
+          <TouchableOpacity onPress={() => navigation.navigate('CommunityDetail', { communityId })} style={styles.iconBtn} accessibilityLabel={t('Voltar')}>
             <Ionicons name="chevron-back" size={22} color={onPrimary} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>Membros</Text>
-          <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn} accessibilityLabel="Ir para comunidades">
+          <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Membros')}</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn} accessibilityLabel={t('Ir para comunidades')}>
             <Ionicons name="home-outline" size={20} color={onPrimary} />
           </TouchableOpacity>
         </View>
@@ -327,10 +328,10 @@ const CommunityMembers = () => {
               <Icon name="groups" size={24} color={heroText} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: heroText }]}>Membros da comunidade</Text>
+              <Text style={[styles.heroTitle, { color: heroText }]}>{t('Membros da comunidade')}</Text>
               <Text style={[styles.heroSubtitle, { color: heroTextSub }]}>
-                Gerencie os participantes de{' '}
-                <Text style={{ fontWeight: '800', color: heroText }}>{communityName || 'Comunidade'}</Text>
+                {t('Gerencie os participantes de')}{' '}
+                <Text style={{ fontWeight: '800', color: heroText }}>{communityName || t('Comunidade')}</Text>
               </Text>
             </View>
           </View>
@@ -357,7 +358,7 @@ const CommunityMembers = () => {
           <Ionicons name="search-outline" size={18} color={theme.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: inputTextColor }]}
-            placeholder="Buscar membro..."
+            placeholder={t('Buscar membro...')}
             placeholderTextColor={theme.textSecondary}
             value={search}
             onChangeText={handleSearchChange}
@@ -374,7 +375,7 @@ const CommunityMembers = () => {
         </View>
 
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Lista de membros</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Lista de membros')}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
             {filteredMembers.length} participante{filteredMembers.length !== 1 ? 's' : ''} encontrado{filteredMembers.length !== 1 ? 's' : ''}
           </Text>
@@ -384,10 +385,10 @@ const CommunityMembers = () => {
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="people-outline" size={40} color={theme.textSecondary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {search ? 'Nenhum membro encontrado' : 'Sem participantes ainda'}
+              {search ? t('Nenhum membro encontrado') : t('Sem participantes ainda')}
             </Text>
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              {search ? `Nenhum resultado para "${search}".` : 'Quando houver participantes na comunidade, eles aparecerão aqui.'}
+              {search ? t('Nenhum resultado para "{{query}}".', { query: search }) : t('Quando houver participantes na comunidade, eles aparecerão aqui.')}
             </Text>
           </View>
         ) : (
@@ -401,7 +402,7 @@ const CommunityMembers = () => {
               >
                 <Ionicons name="add-circle-outline" size={20} color="#4E8CFF" />
                 <Text style={styles.loadMoreText}>
-                  Ver mais {Math.min(PAGE_SIZE, filteredMembers.length - visibleCount)} membros
+                  {t('Ver mais')} {Math.min(PAGE_SIZE, filteredMembers.length - visibleCount)} membros
                 </Text>
               </TouchableOpacity>
             )}
@@ -412,10 +413,10 @@ const CommunityMembers = () => {
           <View style={[styles.deleteCommunityCard, { backgroundColor: dangerSoft, borderColor: dangerBorder }]}>
             <View style={styles.deleteCommunityHeader}>
               <Ionicons name="warning-outline" size={20} color="#DC3545" />
-              <Text style={styles.deleteCommunityTitle}>Zona de perigo</Text>
+              <Text style={styles.deleteCommunityTitle}>{t('Zona de perigo')}</Text>
             </View>
             <Text style={[styles.deleteCommunityText, { color: theme.textSecondary }]}>
-              Exclua a comunidade permanentemente. Esta ação remove a comunidade da listagem e impede novos acessos.
+              {t('Exclua a comunidade permanentemente. Esta ação remove a comunidade da listagem e impede novos acessos.')}
             </Text>
             <TouchableOpacity
               style={styles.deleteCommunityButton}
@@ -425,7 +426,7 @@ const CommunityMembers = () => {
             >
               {deleting
                 ? <ActivityIndicator size="small" color="#FFFFFF" />
-                : <Text style={styles.deleteCommunityButtonText}>Excluir comunidade</Text>}
+                : <Text style={styles.deleteCommunityButtonText}>{t('Excluir comunidade')}</Text>}
             </TouchableOpacity>
           </View>
         )}

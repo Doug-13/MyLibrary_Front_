@@ -12,6 +12,7 @@ import { API_BASE_URL } from '../config/api';
 import GoalModal from './GoalModal';
 import CelebrationModal from './CelebrationModal';
 import { track } from '../service/analytics';
+import { t as tr } from '../i18n';
 
 const ON_PRIMARY = '#111827';
 const collapsedKey = (id) => `mylibrary/gettingStartedCollapsed/${id}`;
@@ -31,6 +32,18 @@ async function api(path, options = {}) {
   }
   return res.json();
 }
+
+// Títulos dos "primeiros passos" pela chave (o back manda em português).
+const STEP_TITLES = {
+  genres: () => tr('Escolher seus gêneros favoritos'),
+  first_book: () => tr('Colocar o primeiro livro na estante'),
+  reading: () => tr('Começar a ler um livro'),
+  progress: () => tr('Registrar páginas lidas'),
+  goal: (year) => tr('Definir sua meta de {{year}}', { year }),
+  follow: () => tr('Seguir um leitor'),
+  invite: () => tr('Convidar um amigo (+{{xp}} XP)', { xp: 50 }),
+};
+const stepTitle = (s, year) => (STEP_TITLES[s?.key] ? STEP_TITLES[s.key](year) : tr(s?.title));
 
 function ProgressBar({ pct, color, track: trackColor }) {
   const w = `${Math.max(0, Math.min(1, pct || 0)) * 100}%`;
@@ -64,8 +77,8 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
         const total = json?.gettingStarted?.total ?? 0;
         setCelebration({
           emoji: done === total ? '🏆' : '✨',
-          title: done === total ? 'Primeiros passos completos!' : 'Passo concluído!',
-          message: done === total ? 'Você já domina o MyLibrary. Continue a sequência!' : `${done} de ${total} primeiros passos.`,
+          title: done === total ? tr('Primeiros passos completos!') : tr('Passo concluído!'),
+          message: done === total ? tr('Você já domina o MyLibrary. Continue a sequência!') : tr('{{done}} de {{total}} primeiros passos.', { done, total }),
         });
       }
       prevStepsDone.current = done;
@@ -116,17 +129,17 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
         await load();
 
         if (finished) {
-          setCelebration({ emoji: '🎉', title: 'Livro concluído!', message: `Você terminou "${book.title}". +30 XP` });
+          setCelebration({ emoji: '🎉', title: tr('Livro concluído!'), message: tr('Você terminou "{{title}}". +30 XP', { title: book.title }) });
         } else if (!wasReadToday) {
           const cur = (data?.streak?.current || 0) + 1;
           setCelebration({
             emoji: '🔥',
-            title: cur > 1 ? `${cur} dias seguidos!` : 'Sequência iniciada!',
-            message: 'Volte amanhã e leia um pouco para manter a sequência.',
+            title: cur > 1 ? tr('{{count}} dias seguidos!', { count: cur }) : tr('Sequência iniciada!'),
+            message: tr('Volte amanhã e leia um pouco para manter a sequência.'),
           });
         }
       } catch (e) {
-        setCelebration({ emoji: '⚠️', title: 'Não deu para salvar', message: e?.message || 'Tente de novo.' });
+        setCelebration({ emoji: '⚠️', title: tr('Não deu para salvar'), message: e?.message || tr('Tente de novo.') });
       } finally {
         setBusyBook('');
       }
@@ -179,14 +192,14 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
             🔥 {streak?.current || 0}
           </Text>
           <Text style={styles.label}>
-            {streak?.current === 1 ? 'dia seguido' : 'dias seguidos'}
+            {streak?.current === 1 ? tr('dia seguido') : tr('dias seguidos')}
           </Text>
           <Text style={[styles.hint, streak?.atRisk && { color: theme.error || '#B91C1C', fontWeight: '800' }]} numberOfLines={2}>
             {streak?.readToday
-              ? `Hoje: ${pagesToday} pág. ✓`
+              ? tr('Hoje: {{pages}} pág. ✓', { pages: pagesToday })
               : streak?.atRisk
-                ? 'Leia hoje para não perder!'
-                : 'Registre páginas para começar'}
+                ? tr('Leia hoje para não perder!')
+                : tr('Registre páginas para começar')}
           </Text>
         </TouchableOpacity>
 
@@ -196,7 +209,7 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
               <Text style={styles.big}>
                 {goal.completed}/{goal.target}
               </Text>
-              <Text style={styles.label}>livros em {goal.year}</Text>
+              <Text style={styles.label}>{tr('livros em {{year}}', { year: goal.year })}</Text>
               <View style={{ marginTop: 8 }}>
                 <ProgressBar pct={goal.completed / goal.target} color={theme.primary} track={theme.border} />
               </View>
@@ -204,9 +217,9 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
           ) : (
             <>
               <Text style={styles.big}>🎯</Text>
-              <Text style={styles.label}>Meta de {year}</Text>
+              <Text style={styles.label}>{tr('Meta de {{year}}', { year })}</Text>
               <Text style={styles.hint}>
-                {completedThisYear ? `${completedThisYear} lidos este ano. ` : ''}Toque para definir
+                {completedThisYear ? tr('{{count}} lidos este ano. ', { count: completedThisYear }) : ''}{tr('Toque para definir')}
               </Text>
             </>
           )}
@@ -216,7 +229,7 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
       {/* Lendo agora: +páginas em 1 toque */}
       {reading.length > 0 && (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Lendo agora</Text>
+          <Text style={styles.cardTitle}>{tr('Lendo agora')}</Text>
           {reading.map((b) => {
             const pct = b.page_count > 0 ? b.currentPage / b.page_count : 0;
             return (
@@ -230,7 +243,7 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
                     {b.title}
                   </Text>
                   <Text style={styles.hint} numberOfLines={1}>
-                    {b.page_count > 0 ? `pág. ${b.currentPage} de ${b.page_count}` : `pág. ${b.currentPage}`}
+                    {b.page_count > 0 ? tr('pág. {{current}} de {{total}}', { current: b.currentPage, total: b.page_count }) : tr('pág. {{current}}', { current: b.currentPage })}
                   </Text>
                   {b.page_count > 0 && (
                     <View style={{ marginVertical: 6 }}>
@@ -246,7 +259,7 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
                           key={n}
                           style={styles.pageBtn}
                           onPress={() => addPages(b, n)}
-                          accessibilityLabel={`Adicionar ${n} páginas`}
+                          accessibilityLabel={tr('Adicionar {{count}} páginas', { count: n })}
                         >
                           <Text style={styles.pageBtnTxt}>+{n}</Text>
                         </TouchableOpacity>
@@ -265,7 +278,7 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
         <View style={styles.card}>
           <TouchableOpacity style={styles.stepsHeader} onPress={toggleCollapsed}>
             <Text style={styles.cardTitle}>
-              Primeiros passos · {gettingStarted.done}/{gettingStarted.total}
+              {tr('Primeiros passos')} · {gettingStarted.done}/{gettingStarted.total}
             </Text>
             <Ionicons name={collapsed ? 'chevron-down' : 'chevron-up'} size={18} color={theme.text} />
           </TouchableOpacity>
@@ -286,7 +299,7 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
                   size={20}
                   color={s.done ? theme.success || '#28A745' : theme.label}
                 />
-                <Text style={[styles.stepTxt, s.done && styles.stepDone]}>{s.title}</Text>
+                <Text style={[styles.stepTxt, s.done && styles.stepDone]}>{stepTitle(s, year)}</Text>
                 {!s.done && <Ionicons name="chevron-forward" size={16} color={theme.label} />}
               </TouchableOpacity>
             ))}
@@ -298,9 +311,9 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
         <TouchableOpacity style={styles.invite} activeOpacity={0.9} onPress={() => runAction('invite')}>
           <Text style={{ fontSize: 26 }}>🎁</Text>
           <View style={{ flex: 1 }}>
-            <Text style={styles.inviteTitle}>Convide amigos, ganhe XP</Text>
+            <Text style={styles.inviteTitle}>{tr('Convide amigos, ganhe XP')}</Text>
             <Text style={styles.inviteTxt}>
-              +50 XP por amigo que entrar. Vocês passam a se seguir e ver as leituras um do outro.
+              {tr('+50 XP por amigo que entrar. Vocês passam a se seguir e ver as leituras um do outro.')}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={ON_PRIMARY} />

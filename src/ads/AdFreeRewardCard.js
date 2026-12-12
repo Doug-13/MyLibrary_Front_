@@ -11,6 +11,7 @@ import {
   showRewardedForAdFree,
   useAdsState,
 } from './adsManager';
+import { t } from '../i18n';
 
 function fmt(ms) {
   const m = Math.max(0, Math.ceil(ms / 60000));
@@ -38,12 +39,12 @@ export default function AdFreeRewardCard({ colors = {} }) {
 
   return (
     <View style={[styles.card, { borderColor: colors.border || '#ddd', backgroundColor: colors.card || 'transparent' }]}>
-      <Text style={[styles.title, { color: text }]}>Navegar sem anúncios</Text>
+      <Text style={[styles.title, { color: text }]}>{t('Navegar sem anúncios')}</Text>
       {remaining > 0 ? (
-        <Text style={[styles.desc, { color: sub }]}>Você está sem anúncios por mais {fmt(remaining)}. 🎉</Text>
+        <Text style={[styles.desc, { color: sub }]}>{t('Você está sem anúncios por mais {{time}}. 🎉', { time: fmt(remaining) })}</Text>
       ) : (
         <Text style={[styles.desc, { color: sub }]}>
-          Assista um vídeo curto e use o app {AD_FREE_MINUTES} minutos sem anúncios.
+          {t('Assista um vídeo curto e use o app {{minutes}} minutos sem anúncios.', { minutes: AD_FREE_MINUTES })}
         </Text>
       )}
 
@@ -61,7 +62,7 @@ export default function AdFreeRewardCard({ colors = {} }) {
             <ActivityIndicator color="#fff" />
           ) : (
             <Text style={styles.btnText}>
-              {ready ? (remaining > 0 ? `Somar +${AD_FREE_MINUTES} min` : 'Assistir vídeo') : 'Carregando vídeo...'}
+              {ready ? (remaining > 0 ? t('Somar +{{minutes}} min', { minutes: AD_FREE_MINUTES }) : t('Assistir vídeo')) : t('Carregando vídeo...')}
             </Text>
           )}
         </TouchableOpacity>
@@ -69,7 +70,7 @@ export default function AdFreeRewardCard({ colors = {} }) {
 
       {ads.privacyOptionsRequired && (
         <TouchableOpacity onPress={openAdPrivacyOptions} style={styles.link}>
-          <Text style={{ color: primary }}>Privacidade dos anúncios</Text>
+          <Text style={{ color: primary }}>{t('Privacidade dos anúncios')}</Text>
         </TouchableOpacity>
       )}
     </View>

@@ -13,6 +13,7 @@ import FriendsView from '../src/pages/FriendsView';
 
 import { AuthContext } from '../context/AuthContext.js';
 import { API_BASE_URL } from '../src/config/api.js';
+import { t } from '../src/i18n';
 
 const Tab = createBottomTabNavigator();
 
@@ -169,13 +170,13 @@ function BottomTabsRoutes({ navigation }) {
       <Tab.Screen
         name="HomeMainScreen"
         component={MainScreen}
-        options={{ title: 'Início', tabBarLabel: 'Início' }}
+        options={{ title: t('Início'), tabBarLabel: t('Início') }}
       />
 
       <Tab.Screen
         name="Chat"
         component={ChatScreen}
-        options={{ title: 'Mensagens', tabBarLabel: 'Mensagens' }}
+        options={{ title: t('Mensagens'), tabBarLabel: t('Mensagens') }}
         listeners={{
           tabPress: () => fetchUnreadCount(),
         }}
@@ -206,13 +207,13 @@ function BottomTabsRoutes({ navigation }) {
       <Tab.Screen
         name="Amigos"
         component={FriendsView}
-        options={{ title: 'Amigos', tabBarLabel: 'Amigos' }}
+        options={{ title: t('Amigos'), tabBarLabel: t('Amigos') }}
       />
 
       <Tab.Screen
         name="Perfil"
         component={ViewProfile}
-        options={{ title: 'Perfil', tabBarLabel: 'Perfil' }}
+        options={{ title: t('Perfil'), tabBarLabel: t('Perfil') }}
       />
     </Tab.Navigator>
   );

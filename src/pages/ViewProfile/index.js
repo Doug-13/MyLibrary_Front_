@@ -25,10 +25,11 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { initAds } from '../../ads/adsManager';
+import { t as tr, getLocale } from '../../i18n';
 
 // ---------- Helpers ----------
 const translateVisibility = (v) =>
-  v === 'public' ? 'Pública' : v === 'private' ? 'Privada' : v === 'friends' ? 'Somente amigos' : '—';
+  v === 'public' ? tr('Pública') : v === 'private' ? tr('Privada') : v === 'friends' ? tr('Somente amigos') : '—';
 
 // ✅ Data em pt-BR e sem “voltar 1 dia” quando vier como "YYYY-MM-DD"
 const formatDatePTBR = (value) => {
@@ -45,7 +46,7 @@ const formatDatePTBR = (value) => {
 
   if (Number.isNaN(d.getTime())) return '';
 
-  return d.toLocaleDateString('pt-BR', {
+  return d.toLocaleDateString(getLocale(), {
     timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
@@ -60,7 +61,7 @@ const InfoRow = ({ icon, label, value, styles, t }) => (
     </View>
     <Text style={styles.infoLabel}>{label}</Text>
     <Text style={styles.infoValue} numberOfLines={2}>
-      {value || 'Não informado'}
+      {value || tr('Não informado')}
     </Text>
   </View>
 );
@@ -158,8 +159,8 @@ export default function ProfilePage() {
   const handleEditProfile = useCallback(() => navigation.navigate('Profile'), [navigation]);
 
   const genresText = userData?.generos_favoritos?.length
-    ? userData.generos_favoritos.join(', ')
-    : 'Não informado';
+    ? userData.generos_favoritos.map((g) => tr(g)).join(', ')
+    : tr('Não informado');
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
@@ -170,16 +171,16 @@ export default function ProfilePage() {
       />
 
       <View style={styles.topBar}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityLabel="Voltar">
+        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityLabel={tr('Voltar')}>
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.topTitle}>Meu Perfil</Text>
+        <Text style={styles.topTitle}>{tr('Meu Perfil')}</Text>
 
         <TouchableOpacity
           style={[styles.iconBtn, styles.editBtn]}
           onPress={handleEditProfile}
-          accessibilityLabel="Editar perfil"
+          accessibilityLabel={tr('Editar perfil')}
         >
           <Ionicons name="pencil" size={18} color={onPrimary} />
         </TouchableOpacity>
@@ -209,10 +210,10 @@ export default function ProfilePage() {
 
           <View style={styles.chipsRow}>
             {userData?.role?.isReader ? (
-              <Chip icon="book" text="Leitor" tone="dark" styles={styles} onPrimary={onPrimary} />
+              <Chip icon="book" text={tr('Leitor')} tone="dark" styles={styles} onPrimary={onPrimary} />
             ) : null}
             {userData?.role?.isWriter ? (
-              <Chip icon="pencil" text="Escritor" tone="dark" styles={styles} onPrimary={onPrimary} />
+              <Chip icon="pencil" text={tr('Escritor')} tone="dark" styles={styles} onPrimary={onPrimary} />
             ) : null}
             <Chip
               icon="lock-closed"
@@ -223,12 +224,12 @@ export default function ProfilePage() {
           </View>
 
           <Text style={styles.bio} numberOfLines={3}>
-            {userData?.sobremim ? `"${userData.sobremim}"` : 'Nenhuma descrição disponível.'}
+            {userData?.sobremim ? `"${userData.sobremim}"` : tr('Nenhuma descrição disponível.')}
           </Text>
 
           <TouchableOpacity style={styles.cta} onPress={handleEditProfile} activeOpacity={0.9}>
             <Ionicons name="create" size={16} color={onPrimary} />
-            <Text style={styles.ctaTxt}>Editar perfil</Text>
+            <Text style={styles.ctaTxt}>{tr('Editar perfil')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -261,23 +262,23 @@ export default function ProfilePage() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Detalhes</Text>
+          <Text style={styles.sectionTitle}>{tr('Detalhes')}</Text>
 
-          <InfoRow icon="call" label="Telefone" value={userData?.telefone} styles={styles} t={theme} />
+          <InfoRow icon="call" label={tr('Telefone')} value={userData?.telefone} styles={styles} t={theme} />
 
           <InfoRow
             icon="calendar"
-            label="Data de nascimento"
-            value={userData?.data_nascimento ? formatDatePTBR(userData.data_nascimento) : 'Não informado'}
+            label={tr('Data de nascimento')}
+            value={userData?.data_nascimento ? formatDatePTBR(userData.data_nascimento) : tr('Não informado')}
             styles={styles}
             t={theme}
           />
 
-          <InfoRow icon="pricetags" label="Gêneros favoritos" value={genresText} styles={styles} t={theme} />
+          <InfoRow icon="pricetags" label={tr('Gêneros favoritos')} value={genresText} styles={styles} t={theme} />
 
           <InfoRow
             icon="eye"
-            label="Visibilidade da biblioteca"
+            label={tr('Visibilidade da biblioteca')}
             value={translateVisibility(userData?.visibilidade_biblioteca)}
             styles={styles}
             t={theme}

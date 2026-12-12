@@ -1,6 +1,7 @@
 // src/components/GoalModal.js — "Quantos livros você quer ler em 2027?"
 import React, { memo, useState } from 'react';
 import { Modal, View, Text, TouchableOpacity, TextInput, StyleSheet, ActivityIndicator, Pressable } from 'react-native';
+import { t } from '../i18n';
 
 const OPTIONS = [
   { n: 6, label: '1 a cada 2 meses' },
@@ -16,13 +17,13 @@ function GoalModal({ visible, theme: t, year, current, onSave, onClose }) {
   const n = parseInt(value, 10);
 
   const save = async () => {
-    if (!n || n < 1 || n > 500) return setError('Escolha entre 1 e 500 livros.');
+    if (!n || n < 1 || n > 500) return setError(t('Escolha entre 1 e 500 livros.'));
     setSaving(true);
     setError('');
     try {
       await onSave(n);
     } catch (e) {
-      setError(e?.message || 'Não foi possível salvar.');
+      setError(e?.message || t('Não foi possível salvar.'));
     } finally {
       setSaving(false);
     }
@@ -33,8 +34,8 @@ function GoalModal({ visible, theme: t, year, current, onSave, onClose }) {
       <View style={s.backdrop}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View style={[s.card, { backgroundColor: t.card }]}>
-          <Text style={[s.title, { color: t.text }]}>🎯 Sua meta de {year}</Text>
-          <Text style={{ color: t.textSecondary, marginBottom: 14 }}>Quantos livros você quer ler este ano?</Text>
+          <Text style={[s.title, { color: t.text }]}>{t('🎯 Sua meta de {{year}}', { year })}</Text>
+          <Text style={{ color: t.textSecondary, marginBottom: 14 }}>{t('Quantos livros você quer ler este ano?')}</Text>
           <View style={s.grid}>
             {OPTIONS.map((o) => {
               const on = n === o.n;
@@ -45,12 +46,12 @@ function GoalModal({ visible, theme: t, year, current, onSave, onClose }) {
                   style={[s.opt, { borderColor: on ? t.primary : t.border, backgroundColor: on ? t.primary : 'transparent' }]}
                 >
                   <Text style={[s.optN, { color: on ? '#111827' : t.text }]}>{o.n}</Text>
-                  <Text style={{ fontSize: 11, color: on ? '#111827' : t.textSecondary }}>{o.label}</Text>
+                  <Text style={{ fontSize: 11, color: on ? '#111827' : t.textSecondary }}>{t(o.label)}</Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-          <Text style={{ color: t.textSecondary, marginTop: 12 }}>Ou digite:</Text>
+          <Text style={{ color: t.textSecondary, marginTop: 12 }}>{t('Ou digite:')}</Text>
           <TextInput
             value={value}
             onChangeText={(v) => setValue(v.replace(/[^0-9]/g, '').slice(0, 3))}
@@ -59,10 +60,10 @@ function GoalModal({ visible, theme: t, year, current, onSave, onClose }) {
           />
           {!!error && <Text style={{ color: t.error || '#B91C1C', marginTop: 6 }}>{error}</Text>}
           <TouchableOpacity style={[s.primary, { backgroundColor: t.primary }]} onPress={save} disabled={saving}>
-            {saving ? <ActivityIndicator color="#111827" /> : <Text style={s.primaryTxt}>Salvar meta</Text>}
+            {saving ? <ActivityIndicator color="#111827" /> : <Text style={s.primaryTxt}>{t('Salvar meta')}</Text>}
           </TouchableOpacity>
           <TouchableOpacity onPress={onClose} style={{ alignItems: 'center', padding: 12 }}>
-            <Text style={{ color: t.textSecondary }}>Cancelar</Text>
+            <Text style={{ color: t.textSecondary }}>{t('Cancelar')}</Text>
           </TouchableOpacity>
         </View>
       </View>

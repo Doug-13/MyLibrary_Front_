@@ -41,10 +41,10 @@
 
 //   return (
 //     <View style={styles.container}>
-//       <Text style={styles.title}>Buscar Usuários</Text>
+//       <Text style={styles.title}>{tr('Buscar Usuários')}</Text>
 //       <TextInput
 //         style={styles.searchInput}
-//         placeholder="Digite o nome do usuário"
+//         placeholder={tr('Digite o nome do usuário')}
 //         value={search}
 //         onChangeText={handleSearch}
 //       />
@@ -52,7 +52,7 @@
 //         data={filteredUsers}
 //         keyExtractor={(item) => item.id}
 //         renderItem={renderUser}
-//         ListEmptyComponent={<Text style={styles.emptyText}>Nenhum usuário encontrado</Text>}
+//         ListEmptyComponent={<Text style={styles.emptyText}>{tr('Nenhum usuário encontrado')}</Text>}
 //       />
 //     </View>
 //   );
@@ -104,6 +104,7 @@
 import React, { useState, useEffect, useContext, useMemo } from 'react';
 import { View, Text, TextInput, FlatList, StyleSheet, TouchableOpacity } from 'react-native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+import { t as tr } from '../../i18n';
 import { getAllUsers } from '../services/api'; // ✅ descomentado
 
 const SearchUsers = ({ navigation }) => {
@@ -149,10 +150,10 @@ const SearchUsers = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Buscar Usuários</Text>
+      <Text style={styles.title}>{tr('Buscar Usuários')}</Text>
       <TextInput
         style={styles.searchInput}
-        placeholder="Digite o nome do usuário"
+        placeholder={tr('Digite o nome do usuário')}
         placeholderTextColor={theme.label}
         value={search}
         onChangeText={handleSearch}
@@ -161,7 +162,7 @@ const SearchUsers = ({ navigation }) => {
         data={filteredUsers}
         keyExtractor={(item) => String(item.id)}
         renderItem={renderUser}
-        ListEmptyComponent={<Text style={styles.emptyText}>Nenhum usuário encontrado</Text>}
+        ListEmptyComponent={<Text style={styles.emptyText}>{tr('Nenhum usuário encontrado')}</Text>}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 16 }}
       />

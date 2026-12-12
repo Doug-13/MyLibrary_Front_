@@ -3,6 +3,7 @@ import { SafeAreaView, View, Text, StyleSheet, ScrollView, BackHandler } from 'r
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
+import { t } from '../../i18n';
 
 const SPACING = { md: 16 };
 const RADIUS = 12;
@@ -12,20 +13,17 @@ const ARTICLES = {
   'como-adicionar-livros': {
     title: 'Como adicionar livros',
     body:
-      'Você pode adicionar um livro pelo ISBN, pesquisando por título/autor ou cadastrando manualmente. ' +
-      'Na tela de adicionar, use o campo de busca ou o formulário completo.',
+      'Você pode adicionar um livro pelo ISBN, pesquisando por título/autor ou cadastrando manualmente. Na tela de adicionar, use o campo de busca ou o formulário completo.',
   },
   'seguir-amigos': {
     title: 'Seguir amigos',
     body:
-      'Procure usuários pelo nome ou código. Ao seguir, você poderá explorar a biblioteca deles e ' +
-      'solicitar empréstimos quando permitido.',
+      'Procure usuários pelo nome ou código. Ao seguir, você poderá explorar a biblioteca deles e solicitar empréstimos quando permitido.',
   },
   'backup-sincronizacao': {
     title: 'Backup e sincronização',
     body:
-      'Ative o backup automático nas Configurações para manter seus dados seguros e sincronizados ' +
-      'em múltiplos dispositivos.',
+      'Ative o backup automático nas Configurações para manter seus dados seguros e sincronizados em múltiplos dispositivos.',
   },
 };
 
@@ -55,16 +53,16 @@ export default function HelpArticle() {
       <View style={styles.hero}>
         <View style={styles.heroRow}>
           <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>Ajuda</Text>
+          <Text style={styles.heroTitle}>{t('Ajuda')}</Text>
           <View style={{ width: 26 }} />
         </View>
-        <Text style={styles.heroSubtitle}>{article.title}</Text>
+        <Text style={styles.heroSubtitle}>{t(article.title)}</Text>
       </View>
 
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>
-          <Text style={styles.title}>{article.title}</Text>
-          <Text style={styles.p}>{article.body}</Text>
+          <Text style={styles.title}>{t(article.title)}</Text>
+          <Text style={styles.p}>{t(article.body)}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>

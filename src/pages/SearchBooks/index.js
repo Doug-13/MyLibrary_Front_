@@ -354,7 +354,7 @@
 //             activeOpacity={0.9}
 //           >
 //             <Icon name={m.icon} size={16} color={active ? onPrimary : theme.textSecondary} />
-//             <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{m.label}</Text>
+//             <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{tr(m.label)}</Text>
 //           </TouchableOpacity>
 //         );
 //       })}
@@ -463,7 +463,7 @@
 //               <View style={styles.emptyWrap}>
 //                 <Text style={styles.emptyText}>{error ? error : 'Digite algo para buscar.'}</Text>
 //                 <Text style={styles.emptySubtext}>
-//                   Exemplos: "1984", "Machado de Assis", "9788595086333"
+//                   {tr('Exemplos:')} "1984", "Machado de Assis", "9788595086333"
 //                 </Text>
 //               </View>
 //             )
@@ -477,7 +477,7 @@
 //                   style={[styles.moreBtn, styles.secondaryButton]}
 //                   activeOpacity={0.9}
 //                 >
-//                   <Text style={styles.moreBtnText}>Carregar mais</Text>
+//                   <Text style={styles.moreBtnText}>{tr('Carregar mais')}</Text>
 //                 </TouchableOpacity>
 //               )}
 //             </View>
@@ -689,6 +689,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { initAds } from '../../ads/adsManager';
+import { t as tr } from '../../i18n';
 
 
 
@@ -877,7 +878,7 @@ const SearchBooks = () => {
         googleId: raw?.id || null,
         olKey: null,
 
-        title: vi.title || 'Título não disponível',
+        title: vi.title || tr('Título não disponível'),
         authors: Array.isArray(vi.authors) ? vi.authors : vi.authors ? [vi.authors] : [],
         isbn: extractIsbnsFromGoogle(vi.industryIdentifiers),
         rating: Number.isFinite(ratingNum) ? ratingNum : null,
@@ -978,7 +979,7 @@ const SearchBooks = () => {
         googleId: null,
         olKey,
 
-        title: doc?.title || 'Título não disponível',
+        title: doc?.title || tr('Título não disponível'),
         authors: Array.isArray(doc?.author_name) ? doc.author_name : [],
         isbn: extractIsbnsFromOL(doc?.isbn),
         rating: null,
@@ -1192,7 +1193,7 @@ const SearchBooks = () => {
         // se ambas falharam
         if (!okGoogle && !okOL) {
           console.error('[SearchBooks] Falha nas duas APIs:', results);
-          setError('Não foi possível buscar os livros (Google/OpenLibrary).');
+          setError(tr('Não foi possível buscar os livros (Google/OpenLibrary).'));
           setHasMore(false);
           return;
         }
@@ -1217,7 +1218,7 @@ const SearchBooks = () => {
         }
       } catch (e) {
         console.error('[SearchBooks] Erro ao buscar (combined):', e);
-        setError('Não foi possível buscar os livros.');
+        setError(tr('Não foi possível buscar os livros.'));
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -1352,7 +1353,7 @@ const SearchBooks = () => {
         // volumeInfo final “compatível com AddBooks”
         const viG = googleJson?.volumeInfo || {};
         const viFinal = {
-          title: viG.title || item?.title || 'Título não disponível',
+          title: viG.title || item?.title || tr('Título não disponível'),
           subtitle: viG.subtitle,
           authors: Array.isArray(viG.authors) && viG.authors.length ? viG.authors : item?.authors || [],
           publisher: viG.publisher,
@@ -1395,10 +1396,10 @@ const SearchBooks = () => {
   );
 
   const placeholder = useMemo(() => {
-    if (mode === 'isbn') return 'Digite o ISBN (10 ou 13 dígitos)';
-    if (mode === 'author') return 'Digite o nome do autor';
-    if (mode === 'title') return 'Digite o título do livro';
-    return 'ISBN, autor ou título (auto)';
+    if (mode === 'isbn') return tr('Digite o ISBN (10 ou 13 dígitos)');
+    if (mode === 'author') return tr('Digite o nome do autor');
+    if (mode === 'title') return tr('Digite o título do livro');
+    return tr('ISBN, autor ou título (auto)');
   }, [mode]);
 
   const ModeChips = () => (
@@ -1413,7 +1414,7 @@ const SearchBooks = () => {
             activeOpacity={0.9}
           >
             <Icon name={m.icon} size={16} color={active ? onPrimary : theme.textSecondary} />
-            <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{m.label}</Text>
+            <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{tr(m.label)}</Text>
           </TouchableOpacity>
         );
       })}
@@ -1445,7 +1446,7 @@ const SearchBooks = () => {
         </Text>
 
         <Text style={styles.author} numberOfLines={1}>
-          {item.authors?.length ? item.authors.join(', ') : 'Autor não disponível'}
+          {item.authors?.length ? item.authors.join(', ') : tr('Autor não disponível')}
         </Text>
 
         <View style={styles.ratingRow}>
@@ -1453,7 +1454,7 @@ const SearchBooks = () => {
           <Text style={styles.ratingText} numberOfLines={1}>
             {hasRating
               ? `${Number(item.rating).toFixed(1)}${item.ratingsCount ? ` (${item.ratingsCount})` : ''}`
-              : 'Sem avaliações'}
+              : tr('Sem avaliações')}
             {!!subtitle ? `  •  ${subtitle}` : ''}
           </Text>
         </View>
@@ -1477,7 +1478,7 @@ const SearchBooks = () => {
             </TouchableOpacity>
 
             <Text style={styles.heroTitle} numberOfLines={1}>
-              Buscar Livros
+              {tr('Buscar Livros')}
             </Text>
 
             <View style={{ width: 26 }} />
@@ -1524,9 +1525,9 @@ const SearchBooks = () => {
           ListEmptyComponent={
             !loading && (
               <View style={styles.emptyWrap}>
-                <Text style={styles.emptyText}>{error ? error : 'Digite algo para buscar.'}</Text>
+                <Text style={styles.emptyText}>{error ? error : tr('Digite algo para buscar.')}</Text>
                 <Text style={styles.emptySubtext}>
-                  Exemplos: "1984", "Machado de Assis", "9788595086333"
+                  {tr('Exemplos:')} "1984", "Machado de Assis", "9788595086333"
                 </Text>
               </View>
             )
@@ -1540,7 +1541,7 @@ const SearchBooks = () => {
                   style={[styles.moreBtn, styles.secondaryButton]}
                   activeOpacity={0.9}
                 >
-                  <Text style={styles.moreBtnText}>Carregar mais</Text>
+                  <Text style={styles.moreBtnText}>{tr('Carregar mais')}</Text>
                 </TouchableOpacity>
               )}
             </View>

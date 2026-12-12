@@ -14,6 +14,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import CelebrationModal from '../../components/CelebrationModal';
 import { track } from '../../service/analytics';
+import { t as tr } from '../../i18n';
 
 const ON_PRIMARY = '#111827';
 const EXPORT_URL = 'https://www.goodreads.com/review/import';
@@ -61,7 +62,7 @@ export default function ImportGoodreads() {
       setTimeStamp?.(String(Date.now()));
     } catch (e) {
       if (isErrorWithCode?.(e) && e.code === errorCodes.OPERATION_CANCELED) return;
-      setError(e?.message || 'Não foi possível importar.');
+      setError(e?.message || tr('Não foi possível importar.'));
     } finally {
       setBusy(false);
     }
@@ -73,18 +74,18 @@ export default function ImportGoodreads() {
         <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
           <Ionicons name="arrow-back" size={24} color={ON_PRIMARY} />
         </Pressable>
-        <Text style={styles.headerTitle}>Importar do Goodreads</Text>
+        <Text style={styles.headerTitle}>{tr('Importar do Goodreads')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20 }}>
-        <Text style={styles.title}>Traga sua estante em 1 minuto</Text>
-        <Text style={styles.step}>1. No site do Goodreads, abra <Text style={styles.bold}>My Books › Import and export</Text>.</Text>
+        <Text style={styles.title}>{tr('Traga sua estante em 1 minuto')}</Text>
+        <Text style={styles.step}>{tr('1. No site do Goodreads, abra')} <Text style={styles.bold}>My Books › Import and export</Text>.</Text>
         <TouchableOpacity onPress={() => Linking.openURL(EXPORT_URL).catch(() => { })}>
-          <Text style={styles.link}>Abrir página de exportação ↗</Text>
+          <Text style={styles.link}>{tr('Abrir página de exportação ↗')}</Text>
         </TouchableOpacity>
-        <Text style={styles.step}>2. Toque em <Text style={styles.bold}>Export Library</Text> e baixe o arquivo .csv.</Text>
-        <Text style={styles.step}>3. Volte aqui e escolha o arquivo. Lidos, lendo e quero ler vão para as prateleiras certas, e livros que você já tem não são duplicados.</Text>
+        <Text style={styles.step}>{tr('2. Toque em')} <Text style={styles.bold}>Export Library</Text> {tr('e baixe o arquivo .csv.')}</Text>
+        <Text style={styles.step}>{tr('3. Volte aqui e escolha o arquivo. Lidos, lendo e quero ler vão para as prateleiras certas, e livros que você já tem não são duplicados.')}</Text>
 
         <TouchableOpacity style={styles.primary} onPress={choose} disabled={busy}>
           {busy ? (
@@ -92,20 +93,20 @@ export default function ImportGoodreads() {
           ) : (
             <>
               <Ionicons name="document-attach" size={18} color={ON_PRIMARY} />
-              <Text style={styles.primaryTxt}>Escolher arquivo .csv</Text>
+              <Text style={styles.primaryTxt}>{tr('Escolher arquivo .csv')}</Text>
             </>
           )}
         </TouchableOpacity>
         {!!error && <Text style={styles.error}>{error}</Text>}
-        <Text style={styles.note}>Os livros entram como privados. Você pode mudar a visibilidade depois.</Text>
+        <Text style={styles.note}>{tr('Os livros entram como privados. Você pode mudar a visibilidade depois.')}</Text>
       </ScrollView>
 
       <CelebrationModal
         visible={!!result}
         theme={theme}
         emoji="📚"
-        title={`${result?.imported || 0} livros importados!`}
-        message={result?.skipped ? `${result.skipped} já estavam na sua estante.` : 'Sua estante está pronta.'}
+        title={tr('{{count}} livros importados!', { count: result?.imported || 0 })}
+        message={result?.skipped ? tr('{{count}} já estavam na sua estante.', { count: result.skipped }) : tr('Sua estante está pronta.')}
         onClose={() => {
           setResult(null);
           navigation.navigate('HomeTabs', { screen: 'HomeMainScreen', params: { refresh: true } });

@@ -17,6 +17,7 @@ import axios from "axios";
 
 import { ThemeContext } from "../../../context/ThemeContext.js";
 import { API_BASE_URL } from "../../config/api.js";
+import { t } from '../../i18n';
 
 const ELEV = 2;
 
@@ -134,7 +135,7 @@ export default function PublicDomainBooks() {
 
   const renderItem = ({ item }) => {
     const authors = (item.authors || []).join(", ");
-    const domainText = `Domínio público no Brasil desde 01/01/${item.publicDomainFromYearBR}`;
+    const domainText = t('Domínio público no Brasil desde 01/01/{{year}}', { year: item.publicDomainFromYearBR });
 
     return (
       <View style={styles.card}>
@@ -163,7 +164,7 @@ export default function PublicDomainBooks() {
             <View style={styles.badgeRow}>
               <View style={styles.badge}>
                 <MaterialIcons name="verified" size={14} color={styles.badgeText.color} />
-                <Text style={styles.badgeText}>Domínio Público</Text>
+                <Text style={styles.badgeText}>{t('Domínio Público')}</Text>
               </View>
 
               <View style={[styles.badgeOutline, item.format === "pdf" ? styles.badgePDF : styles.badgeEPUB]}>
@@ -176,7 +177,7 @@ export default function PublicDomainBooks() {
             </Text>
 
             <Text style={styles.source} numberOfLines={1}>
-              Fonte: {item.sourceName}
+              {t('Fonte:')} {item.sourceName}
             </Text>
 
             <View style={styles.actionsRow}>
@@ -187,7 +188,7 @@ export default function PublicDomainBooks() {
               >
                 <MaterialIcons name="download" size={18} color="#2D3436" />
                 <Text style={styles.btnPrimaryText}>
-                  {item.fileUrl ? "Baixar" : "Abrir"}
+                  {item.fileUrl ? t('Baixar') : t('Abrir')}
                 </Text>
               </TouchableOpacity>
 
@@ -197,7 +198,7 @@ export default function PublicDomainBooks() {
                 style={styles.btnGhost}
               >
                 <MaterialIcons name="link" size={18} color={styles.secondary.color} />
-                <Text style={styles.btnGhostText}>Fonte</Text>
+                <Text style={styles.btnGhostText}>{t('Fonte')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -210,9 +211,9 @@ export default function PublicDomainBooks() {
     <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Domínio Público</Text>
+        <Text style={styles.headerTitle}>{t('Domínio Público')}</Text>
         <Text style={styles.headerDesc}>
-          Baixe livros em PDF ou EPUB (domínio público no Brasil)
+          {t('Baixe livros em PDF ou EPUB (domínio público no Brasil)')}
         </Text>
 
         {/* Search */}
@@ -221,20 +222,20 @@ export default function PublicDomainBooks() {
           <TextInput
             value={q}
             onChangeText={setQ}
-            placeholder="Buscar por título ou autor..."
+            placeholder={t('Buscar por título ou autor...')}
             placeholderTextColor={styles.textSoft.color}
             style={styles.searchInput}
             returnKeyType="search"
             onSubmitEditing={onSearch}
           />
           <TouchableOpacity onPress={onSearch} style={styles.searchBtn} activeOpacity={0.85}>
-            <Text style={styles.searchBtnText}>Buscar</Text>
+            <Text style={styles.searchBtnText}>{t('Buscar')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Filters */}
         <View style={styles.chipsRow}>
-          <Chip label="Todos" active={format === "all"} onPress={() => setFormat("all")} />
+          <Chip label={t('Todos')} active={format === "all"} onPress={() => setFormat("all")} />
           <Chip label="PDF" active={format === "pdf"} onPress={() => setFormat("pdf")} />
           <Chip label="EPUB" active={format === "epub"} onPress={() => setFormat("epub")} />
         </View>
@@ -243,7 +244,7 @@ export default function PublicDomainBooks() {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator />
-          <Text style={styles.loadingText}>Carregando acervo...</Text>
+          <Text style={styles.loadingText}>{t('Carregando acervo...')}</Text>
         </View>
       ) : (
         <FlatList
@@ -264,8 +265,8 @@ export default function PublicDomainBooks() {
           ListEmptyComponent={
             <View style={styles.center}>
               <MaterialIcons name="auto-stories" size={34} color={styles.textSoft.color} />
-              <Text style={styles.emptyTitle}>Nada por aqui</Text>
-              <Text style={styles.emptyDesc}>Tente buscar por outro termo ou mude o filtro.</Text>
+              <Text style={styles.emptyTitle}>{t('Nada por aqui')}</Text>
+              <Text style={styles.emptyDesc}>{t('Tente buscar por outro termo ou mude o filtro.')}</Text>
             </View>
           }
         />

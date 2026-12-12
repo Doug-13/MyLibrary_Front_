@@ -26,6 +26,7 @@ import {
   GoogleAuthProvider,
 } from '@react-native-firebase/auth';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
+import { t as tr } from '../../i18n';
 
 const firebaseAuth = getAuth(getApp());
 
@@ -48,12 +49,12 @@ export default function Login() {
     const p = route?.params;
     if (p?.justRegistered && !didShowRegisterMsg.current) {
       didShowRegisterMsg.current = true;
-      const firstName = (p?.firstName || 'Tudo certo').trim();
+      const firstName = (p?.firstName || tr('Tudo certo')).trim();
       const email     = (p?.email || '').trim();
       if (email) setUserMail(email);
       Alert.alert(
-        `Tudo certo, ${firstName}! ✅`,
-        `Conta criada com sucesso.\n\nAgora é só entrar com:\n${email}`,
+        tr('Tudo certo, {{firstName}}! ✅', { firstName }),
+        tr('Conta criada com sucesso.\n\nAgora é só entrar com:\n{{email}}', { email }),
         [{ text: 'OK' }],
       );
       navigation.setParams({ justRegistered: false });
@@ -62,7 +63,7 @@ export default function Login() {
 
   const handleSignIn = async () => {
     if (!userMail || !userPass) {
-      setErrorMessage('Preencha e-mail e senha para continuar.');
+      setErrorMessage(tr('Preencha e-mail e senha para continuar.'));
       return;
     }
     try {
@@ -70,12 +71,12 @@ export default function Login() {
       setErrorMessage('');
     } catch (error) {
       const map = {
-        'auth/invalid-email':      'E-mail inválido.',
-        'auth/user-not-found':     'Usuário não encontrado.',
-        'auth/wrong-password':     'Senha incorreta.',
-        'auth/invalid-credential': 'Credenciais inválidas.',
+        'auth/invalid-email':      tr('E-mail inválido.'),
+        'auth/user-not-found':     tr('Usuário não encontrado.'),
+        'auth/wrong-password':     tr('Senha incorreta.'),
+        'auth/invalid-credential': tr('Credenciais inválidas.'),
       };
-      setErrorMessage(map[error?.code] || 'Erro inesperado. Tente novamente.');
+      setErrorMessage(map[error?.code] || tr('Erro inesperado. Tente novamente.'));
     }
   };
 
@@ -91,10 +92,10 @@ export default function Login() {
     } catch (error) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) return;
       if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        setErrorMessage('Atualize o Google Play Services.');
+        setErrorMessage(tr('Atualize o Google Play Services.'));
         return;
       }
-      setErrorMessage('Falha ao entrar com Google.');
+      setErrorMessage(tr('Falha ao entrar com Google.'));
     }
   }
 
@@ -139,9 +140,9 @@ export default function Login() {
           />
         </View>
         <View style={styles.headingWrap}>
-          <Text style={styles.heading}>Bem-vindo! 👋</Text>
+          <Text style={styles.heading}>{tr('Bem-vindo! 👋')}</Text>
           <Text style={styles.subheading}>
-            Entre na sua conta para continuar sua jornada de leitura.
+            {tr('Entre na sua conta para continuar sua jornada de leitura.')}
           </Text>
         </View>
       </View>
@@ -151,7 +152,7 @@ export default function Login() {
 
         {/* E-mail */}
         <View style={styles.fieldWrap}>
-          <Text style={styles.fieldLabel}>E-mail</Text>
+          <Text style={styles.fieldLabel}>{tr('E-mail')}</Text>
           <View style={[styles.inputBox, isFocused('mail') && styles.inputBoxFocused]}>
             <Feather
               name="mail"
@@ -183,13 +184,13 @@ export default function Login() {
         {/* Senha */}
         <View style={styles.fieldWrap}>
           <View style={styles.labelRow}>
-            <Text style={styles.fieldLabel}>Senha</Text>
+            <Text style={styles.fieldLabel}>{tr('Senha')}</Text>
             <TouchableOpacity
               onPress={() => navigation.navigate('ForgotPassword')}
               hitSlop={8}
               activeOpacity={0.8}
             >
-              <Text style={styles.forgotLink}>Esqueci a senha</Text>
+              <Text style={styles.forgotLink}>{tr('Esqueci a senha')}</Text>
             </TouchableOpacity>
           </View>
           <View style={[styles.inputBox, isFocused('pass') && styles.inputBoxFocused]}>
@@ -250,7 +251,7 @@ export default function Login() {
             <ActivityIndicator size="small" color="#2D3436" />
           ) : (
             <>
-              <Text style={styles.btnPrimaryText}>Entrar</Text>
+              <Text style={styles.btnPrimaryText}>{tr('Entrar')}</Text>
               <Feather name="arrow-right" size={18} color="#2D3436" />
             </>
           )}
@@ -259,19 +260,19 @@ export default function Login() {
 
       {/* ── Rodapé ───────────────────────────────────────────────────── */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>Ainda não tem conta? </Text>
+        <Text style={styles.footerText}>{tr('Ainda não tem conta?')} </Text>
         <TouchableOpacity
           onPress={() => navigation.navigate('Register')}
           hitSlop={8}
           activeOpacity={0.8}
         >
-          <Text style={styles.footerLink}>Criar conta</Text>
+          <Text style={styles.footerLink}>{tr('Criar conta')}</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.legalBox}>
         <Feather name="shield" size={13} color="#BBBBBB" />
-        <Text style={styles.legal}>Seus dados estão protegidos com criptografia</Text>
+        <Text style={styles.legal}>{tr('Seus dados estão protegidos com criptografia')}</Text>
       </View>
     </ScrollView>
   );

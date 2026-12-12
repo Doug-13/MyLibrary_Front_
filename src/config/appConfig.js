@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 const APP_CONFIG = {
   APP_NAME: 'Bibliotech',
   APP_VERSION: '2026.15.03.19',
@@ -5,17 +7,19 @@ const APP_CONFIG = {
   APP_LINK: 'https://play.google.com/store/apps/details?id=com.doug.MyLibrary&hl=pt_BR',
   APP_LOGO: require('../../assets/logo_Preto.png'),
 
+  // Getters: os textos saem no idioma atual do app.
   SHARE: {
-    INVITE_TITLE: 'Convite para o Bibliotech',
-    INVITE_TEXT:
-      '📚 Estou usando o Bibliotech para organizar meus livros e participar de desafios de leitura com amigos.',
-    INVITE_SUBTEXT: 'Vem conhecer o app e participar também!',
-    INVITE_CARD_TITLE: 'Vem participar do Bibliotech 📚',
-    INVITE_CARD_DESCRIPTION:
-      'Organize seus livros, participe de desafios de leitura e acompanhe o progresso com seus amigos.',
-    INVITE_CARD_FOOTER: 'Convide seus amigos e leia junto',
-    INVITE_CARD_TAG:
-      'Sua biblioteca pessoal para organizar, compartilhar e descobrir livros',
+    get INVITE_TITLE() { return t('Convite para o Bibliotech'); },
+    get INVITE_TEXT() {
+      return t('📚 Estou usando o Bibliotech para organizar meus livros e participar de desafios de leitura com amigos.');
+    },
+    get INVITE_SUBTEXT() { return t('Vem conhecer o app e participar também!'); },
+    get INVITE_CARD_TITLE() { return t('Vem participar do Bibliotech 📚'); },
+    get INVITE_CARD_DESCRIPTION() {
+      return t('Organize seus livros, participe de desafios de leitura e acompanhe o progresso com seus amigos.');
+    },
+    get INVITE_CARD_FOOTER() { return t('Convide seus amigos e leia junto'); },
+    get INVITE_CARD_TAG() { return t('Sua biblioteca pessoal para organizar, compartilhar e descobrir livros'); },
   },
 };
 

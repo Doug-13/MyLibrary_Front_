@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
 import { APP_VERSION } from '../../config/appConfig';
+import { t } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -43,10 +44,10 @@ export default function AboutScreen() {
       <View style={styles.hero}>
         <View style={styles.heroRow}>
           <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>Sobre o App</Text>
+          <Text style={styles.heroTitle}>{t('Sobre o App')}</Text>
           <View style={{ width: 26 }} />
         </View>
-        <Text style={styles.heroSubtitle}>Saiba mais sobre o MyLibrary</Text>
+        <Text style={styles.heroSubtitle}>{t('Saiba mais sobre o MyLibrary')}</Text>
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
@@ -55,23 +56,22 @@ export default function AboutScreen() {
           <Image source={require('../../../assets/logo_Preto.png')} style={styles.logo} />
           <Row icon="menu-book">
             <Text style={styles.p}>
-              O <Text style={{ fontWeight: '700', color: theme.text }}>MyLibrary</Text> é seu app pessoal para gerenciar e compartilhar sua biblioteca.
-              Organize livros, acompanhe leituras, explore bibliotecas de amigos e facilite empréstimos.
+              {t('O MyLibrary é seu app pessoal para gerenciar e compartilhar sua biblioteca. Organize livros, acompanhe leituras, explore bibliotecas de amigos e facilite empréstimos.')}
             </Text>
           </Row>
           <Row icon="verified-user">
             <Text style={styles.p}>
-              Projeto inspirado em Material Design 3, com foco em simplicidade, performance e privacidade.
+              {t('Projeto inspirado em Material Design 3, com foco em simplicidade, performance e privacidade.')}
             </Text>
           </Row>
           <Row icon="code">
             <Text style={styles.p}>
-              Código-fonte e issues:{' '}
+              {t('Código-fonte e issues:')}{' '}
               <Text style={styles.link} onPress={() => Linking.openURL('https://github.com/Doug-13/MyLibrary_Front_')}>GitHub</Text>
             </Text>
           </Row>
           <Row icon="info">
-              <Text style={styles.p}>Versão {APP_VERSION} — feito com ❤️ para leitores.</Text>
+              <Text style={styles.p}>{t('Versão {{version}} — feito com ❤️ para leitores.', { version: APP_VERSION })}</Text>
 
           </Row>
         </Card>

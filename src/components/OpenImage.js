@@ -3,6 +3,7 @@ import { SafeAreaView, Text, StyleSheet, View, Image, TouchableOpacity, Modal } 
 import { useNavigation } from '@react-navigation/native';
 // import { MaterialIcons } from '@expo/vector-icons';
 import { AuthContext } from '../../context/AuthContext';
+import { t } from '../i18n';
 
 export default function     () {
   const navigation = useNavigation();
@@ -19,7 +20,7 @@ export default function     () {
         <TouchableOpacity style={styles.menuIcon} onPress={() => navigation.openDrawer()}>
           <MaterialIcons name="menu" size={28} color="black" />
         </TouchableOpacity>
-        <Text style={styles.menuText}>Olá {nome_completo}</Text>
+        <Text style={styles.menuText}>{t('Olá, {{name}}', { name: nome_completo })}</Text>
         <TouchableOpacity onPress={openImageModal}>
           <Image
             source={

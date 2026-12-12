@@ -32,6 +32,7 @@ import { API_BASE_URL } from '../../config/api.js';
 import FollowButton from '../../components/FolowButton.js';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t as tr, getLocale } from '../../i18n';
 
 // ---------- Utils ----------
 const normalize = (s = '') =>
@@ -43,7 +44,7 @@ const timeAgo = (dateStr) => {
   const d = new Date(dateStr);
   const diff = Math.max(0, Date.now() - d.getTime());
   const m = Math.floor(diff / 60000);
-  if (m < 1) return 'agora';
+  if (m < 1) return tr('agora');
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   if (h < 24) return `${h} h`;
@@ -55,7 +56,7 @@ const timeAgo = (dateStr) => {
 const formatFullDate = (dateStr) => {
   if (!dateStr) return '';
   try {
-    return new Date(dateStr).toLocaleString('pt-BR', {
+    return new Date(dateStr).toLocaleString(getLocale(), {
       day: '2-digit', month: 'long', year: 'numeric',
       hour: '2-digit', minute: '2-digit',
     });
@@ -211,21 +212,21 @@ const NotificationDetailModal = memo(function NotificationDetailModal({
   const bookUri   = item.imageBook   ? toHttps(item.imageBook)   : null;
 
   const getChipLabel = () => {
-    if (isBook)     return 'Livro';
-    if (isLoan)     return 'Empréstimo';
-    if (isChalPost) return 'Publicação';
-    if (isChallenge) return 'Desafio';
-    if (isFollower) return 'Seguidor';
-    if (item.messageType === 'communityJoined')           return 'Entrou na comunidade';
-    if (item.messageType === 'communityJoinRequest')      return 'Solicitação de entrada';
-    if (item.messageType === 'communityJoinApproved')     return 'Entrada aprovada';
-    if (item.messageType === 'communityJoinRejected')     return 'Entrada recusada';
-    if (item.messageType === 'communityPost')             return 'Novo post na comunidade';
-    if (item.messageType === 'communityInvite')           return 'Convite para comunidade';
-    if (item.messageType === 'communityModerator')        return 'Promovido a moderador';
-    if (item.messageType === 'communityModeratorRemoved') return 'Moderação removida';
-    if (item.messageType === 'communityMemberRemoved')    return 'Removido da comunidade';
-    return 'Notificação';
+    if (isBook)     return tr('Livro');
+    if (isLoan)     return tr('Empréstimo');
+    if (isChalPost) return tr('Publicação');
+    if (isChallenge) return tr('Desafio');
+    if (isFollower) return tr('Seguidor');
+    if (item.messageType === 'communityJoined')           return tr('Entrou na comunidade');
+    if (item.messageType === 'communityJoinRequest')      return tr('Solicitação de entrada');
+    if (item.messageType === 'communityJoinApproved')     return tr('Entrada aprovada');
+    if (item.messageType === 'communityJoinRejected')     return tr('Entrada recusada');
+    if (item.messageType === 'communityPost')             return tr('Novo post na comunidade');
+    if (item.messageType === 'communityInvite')           return tr('Convite para comunidade');
+    if (item.messageType === 'communityModerator')        return tr('Promovido a moderador');
+    if (item.messageType === 'communityModeratorRemoved') return tr('Moderação removida');
+    if (item.messageType === 'communityMemberRemoved')    return tr('Removido da comunidade');
+    return tr('Notificação');
   };
 
   const renderChipIcon = () => {
@@ -238,23 +239,23 @@ const NotificationDetailModal = memo(function NotificationDetailModal({
   };
 
   const getFullMessage = () => {
-    if (item.messageType === 'newFollower') return `${item.nome_completo} começou a te seguir!`;
-    if (item.messageType === 'loanRequest') return `${item.nome_completo} solicitou emprestado "${item.titleBook ?? 'seu livro'}".`;
-    if (isChalPost)  return item.message || `${item.nome_completo} publicou no desafio`;
-    if (isChallenge) return item.message || `${item.nome_completo} te convidou para um desafio`;
-    if (isBook)      return `${item.nome_completo} adicionou um novo livro`;
-    if (isCommunity) return item.message || 'Notificação da comunidade';
-    return item.message || `${item.nome_completo} enviou uma notificação`;
+    if (item.messageType === 'newFollower') return tr('{{name}} começou a te seguir!', { name: item.nome_completo });
+    if (item.messageType === 'loanRequest') return tr('{{name}} solicitou emprestado "{{book}}".', { name: item.nome_completo, book: item.titleBook ?? tr('seu livro') });
+    if (isChalPost)  return item.message || tr('{{name}} publicou no desafio', { name: item.nome_completo });
+    if (isChallenge) return item.message || tr('{{name}} te convidou para um desafio', { name: item.nome_completo });
+    if (isBook)      return tr('{{name}} adicionou um novo livro', { name: item.nome_completo });
+    if (isCommunity) return item.message || tr('Notificação da comunidade');
+    return item.message || tr('{{name}} enviou uma notificação', { name: item.nome_completo });
   };
 
   const getNavigateLabel = () => {
-    if (isFollower)  return 'Ver perfil';
-    if (isLoan)      return 'Ver empréstimo';
-    if (isChallenge) return 'Ver desafio';
-    if (item.messageType === 'communityJoinRequest') return 'Ver solicitações';
-    if (isCommunity) return 'Ver comunidade';
-    if (isBook)      return 'Ver perfil';
-    return 'Abrir';
+    if (isFollower)  return tr('Ver perfil');
+    if (isLoan)      return tr('Ver empréstimo');
+    if (isChallenge) return tr('Ver desafio');
+    if (item.messageType === 'communityJoinRequest') return tr('Ver solicitações');
+    if (isCommunity) return tr('Ver comunidade');
+    if (isBook)      return tr('Ver perfil');
+    return tr('Abrir');
   };
 
   const getNavigateIcon = () => {
@@ -311,7 +312,7 @@ const NotificationDetailModal = memo(function NotificationDetailModal({
 
               <View style={{ flex: 1 }}>
                 <Text style={[mdStyles.senderName, { color: theme.text }]} numberOfLines={1}>
-                  {item.nome_completo || 'Usuário'}
+                  {item.nome_completo || tr('Usuário')}
                 </Text>
                 <Text style={[mdStyles.date, { color: theme.textSecondary }]}>
                   {formatFullDate(item.created_at)}
@@ -350,7 +351,7 @@ const NotificationDetailModal = memo(function NotificationDetailModal({
               <View style={[mdStyles.infoRow, { borderTopColor: infoBorder }]}>
                 <Ionicons name="book-outline" size={16} color={accentColor} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[mdStyles.infoLabel, { color: theme.textSecondary }]}>Livro</Text>
+                  <Text style={[mdStyles.infoLabel, { color: theme.textSecondary }]}>{tr('Livro')}</Text>
                   <Text style={[mdStyles.infoValue, { color: theme.text }]} numberOfLines={2}>
                     {item.titleBook}
                   </Text>
@@ -366,7 +367,7 @@ const NotificationDetailModal = memo(function NotificationDetailModal({
               <View style={[mdStyles.infoRow, { borderTopColor: infoBorder }]}>
                 <MaterialIcons name="emoji-events" size={16} color={accentColor} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[mdStyles.infoLabel, { color: theme.textSecondary }]}>Desafio</Text>
+                  <Text style={[mdStyles.infoLabel, { color: theme.textSecondary }]}>{tr('Desafio')}</Text>
                   <Text style={[mdStyles.infoValue, { color: theme.text }]} numberOfLines={2}>
                     {item.titleChallenge}
                   </Text>
@@ -590,21 +591,21 @@ const NotificationItem = memo(function NotificationItem({
   const bookUri   = item.imageBook   ? toHttps(item.imageBook)   : null;
 
   const getChipLabel = () => {
-    if (isBook)      return 'Livro';
-    if (isLoan)      return 'Empréstimo';
-    if (isChalPost)  return 'Publicação';
-    if (isChallenge) return 'Desafio';
-    if (isFollower)  return 'Seguidor';
-    if (item.messageType === 'communityJoined')           return 'Entrou';
-    if (item.messageType === 'communityJoinRequest')      return 'Solicitação';
-    if (item.messageType === 'communityJoinApproved')     return 'Aprovado';
-    if (item.messageType === 'communityJoinRejected')     return 'Recusado';
-    if (item.messageType === 'communityPost')             return 'Novo post';
-    if (item.messageType === 'communityInvite')           return 'Convite';
-    if (item.messageType === 'communityModerator')        return 'Moderador';
-    if (item.messageType === 'communityModeratorRemoved') return 'Moderação';
-    if (item.messageType === 'communityMemberRemoved')    return 'Removido';
-    return 'Notificação';
+    if (isBook)      return tr('Livro');
+    if (isLoan)      return tr('Empréstimo');
+    if (isChalPost)  return tr('Publicação');
+    if (isChallenge) return tr('Desafio');
+    if (isFollower)  return tr('Seguidor');
+    if (item.messageType === 'communityJoined')           return tr('Entrou');
+    if (item.messageType === 'communityJoinRequest')      return tr('Solicitação');
+    if (item.messageType === 'communityJoinApproved')     return tr('Aprovado');
+    if (item.messageType === 'communityJoinRejected')     return tr('Recusado');
+    if (item.messageType === 'communityPost')             return tr('Novo post');
+    if (item.messageType === 'communityInvite')           return tr('Convite');
+    if (item.messageType === 'communityModerator')        return tr('Moderador');
+    if (item.messageType === 'communityModeratorRemoved') return tr('Moderação');
+    if (item.messageType === 'communityMemberRemoved')    return tr('Removido');
+    return tr('Notificação');
   };
 
   const renderChipIcon = () => {
@@ -617,13 +618,13 @@ const NotificationItem = memo(function NotificationItem({
   };
 
   const getMessageText = () => {
-    if (item.messageType === 'newFollower') return `${item.nome_completo} começou a te seguir!`;
-    if (item.messageType === 'loanRequest') return `${item.nome_completo} solicitou emprestado "${item.titleBook ?? 'seu livro'}".`;
-    if (isChalPost)  return item.message || `${item.nome_completo} publicou no desafio`;
-    if (isChallenge) return item.message || `${item.nome_completo} te convidou para um desafio`;
-    if (isBook)      return `${item.nome_completo} adicionou um novo livro`;
-    if (isCommunity) return item.message || 'Notificação da comunidade';
-    return item.message || `${item.nome_completo} enviou uma notificação`;
+    if (item.messageType === 'newFollower') return tr('{{name}} começou a te seguir!', { name: item.nome_completo });
+    if (item.messageType === 'loanRequest') return tr('{{name}} solicitou emprestado "{{book}}".', { name: item.nome_completo, book: item.titleBook ?? tr('seu livro') });
+    if (isChalPost)  return item.message || tr('{{name}} publicou no desafio', { name: item.nome_completo });
+    if (isChallenge) return item.message || tr('{{name}} te convidou para um desafio', { name: item.nome_completo });
+    if (isBook)      return tr('{{name}} adicionou um novo livro', { name: item.nome_completo });
+    if (isCommunity) return item.message || tr('Notificação da comunidade');
+    return item.message || tr('{{name}} enviou uma notificação', { name: item.nome_completo });
   };
 
   return (
@@ -664,13 +665,13 @@ const NotificationItem = memo(function NotificationItem({
 
         {item.titleBook && !isChallenge && !isCommunity ? (
           <Text style={[styles.subtitleTxt, { color: theme.textSecondary }]} numberOfLines={1}>
-            Livro: {item.titleBook}
+            {tr('Livro:')} {item.titleBook}
           </Text>
         ) : null}
 
         {isChallenge && item.titleChallenge ? (
           <Text style={[styles.subtitleTxt, { color: theme.textSecondary }]} numberOfLines={1}>
-            Desafio: {item.titleChallenge}
+            {tr('Desafio:')} {item.titleChallenge}
           </Text>
         ) : null}
 
@@ -1099,8 +1100,8 @@ export default function ChatScreen() {
         style={styles.emptyImg}
         resizeMode="contain"
       />
-      <Text style={[styles.emptyTitle, { color: theme.text }]}>Nada por aqui</Text>
-      <Text style={[styles.emptyMsg,   { color: theme.textSecondary }]}>Sem mensagens recentes.</Text>
+      <Text style={[styles.emptyTitle, { color: theme.text }]}>{tr('Nada por aqui')}</Text>
+      <Text style={[styles.emptyMsg,   { color: theme.textSecondary }]}>{tr('Sem mensagens recentes.')}</Text>
     </View>
   );
 
@@ -1117,11 +1118,11 @@ export default function ChatScreen() {
         <TouchableOpacity
           style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.05)' }]}
           onPress={() => navigation.goBack()}
-          accessibilityLabel="Voltar"
+          accessibilityLabel={tr('Voltar')}
         >
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]} numberOfLines={1}>Mensagens</Text>
+        <Text style={[styles.headerTitle, { color: onPrimary }]} numberOfLines={1}>{tr('Mensagens')}</Text>
         <View style={{ width: 44 }} />
       </View>
 
@@ -1131,7 +1132,7 @@ export default function ChatScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Buscar por nome, livro, desafio ou comunidade…"
+          placeholder={tr('Buscar por nome, livro, desafio ou comunidade…')}
           placeholderTextColor={theme.label}
           style={[styles.searchInput, { color: theme.text }]}
           returnKeyType="search"
@@ -1145,13 +1146,13 @@ export default function ChatScreen() {
 
       {/* Chips de filtro */}
       <View style={styles.filters}>
-        <FilterChip label="Todos"       count={notifications.length}                                                 active={filter==='all'}         accentColor={null}      onPress={() => setFilter('all')}         theme={theme} styles={styles} isDark={isDark} />
-        <FilterChip label="Não lidas"   count={notifications.filter((n)=>coerceStatus(n)==='unread').length}        active={filter==='unread'}      accentColor="#6366F1"   onPress={() => setFilter('unread')}      theme={theme} styles={styles} isDark={isDark} />
-        <FilterChip label="Seguidores"  count={notifications.filter((n)=>n.messageType==='newFollower').length}     active={filter==='followers'}   accentColor={CATEGORY_PALETTE.social.dotColor}    onPress={() => setFilter('followers')}   theme={theme} styles={styles} isDark={isDark} />
-        <FilterChip label="Livros"      count={notifications.filter((n)=>n.messageType==='bookAdded').length}       active={filter==='books'}       accentColor={CATEGORY_PALETTE.book.dotColor}      onPress={() => setFilter('books')}       theme={theme} styles={styles} isDark={isDark} />
-        <FilterChip label="Empréstimos" count={notifications.filter((n)=>n.messageType==='loanRequest').length}     active={filter==='loans'}       accentColor={CATEGORY_PALETTE.loan.dotColor}      onPress={() => setFilter('loans')}       theme={theme} styles={styles} isDark={isDark} />
-        <FilterChip label="Desafios"    count={challengeCount}                                                       active={filter==='challenges'}  accentColor={CATEGORY_PALETTE.challenge.dotColor} onPress={() => setFilter('challenges')}  theme={theme} styles={styles} isDark={isDark} />
-        <FilterChip label="Comunidades" count={communityCount}                                                       active={filter==='communities'} accentColor={CATEGORY_PALETTE.community.dotColor} onPress={() => setFilter('communities')} theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label={tr('Todos')}       count={notifications.length}                                                 active={filter==='all'}         accentColor={null}      onPress={() => setFilter('all')}         theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label={tr('Não lidas')}   count={notifications.filter((n)=>coerceStatus(n)==='unread').length}        active={filter==='unread'}      accentColor="#6366F1"   onPress={() => setFilter('unread')}      theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label={tr('Seguidores')}  count={notifications.filter((n)=>n.messageType==='newFollower').length}     active={filter==='followers'}   accentColor={CATEGORY_PALETTE.social.dotColor}    onPress={() => setFilter('followers')}   theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label={tr('Livros')}      count={notifications.filter((n)=>n.messageType==='bookAdded').length}       active={filter==='books'}       accentColor={CATEGORY_PALETTE.book.dotColor}      onPress={() => setFilter('books')}       theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label={tr('Empréstimos')} count={notifications.filter((n)=>n.messageType==='loanRequest').length}     active={filter==='loans'}       accentColor={CATEGORY_PALETTE.loan.dotColor}      onPress={() => setFilter('loans')}       theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label={tr('Desafios')}    count={challengeCount}                                                       active={filter==='challenges'}  accentColor={CATEGORY_PALETTE.challenge.dotColor} onPress={() => setFilter('challenges')}  theme={theme} styles={styles} isDark={isDark} />
+        <FilterChip label={tr('Comunidades')} count={communityCount}                                                       active={filter==='communities'} accentColor={CATEGORY_PALETTE.community.dotColor} onPress={() => setFilter('communities')} theme={theme} styles={styles} isDark={isDark} />
       </View>
 
       {/* Lista */}

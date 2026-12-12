@@ -34,6 +34,7 @@ import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t } from '../../i18n';
 
 const RADIUS = 16;
 const ELEV = 4;
@@ -125,9 +126,9 @@ const FriendsView = () => {
   // Rotas base
   const baseRoutes = useMemo(
     () => [
-      { key: 'friends', title: 'Amigos' },
-      { key: 'followers', title: 'Seguidores' },
-      { key: 'following', title: 'Seguindo' },
+      { key: 'friends', title: t('Amigos') },
+      { key: 'followers', title: t('Seguidores') },
+      { key: 'following', title: t('Seguindo') },
     ],
     []
   );
@@ -171,9 +172,9 @@ const FriendsView = () => {
 
   useEffect(() => {
     setRoutes([
-      { key: 'friends', title: `Amigos (${totals.friends})` },
-      { key: 'followers', title: `Seguidores (${totals.followers})` },
-      { key: 'following', title: `Seguindo (${totals.following})` },
+      { key: 'friends', title: t('Amigos ({{count}})', { count: totals.friends }) },
+      { key: 'followers', title: t('Seguidores ({{count}})', { count: totals.followers }) },
+      { key: 'following', title: t('Seguindo ({{count}})', { count: totals.following }) },
     ]);
   }, [totals.friends, totals.followers, totals.following]);
 
@@ -227,16 +228,16 @@ const FriendsView = () => {
 
       const onPress = () => {
         if (!canOpen) {
-          alert('Esta biblioteca é privada, não é possível acessar seus livros.');
+          alert(t('Esta biblioteca é privada, não é possível acessar seus livros.'));
           return;
         }
         navigation.navigate('FriendsProfile', { friendId: u._id });
       };
 
       const visibilityConfig = {
-        public: { label: 'Aberto ao Público', color: '#10B981', icon: 'public' },
-        private: { label: 'Biblioteca Privada', color: '#EF4444', icon: 'lock' },
-        friends: { label: 'Visível para Amigos', color: '#F59E0B', icon: 'group' },
+        public: { label: t('Aberto ao Público'), color: '#10B981', icon: 'public' },
+        private: { label: t('Biblioteca Privada'), color: '#EF4444', icon: 'lock' },
+        friends: { label: t('Visível para Amigos'), color: '#F59E0B', icon: 'group' },
       };
 
       const config = visibilityConfig[u.visibilidade_biblioteca] || visibilityConfig.friends;
@@ -255,7 +256,7 @@ const FriendsView = () => {
 
               <View style={styles.friendDetails}>
                 <Text style={styles.friendName} numberOfLines={1}>
-                  {u.nome_completo || 'Usuário'}
+                  {u.nome_completo || t('Usuário')}
                 </Text>
                 {!!u.email && (
                   <Text style={styles.friendEmail} numberOfLines={1}>
@@ -316,7 +317,7 @@ const FriendsView = () => {
               loop
               style={{ width: 140, height: 140 }}
             />
-            <Text style={styles.emptyText}>Carregando...</Text>
+            <Text style={styles.emptyText}>{t('Carregando...')}</Text>
           </View>
         );
       }
@@ -332,10 +333,10 @@ const FriendsView = () => {
             />
             <Text style={styles.emptyText}>
               {type === 'friends'
-                ? 'Você ainda não tem amigos.'
+                ? t('Você ainda não tem amigos.')
                 : type === 'followers'
-                ? 'Você ainda não tem seguidores.'
-                : 'Você ainda não está seguindo ninguém.'}
+                ? t('Você ainda não tem seguidores.')
+                : t('Você ainda não está seguindo ninguém.')}
             </Text>
           </View>
         );
@@ -398,7 +399,7 @@ const FriendsView = () => {
               <Icon name="search" size={20} color={theme.secondary} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Pesquise pelo nome..."
+                placeholder={t('Pesquise pelo nome...')}
                 placeholderTextColor={theme.label}
                 value={searchText}
                 onChangeText={setSearchText}

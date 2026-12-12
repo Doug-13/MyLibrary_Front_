@@ -19,6 +19,7 @@ import axios from 'axios';
 import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
+import { t } from '../../../i18n';
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅
 
 const MyCommunities = () => {
@@ -71,10 +72,10 @@ const MyCommunities = () => {
   const getRoleLabel = item => {
     const ownerId =
       typeof item?.ownerId === 'string' ? item.ownerId : item?.ownerId?._id || item?.ownerId;
-    if (String(ownerId) === String(userMongoId)) return 'Criador';
-    if (item?.membership?.role === 'moderator') return 'Moderador';
-    if (item?.membership?.role === 'member') return 'Membro';
-    return 'Participante';
+    if (String(ownerId) === String(userMongoId)) return t('Criador');
+    if (item?.membership?.role === 'moderator') return t('Moderador');
+    if (item?.membership?.role === 'member') return t('Membro');
+    return t('Participante');
   };
 
   const Header = ({ showAdd = false }) => (
@@ -83,16 +84,16 @@ const MyCommunities = () => {
         <TouchableOpacity
           onPress={() => navigation.navigate('CommunitiesHome')}
           style={styles.iconBtn}
-          accessibilityLabel="Voltar"
+          accessibilityLabel={t('Voltar')}
         >
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>Minhas comunidades</Text>
+        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Minhas comunidades')}</Text>
         {showAdd ? (
           <TouchableOpacity
             onPress={() => navigation.navigate('CreateCommunity')}
             style={styles.iconBtn}
-            accessibilityLabel="Criar comunidade"
+            accessibilityLabel={t('Criar comunidade')}
           >
             <Ionicons name="add" size={22} color={onPrimary} />
           </TouchableOpacity>
@@ -133,18 +134,18 @@ const MyCommunities = () => {
               <Icon name="groups" size={24} color={heroText} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: heroText }]}>Seu espaço entre leitores</Text>
+              <Text style={[styles.heroTitle, { color: heroText }]}>{t('Seu espaço entre leitores')}</Text>
               <Text style={[styles.heroSubtitle, { color: heroTextSub }]}>
-                Acompanhe as comunidades em que você participa, administra ou criou no Bibliotech.
+                {t('Acompanhe as comunidades em que você participa, administra ou criou no Bibliotech.')}
               </Text>
             </View>
           </View>
 
           <View style={styles.heroStatsRow}>
             {[
-              { value: String(communities.length), label: 'comunidades' },
-              { value: 'Leitura', label: 'em grupo' },
-              { value: 'Social', label: 'conexão' },
+              { value: String(communities.length), label: t('comunidades') },
+              { value: t('Leitura'), label: t('em grupo') },
+              { value: t('Social'), label: t('conexão') },
             ].map(stat => (
               <View
                 key={stat.label}
@@ -166,9 +167,9 @@ const MyCommunities = () => {
 
         {/* SEÇÃO */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Comunidades em que você está</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Comunidades em que você está')}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Entre, acompanhe e gerencie seus grupos literários
+            {t('Entre, acompanhe e gerencie seus grupos literários')}
           </Text>
         </View>
 
@@ -177,17 +178,17 @@ const MyCommunities = () => {
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="library-outline" size={42} color={theme.textSecondary} />
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              Você ainda não participa de comunidades
+              {t('Você ainda não participa de comunidades')}
             </Text>
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              Explore comunidades literárias ou crie a sua própria.
+              {t('Explore comunidades literárias ou crie a sua própria.')}
             </Text>
             <TouchableOpacity
               style={[styles.primaryButton, { backgroundColor: theme.primary || '#F3D00F' }]}
               onPress={() => navigation.navigate('ExploreCommunities')}
               activeOpacity={0.9}
             >
-              <Text style={styles.primaryButtonText}>Explorar comunidades</Text>
+              <Text style={styles.primaryButtonText}>{t('Explorar comunidades')}</Text>
             </TouchableOpacity>
           </View>
         ) : (

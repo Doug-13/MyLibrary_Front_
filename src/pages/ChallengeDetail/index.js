@@ -35,25 +35,26 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { useDarkMode } from '../../hooks/useDarkMode.js';
+import { t as tr, getLocale } from '../../i18n';
 
 const RADIUS = 14;
 const SPACING = { xs: 4, sm: 8, md: 16, lg: 24 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getChallengeTypeLabel = (type) => {
-  if (type === 'group_reading') return 'Leitura em grupo';
-  if (type === 'books_per_month') return 'Livros por mês';
-  return 'Desafio';
+  if (type === 'group_reading') return tr('Leitura em grupo');
+  if (type === 'books_per_month') return tr('Livros por mês');
+  return tr('Desafio');
 };
 const getPostTypeLabel = (type) => {
-  if (type === 'system') return 'Sistema';
-  if (type === 'review') return 'Resenha';
-  if (type === 'progress') return 'Progresso';
-  return 'Comentário';
+  if (type === 'system') return tr('Sistema');
+  if (type === 'review') return tr('Resenha');
+  if (type === 'progress') return tr('Progresso');
+  return tr('Comentário');
 };
 const formatDate = (value) => {
   if (!value) return '-';
-  try { return new Date(value).toLocaleDateString('pt-BR'); } catch { return '-'; }
+  try { return new Date(value).toLocaleDateString(getLocale()); } catch { return '-'; }
 };
 const formatRelative = (value) => {
   if (!value) return '';
@@ -63,11 +64,11 @@ const formatRelative = (value) => {
     const diffMin = Math.floor(diffMs / 60000);
     const diffH = Math.floor(diffMs / 3600000);
     const diffD = Math.floor(diffMs / 86400000);
-    if (diffMin < 1) return 'agora';
+    if (diffMin < 1) return tr('agora');
     if (diffMin < 60) return `${diffMin}min`;
     if (diffH < 24) return `${diffH}h`;
     if (diffD < 7) return `${diffD}d`;
-    return d.toLocaleDateString('pt-BR');
+    return d.toLocaleDateString(getLocale());
   } catch { return ''; }
 };
 const normalizeId = (value) => {
@@ -132,8 +133,8 @@ const buildParticipantsLookup = (participants = []) => {
   return map;
 };
 const getUserMetaFromItem = (item, lookup, currentUserId, currentUserPhoto) => {
-  if (!item) return { name: 'Participante', photo: null, isSystem: false };
-  if (item.type === 'system') return { name: 'Sistema', photo: null, isSystem: true };
+  if (!item) return { name: tr('Participante'), photo: null, isSystem: false };
+  if (item.type === 'system') return { name: tr('Sistema'), photo: null, isSystem: true };
   const directName =
     item?.authorName || item?.createdByName || item?.ownerName || item?.postedByName ||
     item?.userName || item?.participantName || extractDisplayName(item) ||
@@ -162,13 +163,13 @@ const getUserMetaFromItem = (item, lookup, currentUserId, currentUserPhoto) => {
   ].filter(Boolean);
   for (const id of ids) {
     if (currentUserId && isSameId(id, currentUserId))
-      return { name: 'Você', photo: currentUserPhoto || directPhoto || null, isSystem: false };
+      return { name: tr('Você'), photo: currentUserPhoto || directPhoto || null, isSystem: false };
     if (lookup.has(id)) {
       const p = lookup.get(id);
-      return { name: directName || p?.name || 'Participante', photo: directPhoto || p?.photo || null, isSystem: false };
+      return { name: directName || p?.name || tr('Participante'), photo: directPhoto || p?.photo || null, isSystem: false };
     }
   }
-  return { name: directName || 'Participante', photo: directPhoto || null, isSystem: false };
+  return { name: directName || tr('Participante'), photo: directPhoto || null, isSystem: false };
 };
 const getChallengeOwnerId = (c) =>
   normalizeId(
@@ -246,10 +247,10 @@ const ChallengeDetail = () => {
   const creatorPhoto = challenge?.creatorPhoto || null;
 
   const getStatusInfo = (s) => {
-    if (s === 'active') return { label: 'Ativo', color: '#22C55E' };
-    if (s === 'finished') return { label: 'Finalizado', color: '#3B82F6' };
-    if (s === 'cancelled') return { label: 'Cancelado', color: '#EF4444' };
-    return { label: 'Rascunho', color: '#94A3B8' };
+    if (s === 'active') return { label: tr('Ativo'), color: '#22C55E' };
+    if (s === 'finished') return { label: tr('Finalizado'), color: '#3B82F6' };
+    if (s === 'cancelled') return { label: tr('Cancelado'), color: '#EF4444' };
+    return { label: tr('Rascunho'), color: '#94A3B8' };
   };
   const statusInfo = getStatusInfo(challenge?.status);
 
@@ -289,7 +290,7 @@ const ChallengeDetail = () => {
       ));
     } catch (err) {
       console.error('Erro ao buscar desafio:', err?.response?.data || err?.message);
-      if (!silent) Alert.alert('Erro', 'Não foi possível carregar os detalhes do desafio.');
+      if (!silent) Alert.alert(tr('Erro'), tr('Não foi possível carregar os detalhes do desafio.'));
     } finally { if (!silent) setIsLoading(false); }
   }, [challengeId, userMongoId]);
 
@@ -348,7 +349,7 @@ const ChallengeDetail = () => {
   };
 
   const openInviteModal = () => {
-    if (!userMongoId) { Alert.alert('Erro', 'Usuário não identificado.'); return; }
+    if (!userMongoId) { Alert.alert(tr('Erro'), tr('Usuário não identificado.')); return; }
     setInviteQuery(''); setInviteUsers([]); setSelectedInviteUsers([]);
     setInviteModalVisible(true);
   };
@@ -359,18 +360,18 @@ const ChallengeDetail = () => {
   };
 
   const handleSendInvites = async () => {
-    if (!userMongoId) { Alert.alert('Erro', 'Usuário não identificado.'); return; }
-    if (selectedInviteUsers.length === 0) { Alert.alert('Atenção', 'Selecione ao menos um usuário.'); return; }
+    if (!userMongoId) { Alert.alert(tr('Erro'), tr('Usuário não identificado.')); return; }
+    if (selectedInviteUsers.length === 0) { Alert.alert(tr('Atenção'), tr('Selecione ao menos um usuário.')); return; }
     try {
       setInviteSending(true);
       const ids = selectedInviteUsers.map(u => normalizeId(u?._id || u?.id || u?.userId)).filter(Boolean);
       await axios.post(`${API_BASE_URL}/challenges/${challengeId}/invite`, { userId: userMongoId, userIds: ids });
       await fetchChallengeDetail({ silent: true });
-      Alert.alert('Sucesso', 'Convite(s) enviado(s) com sucesso.');
+      Alert.alert(tr('Sucesso'), tr('Convite(s) enviado(s) com sucesso.'));
       closeInviteModal();
     } catch (err) {
       console.error('Erro ao enviar convite:', err?.response?.data || err?.message);
-      Alert.alert('Erro', 'Não foi possível enviar os convites.');
+      Alert.alert(tr('Erro'), tr('Não foi possível enviar os convites.'));
     } finally { setInviteSending(false); }
   };
 
@@ -392,7 +393,7 @@ const ChallengeDetail = () => {
     const postId = editingPost?._id;
     const content = String(editingPostText || '').trim();
     if (!postId) return;
-    if (!content) { Alert.alert('Atenção', 'Digite o conteúdo do post.'); return; }
+    if (!content) { Alert.alert(tr('Atenção'), tr('Digite o conteúdo do post.')); return; }
     try {
       setEditPostSaving(true);
       const res = await axios.patch(
@@ -405,17 +406,17 @@ const ChallengeDetail = () => {
       }
       handleCloseEditPost();
     } catch (err) {
-      Alert.alert('Erro', err?.response?.data?.message || 'Não foi possível editar o post.');
+      Alert.alert(tr('Erro'), err?.response?.data?.message || tr('Não foi possível editar o post.'));
     } finally {
       setEditPostSaving(false);
     }
   }, [challengeId, editingPost, editingPostText, handleCloseEditPost, userMongoId]);
 
   const handleDeletePost = useCallback((postId) => {
-    Alert.alert('Excluir post', 'Deseja remover este post?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(tr('Excluir post'), tr('Deseja remover este post?'), [
+      { text: tr('Cancelar'), style: 'cancel' },
       {
-        text: 'Excluir',
+        text: tr('Excluir'),
         style: 'destructive',
         onPress: async () => {
           try {
@@ -426,7 +427,7 @@ const ChallengeDetail = () => {
             );
             setPosts(prev => prev.filter(p => String(p._id) !== String(postId)));
           } catch (err) {
-            Alert.alert('Erro', err?.response?.data?.message || 'Não foi possível remover o post.');
+            Alert.alert(tr('Erro'), err?.response?.data?.message || tr('Não foi possível remover o post.'));
           } finally {
             setPostDeleting(prev => ({ ...prev, [postId]: false }));
           }
@@ -455,17 +456,17 @@ const ChallengeDetail = () => {
     });
 
   const handleLeaveChallenge = () =>
-    Alert.alert('Sair do desafio', 'Deseja realmente sair deste desafio?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(tr('Sair do desafio'), tr('Deseja realmente sair deste desafio?'), [
+      { text: tr('Cancelar'), style: 'cancel' },
       {
-        text: 'Sair', style: 'destructive', onPress: async () => {
+        text: tr('Sair'), style: 'destructive', onPress: async () => {
           try {
             await axios.post(`${API_BASE_URL}/challenges/${challengeId}/leave`, { userId: userMongoId });
-            Alert.alert('Sucesso', 'Você saiu do desafio.');
+            Alert.alert(tr('Sucesso'), tr('Você saiu do desafio.'));
             navigation.navigate('ChallengesHome');
           } catch (err) {
             console.error('Erro ao sair:', err?.response?.data || err?.message);
-            Alert.alert('Erro', 'Não foi possível sair do desafio.');
+            Alert.alert(tr('Erro'), tr('Não foi possível sair do desafio.'));
           }
         }
       },
@@ -478,7 +479,7 @@ const ChallengeDetail = () => {
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.primary} translucent={false} />
         <View style={styles.loaderWrap}>
           <ActivityIndicator size="large" color={theme.primary} />
-          <Text style={styles.loaderText}>Carregando desafio...</Text>
+          <Text style={styles.loaderText}>{tr('Carregando desafio...')}</Text>
         </View>
       </SafeAreaView>
     );
@@ -489,9 +490,9 @@ const ChallengeDetail = () => {
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.primary} translucent={false} />
         <View style={styles.loaderWrap}>
           <Icon name="search-off" size={34} color={theme.label} />
-          <Text style={styles.errorText}>Desafio não encontrado.</Text>
+          <Text style={styles.errorText}>{tr('Desafio não encontrado.')}</Text>
           <Pressable style={styles.outlineBtn} onPress={() => navigation.navigate('ChallengesHome')}>
-            <Text style={styles.outlineBtnText}>Voltar</Text>
+            <Text style={styles.outlineBtnText}>{tr('Voltar')}</Text>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -540,7 +541,7 @@ const ChallengeDetail = () => {
           </View>
           {challenge.type === 'group_reading' && (bookTitle || bookAuthor) && (
             <Text style={styles.bookLine} numberOfLines={1}>
-              {bookTitle || 'Livro'}{bookAuthor ? ` · ${bookAuthor}` : ''}
+              {bookTitle || tr('Livro')}{bookAuthor ? ` · ${bookAuthor}` : ''}
             </Text>
           )}
           <Text style={styles.dateRange}>
@@ -551,7 +552,7 @@ const ChallengeDetail = () => {
           <View style={styles.progressCircle}>
             <Text style={styles.progressCircleVal}>{avgProgress}%</Text>
           </View>
-          <Text style={styles.progressCircleLabel}>média</Text>
+          <Text style={styles.progressCircleLabel}>{tr('média')}</Text>
         </View>
       </View>
 
@@ -568,7 +569,7 @@ const ChallengeDetail = () => {
           return (
             <Pressable key={tab.key} style={[styles.tabItem, isActive && styles.tabItemActive]} onPress={() => setActiveTab(tab.key)}>
               <Icon name={tab.icon} size={16} color={isActive ? theme.primary : theme.textSecondary} />
-              <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>{tab.label}</Text>
+              <Text style={[styles.tabLabel, isActive && styles.tabLabelActive]}>{tr(tab.label)}</Text>
               {badge != null && badge > 0 && (
                 <View style={[styles.tabBadge, isActive && styles.tabBadgeActive]}>
                   <Text style={[styles.tabBadgeText, isActive && styles.tabBadgeTextActive]}>{badge}</Text>
@@ -599,7 +600,7 @@ const ChallengeDetail = () => {
                   </View>
                 )}
                 <Text style={styles.creatorText}>
-                  <Text style={styles.creatorBy}>Criado por </Text>{creatorName}
+                  <Text style={styles.creatorBy}>{tr('Criado por')} </Text>{creatorName}
                 </Text>
               </View>
             )}
@@ -610,7 +611,7 @@ const ChallengeDetail = () => {
             )}
             <View style={styles.feedHeaderRow}>
               <Icon name="chat-bubble-outline" size={16} color={theme.primary} />
-              <Text style={styles.feedHeaderTitle}>Feed do desafio</Text>
+              <Text style={styles.feedHeaderTitle}>{tr('Feed do desafio')}</Text>
               {userPosts.length > 0 && (
                 <View style={styles.feedCountBadge}>
                   <Text style={styles.feedCountText}>{userPosts.length}</Text>
@@ -620,11 +621,11 @@ const ChallengeDetail = () => {
             {userPosts.length === 0 && systemPosts.length === 0 ? (
               <View style={styles.emptyWrap}>
                 <Icon name="chat-bubble-outline" size={40} color={theme.label} />
-                <Text style={styles.emptyTitle}>Nenhuma publicação ainda</Text>
-                <Text style={styles.emptyText}>Compartilhe seu progresso ou uma resenha com o grupo!</Text>
+                <Text style={styles.emptyTitle}>{tr('Nenhuma publicação ainda')}</Text>
+                <Text style={styles.emptyText}>{tr('Compartilhe seu progresso ou uma resenha com o grupo!')}</Text>
                 <Pressable style={styles.emptyBtn} onPress={() => navigation.navigate('NewChallengePost', { challengeId })}>
                   <Icon name="add-comment" size={15} color={theme.newText} />
-                  <Text style={styles.emptyBtnText}>Criar publicação</Text>
+                  <Text style={styles.emptyBtnText}>{tr('Criar publicação')}</Text>
                 </Pressable>
               </View>
             ) : (
@@ -690,7 +691,7 @@ const ChallengeDetail = () => {
                               <View style={[styles.progressCardIconWrap, { backgroundColor: typeColor + '22' }]}>
                                 <Icon name="menu-book" size={16} color={typeColor} />
                               </View>
-                              <Text style={[styles.progressCardLabel, { color: typeColor }]}>Leitura concluída</Text>
+                              <Text style={[styles.progressCardLabel, { color: typeColor }]}>{tr('Leitura concluída')}</Text>
                               <View style={[styles.progressCardCheck, { backgroundColor: typeColor }]}>
                                 <Icon name="check" size={11} color="#FFFFFF" />
                               </View>
@@ -698,8 +699,8 @@ const ChallengeDetail = () => {
                             <View style={styles.progressCardBody}>
                               <Text style={[styles.progressCardNumber, { color: typeColor }]}>{post.progressValue}</Text>
                               <View>
-                                <Text style={[styles.progressCardUnit, { color: typeColor + 'CC' }]}>páginas</Text>
-                                <Text style={[styles.progressCardUnit, { color: typeColor + 'CC' }]}>lidas</Text>
+                                <Text style={[styles.progressCardUnit, { color: typeColor + 'CC' }]}>{tr('páginas')}</Text>
+                                <Text style={[styles.progressCardUnit, { color: typeColor + 'CC' }]}>{tr('lidas')}</Text>
                               </View>
                             </View>
                           </View>
@@ -733,7 +734,7 @@ const ChallengeDetail = () => {
                     {bookAuthor && <Text style={styles.infoCardBookAuthor}>{bookAuthor}</Text>}
                     <View style={styles.typePill}>
                       <Icon name="menu-book" size={10} color={theme.primary} />
-                      <Text style={styles.typePillText}>Leitura em grupo</Text>
+                      <Text style={styles.typePillText}>{tr('Leitura em grupo')}</Text>
                     </View>
                   </View>
                 </View>
@@ -743,7 +744,7 @@ const ChallengeDetail = () => {
               )}
               {creatorName && (
                 <View style={styles.infoCardCreatorRow}>
-                  <Text style={styles.infoCardFieldLabel}>Criado por</Text>
+                  <Text style={styles.infoCardFieldLabel}>{tr('Criado por')}</Text>
                   <View style={styles.infoCardCreatorInner}>
                     {creatorPhoto ? (
                       <Image source={{ uri: creatorPhoto }} style={styles.infoCardCreatorAvatar} />
@@ -760,7 +761,7 @@ const ChallengeDetail = () => {
                 <>
                   {creatorName && <View style={styles.infoCardDivider} />}
                   <View style={styles.infoCardDescRow}>
-                    <Text style={styles.infoCardFieldLabel}>Descrição</Text>
+                    <Text style={styles.infoCardFieldLabel}>{tr('Descrição')}</Text>
                     <Text style={styles.infoCardDescText}>{challenge.description}</Text>
                   </View>
                 </>
@@ -768,19 +769,19 @@ const ChallengeDetail = () => {
             </View>
 
             <View style={styles.infoCard}>
-              <Text style={styles.infoCardTitle}>Detalhes</Text>
+              <Text style={styles.infoCardTitle}>{tr('Detalhes')}</Text>
               {[
                 { icon: 'event', label: 'Início', value: formatDate(challenge.startDate) },
                 { icon: 'event-available', label: 'Fim', value: formatDate(challenge.endDate) },
                 { icon: 'emoji-events', label: 'Meta', value: String(challenge.targetValue ?? '-') },
                 { icon: 'straighten', label: 'Unidade', value: challenge.targetUnit || '-' },
-                { icon: 'sports-esports', label: 'Modo', value: challenge.mode === 'competitive' ? 'Competitivo' : (challenge.mode || '-') },
-                { icon: 'visibility', label: 'Visibilidade', value: challenge.visibility === 'private' ? 'Privado' : (challenge.visibility || '-') },
+                { icon: 'sports-esports', label: 'Modo', value: challenge.mode === 'competitive' ? tr('Competitivo') : (challenge.mode || '-') },
+                { icon: 'visibility', label: 'Visibilidade', value: challenge.visibility === 'private' ? tr('Privado') : (challenge.visibility || '-') },
               ].map((item, i, arr) => (
                 <View key={item.label} style={[styles.infoRow, i < arr.length - 1 && styles.infoRowBorder]}>
                   <View style={styles.infoRowLeft}>
                     <Icon name={item.icon} size={15} color={theme.textSecondary} />
-                    <Text style={styles.infoRowLabel}>{item.label}</Text>
+                    <Text style={styles.infoRowLabel}>{tr(item.label)}</Text>
                   </View>
                   <Text style={styles.infoRowValue} numberOfLines={1}>{item.value}</Text>
                 </View>
@@ -788,7 +789,7 @@ const ChallengeDetail = () => {
             </View>
 
             <View style={styles.infoCard}>
-              <Text style={styles.infoCardTitle}>Progresso do grupo</Text>
+              <Text style={styles.infoCardTitle}>{tr('Progresso do grupo')}</Text>
               <View style={styles.infoProgressRow}>
                 <View style={styles.progressTrack}>
                   <View style={[styles.progressFill, { width: `${Math.min(avgProgress, 100)}%` }]} />
@@ -797,16 +798,16 @@ const ChallengeDetail = () => {
               </View>
               <View style={styles.infoCardDivider} />
               <View style={styles.infoPartHeader}>
-                <Text style={styles.infoCardTitle}>Participantes · {participants.length}</Text>
+                <Text style={styles.infoCardTitle}>{tr('Participantes')} · {participants.length}</Text>
                 {canManageChallenge && (
                   <Pressable style={styles.infoPartInviteBtn} onPress={openInviteModal}>
                     <Icon name="person-add" size={13} color={theme.primary} />
-                    <Text style={styles.infoPartInviteBtnText}>Convidar</Text>
+                    <Text style={styles.infoPartInviteBtnText}>{tr('Convidar')}</Text>
                   </Pressable>
                 )}
               </View>
               {participants.length === 0 ? (
-                <Text style={styles.infoEmptyText}>Nenhum participante ainda.</Text>
+                <Text style={styles.infoEmptyText}>{tr('Nenhum participante ainda.')}</Text>
               ) : participants.map((p, index) => {
                 const meta = getUserMetaFromItem(p, participantsLookup, userMongoId, currentUserPhoto);
                 const pid = normalizeId(p?._id || p?.id || p?.userId);
@@ -830,7 +831,7 @@ const ChallengeDetail = () => {
                         {isCreator && (
                           <View style={styles.creatorTag}>
                             <Icon name="star" size={9} color={theme.primary} />
-                            <Text style={styles.creatorTagText}>Criador</Text>
+                            <Text style={styles.creatorTagText}>{tr('Criador')}</Text>
                           </View>
                         )}
                       </View>
@@ -851,22 +852,22 @@ const ChallengeDetail = () => {
 
             {canManageChallenge && (
               <View style={styles.infoCard}>
-                <Text style={styles.infoCardTitle}>Gerenciar</Text>
+                <Text style={styles.infoCardTitle}>{tr('Gerenciar')}</Text>
                 <View style={styles.manageRow}>
                   <Pressable style={styles.manageSecBtn} onPress={openInviteModal}>
                     <Icon name="person-add" size={15} color={theme.text} />
-                    <Text style={styles.manageSecBtnText}>Convidar</Text>
+                    <Text style={styles.manageSecBtnText}>{tr('Convidar')}</Text>
                   </Pressable>
                   <Pressable style={styles.managePriBtn} onPress={handleEditChallenge}>
                     <Icon name="edit" size={15} color={theme.newText} />
-                    <Text style={styles.managePriBtnText}>Editar desafio</Text>
+                    <Text style={styles.managePriBtnText}>{tr('Editar desafio')}</Text>
                   </Pressable>
                 </View>
               </View>
             )}
             <Pressable style={styles.leaveButton} onPress={handleLeaveChallenge}>
               <Icon name="logout" size={15} color="#FFFFFF" />
-              <Text style={styles.leaveButtonText}>Sair do desafio</Text>
+              <Text style={styles.leaveButtonText}>{tr('Sair do desafio')}</Text>
             </Pressable>
           </>
         )}
@@ -876,13 +877,13 @@ const ChallengeDetail = () => {
           <>
             <View style={styles.rankingHeaderRow}>
               <Icon name="emoji-events" size={18} color={theme.primary} />
-              <Text style={styles.rankingHeaderTitle}>Classificação</Text>
+              <Text style={styles.rankingHeaderTitle}>{tr('Classificação')}</Text>
             </View>
             {ranking.length === 0 ? (
               <View style={styles.emptyWrap}>
                 <Icon name="emoji-events" size={40} color={theme.label} />
-                <Text style={styles.emptyTitle}>Sem dados de ranking</Text>
-                <Text style={styles.emptyText}>O ranking será atualizado conforme os participantes registram progresso.</Text>
+                <Text style={styles.emptyTitle}>{tr('Sem dados de ranking')}</Text>
+                <Text style={styles.emptyText}>{tr('O ranking será atualizado conforme os participantes registram progresso.')}</Text>
               </View>
             ) : ranking.map((item, index) => {
               const u = getUserMetaFromItem(item, participantsLookup, userMongoId, currentUserPhoto);
@@ -943,15 +944,15 @@ const ChallengeDetail = () => {
           <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, { minHeight: undefined, maxHeight: undefined }]}>
               <View style={styles.modalHead}>
-                <Text style={styles.modalTitle}>Editar post</Text>
+                <Text style={styles.modalTitle}>{tr('Editar post')}</Text>
                 <Pressable onPress={handleCloseEditPost} hitSlop={10} style={styles.modalCloseBtn}>
                   <Icon name="close" size={22} color={theme.text} />
                 </Pressable>
               </View>
-              <Text style={styles.modalSubtitle}>Altere o conteúdo do post.</Text>
+              <Text style={styles.modalSubtitle}>{tr('Altere o conteúdo do post.')}</Text>
               <TextInput
                 style={styles.editPostInput}
-                placeholder="Digite o conteúdo..."
+                placeholder={tr('Digite o conteúdo...')}
                 placeholderTextColor={theme.label}
                 multiline
                 value={editingPostText}
@@ -966,7 +967,7 @@ const ChallengeDetail = () => {
                   onPress={handleCloseEditPost}
                   disabled={editPostSaving}
                 >
-                  <Text style={styles.modalSecBtnText}>Cancelar</Text>
+                  <Text style={styles.modalSecBtnText}>{tr('Cancelar')}</Text>
                 </Pressable>
                 <Pressable
                   style={styles.modalPriBtn}
@@ -978,7 +979,7 @@ const ChallengeDetail = () => {
                   ) : (
                     <>
                       <Icon name="save" size={15} color={theme.newText} />
-                      <Text style={styles.modalPriBtnText}>Salvar</Text>
+                      <Text style={styles.modalPriBtnText}>{tr('Salvar')}</Text>
                     </>
                   )}
                 </Pressable>
@@ -993,18 +994,18 @@ const ChallengeDetail = () => {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHead}>
-              <Text style={styles.modalTitle}>Convidar usuários</Text>
+              <Text style={styles.modalTitle}>{tr('Convidar usuários')}</Text>
               <Pressable onPress={closeInviteModal} hitSlop={10} style={styles.modalCloseBtn}>
                 <Icon name="close" size={22} color={theme.text} />
               </Pressable>
             </View>
-            <Text style={styles.modalSubtitle}>Selecione amigos para convidar.</Text>
+            <Text style={styles.modalSubtitle}>{tr('Selecione amigos para convidar.')}</Text>
 
             <View style={styles.searchBox}>
               <Icon name="search" size={18} color={theme.label} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Buscar por nome ou usuário"
+                placeholder={tr('Buscar por nome ou usuário')}
                 placeholderTextColor={theme.label}
                 value={inviteQuery}
                 onChangeText={setInviteQuery}
@@ -1015,7 +1016,7 @@ const ChallengeDetail = () => {
               <View style={styles.chipsRow}>
                 {selectedInviteUsers.map((u) => {
                   const uid = normalizeId(u?._id || u?.id || u?.userId);
-                  const name = extractDisplayName(u) || u?.nome_completo || 'Usuário';
+                  const name = extractDisplayName(u) || u?.nome_completo || tr('Usuário');
                   const photo = extractPhotoUrl(u) || u?.foto_perfil || null;
                   return (
                     <Pressable key={uid} style={styles.chip} onPress={() => toggleUserSelection(u)}>
@@ -1038,16 +1039,16 @@ const ChallengeDetail = () => {
               {inviteLoading ? (
                 <View style={styles.modalStateWrap}>
                   <ActivityIndicator size="small" color={theme.primary} />
-                  <Text style={styles.modalStateText}>Buscando amigos...</Text>
+                  <Text style={styles.modalStateText}>{tr('Buscando amigos...')}</Text>
                 </View>
               ) : inviteUsers.length === 0 ? (
                 <View style={styles.modalStateWrap}>
                   <Icon name="search-off" size={28} color={theme.label} />
-                  <Text style={styles.modalStateText}>Nenhum amigo encontrado.</Text>
+                  <Text style={styles.modalStateText}>{tr('Nenhum amigo encontrado.')}</Text>
                 </View>
               ) : inviteUsers.map((user) => {
                 const uid = normalizeId(user?._id || user?.id || user?.userId);
-                const name = extractDisplayName(user) || user?.nome_completo || 'Usuário';
+                const name = extractDisplayName(user) || user?.nome_completo || tr('Usuário');
                 const username = user?.username || user?.userName || '';
                 const photo = extractPhotoUrl(user) || user?.foto_perfil || null;
                 const isSel = selectedInviteUsers.some(i => normalizeId(i?._id || i?.id || i?.userId) === uid);
@@ -1074,14 +1075,14 @@ const ChallengeDetail = () => {
 
             <View style={styles.modalActions}>
               <Pressable style={styles.modalSecBtn} onPress={closeInviteModal} disabled={inviteSending}>
-                <Text style={styles.modalSecBtnText}>Cancelar</Text>
+                <Text style={styles.modalSecBtnText}>{tr('Cancelar')}</Text>
               </Pressable>
               <Pressable style={styles.modalPriBtn} onPress={handleSendInvites} disabled={inviteSending}>
                 {inviteSending ? <ActivityIndicator size="small" color={theme.newText} /> : (
                   <>
                     <Icon name="send" size={15} color={theme.newText} />
                     <Text style={styles.modalPriBtnText}>
-                      Enviar{selectedInviteUsers.length > 0 ? ` (${selectedInviteUsers.length})` : ''}
+                      {tr('Enviar')}{selectedInviteUsers.length > 0 ? ` (${selectedInviteUsers.length})` : ''}
                     </Text>
                   </>
                 )}

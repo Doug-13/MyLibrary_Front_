@@ -6,6 +6,7 @@ import { useNavigation, CommonActions } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { t as tr } from '../../i18n';
 
 const OnboardingScreens = () => {
   const navigation = useNavigation();
@@ -18,27 +19,27 @@ const OnboardingScreens = () => {
   const screens = [
     {
       id: 1,
-      title: 'Bem-vindo ao Bibliotech!',
+      title: tr('Bem-vindo ao Bibliotech!'),
       description:
-        'Descubra um novo jeito de explorar livros e compartilhar sua paixão por leitura com amigos.',
+        tr('Descubra um novo jeito de explorar livros e compartilhar sua paixão por leitura com amigos.'),
       image: require('../../../assets/2.png'),
     },
     {
       id: 2,
-      title: 'Explore bibliotecas únicas',
-      description: 'Acesse as estantes virtuais dos seus amigos e descubra livros incríveis para ler.',
+      title: tr('Explore bibliotecas únicas'),
+      description: tr('Acesse as estantes virtuais dos seus amigos e descubra livros incríveis para ler.'),
       image: require('../../../assets/4.png'),
     },
     {
       id: 3,
-      title: 'Compartilhe livros',
-      description: 'Adicione sua biblioteca e compartilhe suas leituras favoritas com seus amigos.',
+      title: tr('Compartilhe livros'),
+      description: tr('Adicione sua biblioteca e compartilhe suas leituras favoritas com seus amigos.'),
       image: require('../../../assets/6.png'),
     },
     {
       id: 4,
-      title: 'Organize suas leituras',
-      description: 'Mantenha controle sobre os livros que leu, deseja ler e está lendo atualmente.',
+      title: tr('Organize suas leituras'),
+      description: tr('Mantenha controle sobre os livros que leu, deseja ler e está lendo atualmente.'),
       image: require('../../../assets/8.png'),
     },
   ];
@@ -80,7 +81,7 @@ const OnboardingScreens = () => {
           <Text style={styles.description}>{screens[currentIndex].description}</Text>
         </View>
 
-        {/* ✅ SETA LATERAL (substitui o botão "Próximo") */}
+        {/* ✅ SETA LATERAL (substitui o botão tr('Próximo')) */}
         {!isLast && (
           <TouchableOpacity
             style={styles.nextArrow}
@@ -103,10 +104,10 @@ const OnboardingScreens = () => {
           ))}
         </View>
 
-        {/* mantém o "Começar" no último */}
+        {/* mantém o tr('Começar') no último */}
         {isLast && (
           <TouchableOpacity style={styles.button} onPress={handleStart} activeOpacity={0.9}>
-            <Text style={styles.buttonText}>Começar</Text>
+            <Text style={styles.buttonText}>{tr('Começar')}</Text>
           </TouchableOpacity>
         )}
       </View>

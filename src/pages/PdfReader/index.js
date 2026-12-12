@@ -19,6 +19,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { maybeShowInterstitial } from '../../ads/adsManager';
+import { t } from '../../i18n';
 
 function sanitizeFileName(name) {
   const base = String(name || 'arquivo.pdf');
@@ -67,7 +68,7 @@ export default function ReaderPdf() {
       const url = String(pdf_url || '').trim();
       if (!url) {
         setDownloading(false);
-        setErrorMsg('PDF indisponível (url vazia).');
+        setErrorMsg(t('PDF indisponível (url vazia).'));
         return;
       }
 
@@ -102,7 +103,7 @@ export default function ReaderPdf() {
       const res = await task;
       const path = res.path();
 
-      if (!path) throw new Error('Download finalizado, mas não retornou path.');
+      if (!path) throw new Error(t('Download finalizado, mas não retornou path.'));
 
       setLocalUri(`file://${path}`);
       setDownloading(false);
@@ -110,7 +111,7 @@ export default function ReaderPdf() {
       console.log('[PdfReader] download error:', e);
       setDownloading(false);
       setErrorMsg(
-        'Não foi possível baixar o PDF. Verifique sua internet ou se o link do Storage está acessível.'
+        t('Não foi possível baixar o PDF. Verifique sua internet ou se o link do Storage está acessível.')
       );
     } finally {
       downloadTaskRef.current = null;
@@ -142,16 +143,16 @@ export default function ReaderPdf() {
 
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: onPrimary }]} numberOfLines={1}>
-            {title || pdf_name || 'Leitura'}
+            {title || pdf_name || t('Leitura')}
           </Text>
 
           {downloading ? (
             <Text style={[styles.subtitle, { color: onPrimary }]} numberOfLines={1}>
-              Baixando… {(dlProgress * 100).toFixed(0)}% {prettySize ? `• ${prettySize}` : ''}
+              {t('Baixando…')} {(dlProgress * 100).toFixed(0)}% {prettySize ? `• ${prettySize}` : ''}
             </Text>
           ) : (
             <Text style={[styles.subtitle, { color: onPrimary }]} numberOfLines={1}>
-              {pages > 0 ? `Página ${page} / ${pages}` : 'Pronto'}
+              {pages > 0 ? t('Página {{page}} / {{pages}}', { page, pages }) : t('Pronto')}
             </Text>
           )}
         </View>
@@ -183,7 +184,7 @@ export default function ReaderPdf() {
           <View style={styles.center}>
             <ActivityIndicator size="large" color={theme.secondary} />
             <Text style={{ marginTop: 10, color: theme.textSecondary, fontWeight: '800' }}>
-              Preparando leitura…
+              {t('Preparando leitura…')}
             </Text>
           </View>
         )}
@@ -208,19 +209,19 @@ export default function ReaderPdf() {
               ]}
               onPress={downloadPdfToLocal}
             >
-              <Text style={styles.btnText}>Tentar novamente</Text>
+              <Text style={styles.btnText}>{t('Tentar novamente')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               style={[styles.btn, { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border }]}
               onPress={() => {
                 Alert.alert(
-                  'Dica',
-                  'Teste o link no navegador do emulador. Se não abrir, o problema é o acesso ao URL.'
+                  t('Dica'),
+                  t('Teste o link no navegador do emulador. Se não abrir, o problema é o acesso ao URL.')
                 );
               }}
             >
-              <Text style={[styles.btnText, { color: theme.text }]}>Ver dica</Text>
+              <Text style={[styles.btnText, { color: theme.text }]}>{t('Ver dica')}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -240,7 +241,7 @@ export default function ReaderPdf() {
             onPageChanged={(p) => setPage(p)}
             onError={(err) => {
               console.log('[PdfReader] open/render error:', err);
-              setErrorMsg('Erro ao abrir o PDF. O arquivo pode estar corrompido ou bloqueado.');
+              setErrorMsg(t('Erro ao abrir o PDF. O arquivo pode estar corrompido ou bloqueado.'));
             }}
           />
         )}

@@ -21,12 +21,13 @@ import { useDarkMode } from '../../hooks/useDarkMode.js';
 
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t, getLocale } from '../../i18n';
 
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmt = (d) => {
   const v = d ? new Date(d) : null;
-  return v && !isNaN(v) ? v.toLocaleDateString('pt-BR') : '—';
+  return v && !isNaN(v) ? v.toLocaleDateString(getLocale()) : '—';
 };
 
 const isOverdue = (returnDate) => {
@@ -66,13 +67,13 @@ const LoanRow = ({ loan, type, isDark }) => {
           {type === 'active' && (
             <View style={[loanRowStyles.badge, { backgroundColor: overdue ? '#DC354520' : '#4E8CFF18', borderColor: overdue ? '#DC354540' : '#4E8CFF40' }]}>
               <Text style={[loanRowStyles.badgeText, { color: overdue ? '#DC3545' : '#4E8CFF' }]}>
-                {overdue ? 'Atrasado' : 'Ativo'}
+                {overdue ? t('Atrasado') : t('Ativo')}
               </Text>
             </View>
           )}
           {type === 'returned' && (
             <View style={[loanRowStyles.badge, { backgroundColor: '#28A74518', borderColor: '#28A74540' }]}>
-              <Text style={[loanRowStyles.badgeText, { color: '#28A745' }]}>Devolvido</Text>
+              <Text style={[loanRowStyles.badgeText, { color: '#28A745' }]}>{t('Devolvido')}</Text>
             </View>
           )}
         </View>
@@ -81,13 +82,13 @@ const LoanRow = ({ loan, type, isDark }) => {
         <View style={loanRowStyles.datesRow}>
           <View style={loanRowStyles.dateItem}>
             <Icon name="calendar-today" size={11} color={isDark ? '#888' : '#94A3B8'} />
-            <Text style={[loanRowStyles.dateLabel, { color: isDark ? '#888' : '#94A3B8' }]}>Saída</Text>
+            <Text style={[loanRowStyles.dateLabel, { color: isDark ? '#888' : '#94A3B8' }]}>{t('Saída')}</Text>
             <Text style={[loanRowStyles.dateValue, { color: isDark ? '#CCC' : '#4A5568' }]}>{loanDate}</Text>
           </View>
           <View style={loanRowStyles.dateDivider} />
           <View style={loanRowStyles.dateItem}>
             <Icon name="event-available" size={11} color={overdue ? '#DC3545' : (isDark ? '#888' : '#94A3B8')} />
-            <Text style={[loanRowStyles.dateLabel, { color: overdue ? '#DC3545' : (isDark ? '#888' : '#94A3B8') }]}>Devolução</Text>
+            <Text style={[loanRowStyles.dateLabel, { color: overdue ? '#DC3545' : (isDark ? '#888' : '#94A3B8') }]}>{t('Devolução')}</Text>
             <Text style={[loanRowStyles.dateValue, { color: overdue ? '#DC3545' : (isDark ? '#CCC' : '#4A5568') }]}>{returnDate}</Text>
           </View>
         </View>
@@ -169,13 +170,13 @@ const BookCard = ({ item, isDark, theme }) => {
             {activeCount > 0 && (
               <View style={[bookCardStyles.counter, { backgroundColor: '#4E8CFF18' }]}>
                 <Text style={[bookCardStyles.counterNum, { color: '#4E8CFF' }]}>{activeCount}</Text>
-                <Text style={[bookCardStyles.counterLabel, { color: '#4E8CFF' }]}>ativo{activeCount > 1 ? 's' : ''}</Text>
+                <Text style={[bookCardStyles.counterLabel, { color: '#4E8CFF' }]}>{activeCount > 1 ? t('ativos') : t('ativo')}</Text>
               </View>
             )}
             {returnedCount > 0 && (
               <View style={[bookCardStyles.counter, { backgroundColor: '#28A74518' }]}>
                 <Text style={[bookCardStyles.counterNum, { color: '#28A745' }]}>{returnedCount}</Text>
-                <Text style={[bookCardStyles.counterLabel, { color: '#28A745' }]}>devol.</Text>
+                <Text style={[bookCardStyles.counterLabel, { color: '#28A745' }]}>{t('devol.')}</Text>
               </View>
             )}
           </View>
@@ -194,7 +195,7 @@ const BookCard = ({ item, isDark, theme }) => {
             <>
               <View style={bookCardStyles.sectionRow}>
                 <Icon name="watch-later" size={13} color="#4E8CFF" />
-                <Text style={[bookCardStyles.sectionTitle, { color: '#4E8CFF' }]}>Empréstimos ativos</Text>
+                <Text style={[bookCardStyles.sectionTitle, { color: '#4E8CFF' }]}>{t('Empréstimos ativos')}</Text>
               </View>
               {item.activeLoans.map((loan, i) => (
                 <LoanRow key={`a-${i}`} loan={loan} type="active" isDark={isDark} />
@@ -206,7 +207,7 @@ const BookCard = ({ item, isDark, theme }) => {
             <>
               <View style={[bookCardStyles.sectionRow, activeCount > 0 && { marginTop: 14 }]}>
                 <Icon name="check-circle" size={13} color="#28A745" />
-                <Text style={[bookCardStyles.sectionTitle, { color: '#28A745' }]}>Histórico de devoluções</Text>
+                <Text style={[bookCardStyles.sectionTitle, { color: '#28A745' }]}>{t('Histórico de devoluções')}</Text>
               </View>
               {item.returnedLoans.map((loan, i) => (
                 <LoanRow key={`r-${i}`} loan={loan} type="returned" isDark={isDark} />
@@ -314,7 +315,7 @@ const LoanBooksList = () => {
     return (
       <View style={[styles.center, { backgroundColor: bg }]}>
         <LottieView source={require('../../../assets/animation2.json')} autoPlay loop style={{ width: 180, height: 180 }} />
-        <Text style={[styles.loadingText, { color: sub }]}>Carregando empréstimos...</Text>
+        <Text style={[styles.loadingText, { color: sub }]}>{t('Carregando empréstimos...')}</Text>
       </View>
     );
   }
@@ -329,10 +330,10 @@ const LoanBooksList = () => {
 
       {/* ── HEADER ── */}
       <View style={[styles.header, { backgroundColor: theme.primary || '#F3D00F', borderBottomColor: headerBorder }]}>
-        <TouchableOpacity onPress={() => navigation.navigate('Estatisticas')} style={styles.iconBtn} accessibilityLabel="Voltar">
+        <TouchableOpacity onPress={() => navigation.navigate('Estatisticas')} style={styles.iconBtn} accessibilityLabel={t('Voltar')}>
           <Icon name="arrow-back" size={22} color="#2D3436" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Livros Emprestados</Text>
+        <Text style={styles.headerTitle}>{t('Livros Emprestados')}</Text>
         <View style={styles.iconBtn} />
       </View>
 
@@ -357,10 +358,10 @@ const LoanBooksList = () => {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.heroTitle, { color: isDark ? '#FFFFFF' : '#2D3436' }]}>
-                  Controle de empréstimos
+                  {t('Controle de empréstimos')}
                 </Text>
                 <Text style={[styles.heroSub, { color: isDark ? '#CCCCCC' : '#636E72' }]}>
-                  Acompanhe quem está com seus livros e as datas de devolução.
+                  {t('Acompanhe quem está com seus livros e as datas de devolução.')}
                 </Text>
               </View>
             </View>
@@ -383,7 +384,7 @@ const LoanBooksList = () => {
                 </View>
                 <View>
                   <Text style={[styles.statNum, { color: text }]}>{stats.returnedLoans}</Text>
-                  <Text style={[styles.statLabel, { color: sub }]}>devolvidos</Text>
+                  <Text style={[styles.statLabel, { color: sub }]}>{t('devolvidos')}</Text>
                 </View>
               </View>
 
@@ -394,7 +395,7 @@ const LoanBooksList = () => {
                   </View>
                   <View>
                     <Text style={[styles.statNum, { color: '#DC3545' }]}>{overdueCount}</Text>
-                    <Text style={[styles.statLabel, { color: '#DC3545' }]}>atrasados</Text>
+                    <Text style={[styles.statLabel, { color: '#DC3545' }]}>{t('atrasados')}</Text>
                   </View>
                 </View>
               )}
@@ -406,7 +407,7 @@ const LoanBooksList = () => {
               <TextInput
                 value={search}
                 onChangeText={setSearch}
-                placeholder="Buscar por título, autor ou pessoa..."
+                placeholder={t('Buscar por título, autor ou pessoa...')}
                 placeholderTextColor={sub}
                 style={[styles.searchInput, { color: text }]}
                 returnKeyType="search"
@@ -425,16 +426,16 @@ const LoanBooksList = () => {
               <Text style={[styles.countText, { color: sub }]}>
                 {filteredBooks.length} livro{filteredBooks.length !== 1 ? 's' : ''} encontrado{filteredBooks.length !== 1 ? 's' : ''}
               </Text>
-              <Text style={[styles.countHint, { color: sub }]}>Toque para expandir</Text>
+              <Text style={[styles.countHint, { color: sub }]}>{t('Toque para expandir')}</Text>
             </View>
           </>
         }
         ListEmptyComponent={
           <View style={styles.emptyWrap}>
             <LottieView source={require('../../../assets/animation2.json')} autoPlay loop style={{ width: 140, height: 140 }} />
-            <Text style={[styles.emptyTitle, { color: text }]}>Nenhum empréstimo</Text>
+            <Text style={[styles.emptyTitle, { color: text }]}>{t('Nenhum empréstimo')}</Text>
             <Text style={[styles.emptyText, { color: sub }]}>
-              {search ? `Sem resultados para "${search}".` : 'Nenhum livro emprestado no momento.'}
+              {search ? t('Sem resultados para "{{query}}".', { query: search }) : t('Nenhum livro emprestado no momento.')}
             </Text>
           </View>
         }

@@ -31,10 +31,11 @@ import {
   APP_LOGO,
   SHARE_CONFIG,
 } from '../../config/appConfig.js';
+import { t, getLocale } from '../../i18n';
 
 const formatDateBR = (date) => {
   if (!date) return '?';
-  return new Intl.DateTimeFormat('pt-BR').format(new Date(date));
+  return new Intl.DateTimeFormat(getLocale()).format(new Date(date));
 };
 
 const ChallengesHome = () => {
@@ -63,10 +64,10 @@ const ChallengesHome = () => {
   const normalizeFileUrl = uri => (!uri ? '' : uri.startsWith('file://') ? uri : `file://${uri}`);
 
   const buildInviteMessage = () =>
-    `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\nBaixe o app aqui:\n${APP_LINK}`;
+    `${SHARE_CONFIG.INVITE_TEXT}\n\n${SHARE_CONFIG.INVITE_SUBTEXT}\n\n${t('Baixe o app aqui:')}\n${APP_LINK}`;
 
   const buildChallengeMessage = challenge =>
-    `📚 Participe deste desafio no ${APP_NAME}!\n\n"${challenge.title}"\n\nVenha acompanhar e ler com a gente.\n\nBaixe o app aqui:\n${APP_LINK}`;
+    t('📚 Participe deste desafio no {{app}}!\n\n"{{title}}"\n\nVenha acompanhar e ler com a gente.\n\nBaixe o app aqui:\n{{link}}', { app: APP_NAME, title: challenge.title, link: APP_LINK });
 
   const fetchChallenges = useCallback(async () => {
     if (!userMongoId) {
@@ -87,7 +88,7 @@ const ChallengesHome = () => {
       setInvites(inviteList);
     } catch (error) {
       console.error('Erro ao buscar desafios:', error?.response?.data || error.message);
-      Alert.alert('Erro', 'Não foi possível carregar os desafios.');
+      Alert.alert(t('Erro'), t('Não foi possível carregar os desafios.'));
     } finally {
       setIsLoading(false);
     }
@@ -121,13 +122,13 @@ const ChallengesHome = () => {
       setShowInviteModal(false);
       setActiveInvite(null);
       Alert.alert(
-        accept ? 'Desafio aceito!' : 'Convite recusado',
-        accept ? 'Você entrou no desafio. Boa leitura!' : 'O convite foi recusado.',
+        accept ? t('Desafio aceito!') : t('Convite recusado'),
+        accept ? t('Você entrou no desafio. Boa leitura!') : t('O convite foi recusado.'),
       );
       if (accept) fetchChallenges();
     } catch (error) {
       console.error('Erro ao responder convite:', error?.response?.data || error.message);
-      Alert.alert('Erro', 'Não foi possível responder ao convite.');
+      Alert.alert(t('Erro'), t('Não foi possível responder ao convite.'));
     } finally {
       setRespondingInvite(false);
     }
@@ -140,10 +141,10 @@ const ChallengesHome = () => {
   };
 
   const getStatusLabel = status => {
-    if (status === 'active') return 'Ativo';
-    if (status === 'finished') return 'Finalizado';
-    if (status === 'cancelled') return 'Cancelado';
-    return 'Rascunho';
+    if (status === 'active') return t('Ativo');
+    if (status === 'finished') return t('Finalizado');
+    if (status === 'cancelled') return t('Cancelado');
+    return t('Rascunho');
   };
 
   const getStatusBadgeStyle = status => {
@@ -163,13 +164,13 @@ const ChallengesHome = () => {
       });
     } catch (error) {
       if (String(error?.message || '').toLowerCase().includes('cancel')) return;
-      Alert.alert('Erro', 'Não foi possível compartilhar o desafio.');
+      Alert.alert(t('Erro'), t('Não foi possível compartilhar o desafio.'));
     }
   };
 
   const handleInviteFriends = async () => {
     try {
-      if (!inviteCardRef.current?.capture) throw new Error('Card não encontrado.');
+      if (!inviteCardRef.current?.capture) throw new Error(t('Card não encontrado.'));
       const rawUri = await inviteCardRef.current.capture();
       await RNShare.open({
         title: SHARE_CONFIG.INVITE_TITLE,
@@ -183,7 +184,7 @@ const ChallengesHome = () => {
       });
     } catch (error) {
       if (String(error?.message || '').toLowerCase().includes('cancel')) return;
-      Alert.alert('Erro', 'Não foi possível compartilhar o convite.');
+      Alert.alert(t('Erro'), t('Não foi possível compartilhar o convite.'));
     }
   };
 
@@ -252,7 +253,7 @@ const ChallengesHome = () => {
           )}
           <View style={styles.cardTitleBlock}>
             <Text style={styles.cardTitle}>{challenge.title}</Text>
-            <Text style={styles.cardSubtitle}>{isGroupReading ? 'Leitura em grupo' : 'Livros por mês'}</Text>
+            <Text style={styles.cardSubtitle}>{isGroupReading ? t('Leitura em grupo') : t('Livros por mês')}</Text>
             {isGroupReading && challenge.bookTitle
               ? <Text style={styles.cardBookTitle} numberOfLines={1}>{challenge.bookTitle}</Text>
               : null}
@@ -270,7 +271,7 @@ const ChallengesHome = () => {
           <View style={styles.metaItem}>
             <Icon name="calendar-outline" size={15} color={theme?.textSecondary || '#636E72'} />
             <Text style={styles.metaText}>
-              {challenge.endDate ? new Date(challenge.endDate).toLocaleDateString('pt-BR') : 'Sem prazo'}
+              {challenge.endDate ? new Date(challenge.endDate).toLocaleDateString(getLocale()) : t('Sem prazo')}
             </Text>
           </View>
         </View>
@@ -279,7 +280,7 @@ const ChallengesHome = () => {
           <View style={styles.progressHeader}>
             {/* Mostra label diferente se estiver mostrando progresso individual */}
             <Text style={styles.progressLabel}>
-              {myProgress > 0 ? 'Meu progresso' : 'Progresso do grupo'}
+              {myProgress > 0 ? t('Meu progresso') : t('Progresso do grupo')}
             </Text>
             <Text style={styles.progressText}>{progressValue}%</Text>
           </View>
@@ -289,7 +290,7 @@ const ChallengesHome = () => {
           {/* Exibe ambos quando houver progresso individual E de grupo */}
           {myProgress > 0 && progressSummary > 0 && myProgress !== progressSummary && (
             <Text style={[styles.metaText, { marginTop: 4 }]}>
-              Média do grupo: {progressSummary}%
+              {t('Média do grupo: {{pct}}%', { pct: progressSummary })}
             </Text>
           )}
         </View>
@@ -301,14 +302,14 @@ const ChallengesHome = () => {
               : <View style={[styles.creatorAvatar, styles.creatorAvatarFallback]}>
                 <Icon name="person-outline" size={11} color={theme?.textSecondary || '#636E72'} />
               </View>}
-            <Text style={styles.creatorName} numberOfLines={1}>{challenge.creatorName || 'Alguém'}</Text>
+            <Text style={styles.creatorName} numberOfLines={1}>{challenge.creatorName || t('Alguém')}</Text>
           </View>
 
           {participants.length > 0 && (
             <View style={styles.participantsBlock}>
               {renderParticipantAvatars(participants, participantsCount)}
               <Text style={styles.participantsLabel}>
-                {participantsCount} participante{participantsCount !== 1 ? 's' : ''}
+                {participantsCount !== 1 ? t('{{count}} participantes', { count: participantsCount }) : t('1 participante')}
               </Text>
             </View>
           )}
@@ -342,20 +343,20 @@ const ChallengesHome = () => {
         <View style={styles.inviteCardContent}>
           <View style={styles.inviteCardTopRow}>
             <View style={styles.inviteCardTitleWrap}>
-              <Text style={styles.inviteCardTitle} numberOfLines={1}>{invite.title || 'Desafio sem título'}</Text>
-              <Text style={styles.inviteCardType}>{isGroupReading ? 'Leitura em grupo' : 'Livros por mês'}</Text>
+              <Text style={styles.inviteCardTitle} numberOfLines={1}>{invite.title || t('Desafio sem título')}</Text>
+              <Text style={styles.inviteCardType}>{isGroupReading ? t('Leitura em grupo') : t('Livros por mês')}</Text>
               {isGroupReading && invite.bookTitle
                 ? <Text style={styles.inviteCardBookTitle} numberOfLines={1}>{invite.bookTitle}</Text>
                 : null}
             </View>
             <View style={styles.invitePendingBadge}>
-              <Text style={styles.invitePendingBadgeText}>Pendente</Text>
+              <Text style={styles.invitePendingBadgeText}>{t('Pendente')}</Text>
             </View>
           </View>
 
           <View style={styles.inviteCardMeta}>
             <Icon name="person-outline" size={13} color={theme?.textSecondary || '#636E72'} />
-            <Text style={styles.inviteCardMetaText}>De: {invite.creatorName || 'Alguém'}</Text>
+            <Text style={styles.inviteCardMetaText}>{t('De: {{name}}', { name: invite.creatorName || t('Alguém') })}</Text>
           </View>
 
           {invite.startDate && (
@@ -370,11 +371,11 @@ const ChallengesHome = () => {
           <View style={styles.inviteCardActions}>
             <TouchableOpacity style={styles.inviteCardDeclineBtn} onPress={() => handleRespondInvite(false, invite)} activeOpacity={0.85}>
               <Icon name="close-circle-outline" size={15} color={theme?.danger || '#E74C3C'} />
-              <Text style={styles.inviteCardDeclineText}>Recusar</Text>
+              <Text style={styles.inviteCardDeclineText}>{t('Recusar')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.inviteCardAcceptBtn} onPress={() => handleOpenInvite(invite)} activeOpacity={0.85}>
               <Icon name="checkmark-circle-outline" size={15} color={theme?.newText || '#2D3436'} />
-              <Text style={styles.inviteCardAcceptText}>Aceitar</Text>
+              <Text style={styles.inviteCardAcceptText}>{t('Aceitar')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -403,11 +404,11 @@ const ChallengesHome = () => {
                 <Text style={styles.shareInviteAppTag}>{SHARE_CONFIG.INVITE_CARD_TAG}</Text>
               </View>
             </View>
-            <View style={styles.shareInviteBadge}><Text style={styles.shareInviteBadgeText}>Convite especial</Text></View>
+            <View style={styles.shareInviteBadge}><Text style={styles.shareInviteBadgeText}>{t('Convite especial')}</Text></View>
             <Text style={styles.shareInviteTitle}>{SHARE_CONFIG.INVITE_CARD_TITLE}</Text>
             <Text style={styles.shareInviteDescription}>{SHARE_CONFIG.INVITE_CARD_DESCRIPTION}</Text>
             <View style={styles.shareInviteLinkBox}>
-              <Text style={styles.shareInviteLinkLabel}>Baixe o app</Text>
+              <Text style={styles.shareInviteLinkLabel}>{t('Baixe o app')}</Text>
               <Text style={styles.shareInviteLink}>{APP_LINK}</Text>
             </View>
             <View style={styles.shareInviteFooter}>
@@ -422,7 +423,7 @@ const ChallengesHome = () => {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Icon name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={styles.topBarTitle}>Desafios</Text>
+        <Text style={styles.topBarTitle}>{t('Desafios')}</Text>
         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('CreateChallenge')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Icon name="add" size={22} color={onPrimary} />
         </TouchableOpacity>
@@ -439,8 +440,8 @@ const ChallengesHome = () => {
             <Icon name="trophy-outline" size={22} color={theme?.text || '#2D3436'} />
           </View>
           <View style={styles.heroTextWrap}>
-            <Text style={styles.heroTitle}>Participe dos desafios</Text>
-            <Text style={styles.heroSubtitle}>Acompanhe seus desafios, aceite convites e veja os que já foram concluídos.</Text>
+            <Text style={styles.heroTitle}>{t('Participe dos desafios')}</Text>
+            <Text style={styles.heroSubtitle}>{t('Acompanhe seus desafios, aceite convites e veja os que já foram concluídos.')}</Text>
           </View>
         </View>
 
@@ -448,10 +449,10 @@ const ChallengesHome = () => {
         <View style={styles.inviteAppCard}>
           <Image source={APP_LOGO} style={styles.inviteLogo} resizeMode="contain" />
           <View style={styles.inviteAppContent}>
-            <Text style={styles.inviteAppTitle}>Convide amigos para o {APP_NAME}</Text>
-            <Text style={styles.inviteAppText}>Compartilhe o app com seus amigos e chame mais pessoas para participar dos desafios.</Text>
+            <Text style={styles.inviteAppTitle}>{t('Convide amigos para o {{app}}', { app: APP_NAME })}</Text>
+            <Text style={styles.inviteAppText}>{t('Compartilhe o app com seus amigos e chame mais pessoas para participar dos desafios.')}</Text>
             <Text style={styles.inviteAppLink} numberOfLines={1}>{APP_LINK}</Text>
-            <Text style={styles.inviteAppVersion}>Versão {APP_VERSION}</Text>
+            <Text style={styles.inviteAppVersion}>{t('Versão {{version}}', { version: APP_VERSION })}</Text>
           </View>
         </View>
 
@@ -459,20 +460,20 @@ const ChallengesHome = () => {
         <View style={styles.actionsTopRow}>
           <TouchableOpacity style={styles.primaryActionButton} onPress={() => navigation.navigate('CreateChallenge')}>
             <Icon name="add-circle-outline" size={18} color={theme?.newText || '#2D3436'} />
-            <Text style={styles.primaryActionButtonText}>Novo desafio</Text>
+            <Text style={styles.primaryActionButtonText}>{t('Novo desafio')}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.secondaryActionButton} onPress={handleInviteFriends}>
             <Icon name="share-social-outline" size={18} color={theme?.secondary || '#4E8CFF'} />
-            <Text style={styles.secondaryActionButtonText}>Convidar amigos</Text>
+            <Text style={styles.secondaryActionButtonText}>{t('Convidar amigos')}</Text>
           </TouchableOpacity>
         </View>
 
         {/* Tabs */}
         <View style={styles.tabsContainer}>
           {[
-            { key: 'myChallenges', label: 'Meus desafios' },
-            { key: 'invites', label: 'Convites', badge: invites.length },
-            { key: 'finished', label: 'Finalizados' },
+            { key: 'myChallenges', label: t('Meus desafios') },
+            { key: 'invites', label: t('Convites'), badge: invites.length },
+            { key: 'finished', label: t('Finalizados') },
           ].map(tab => (
             <TouchableOpacity
               key={tab.key}
@@ -494,12 +495,12 @@ const ChallengesHome = () => {
           <View style={styles.emptyContainer}>
             <Icon name="book-outline" size={48} color={theme?.label || '#B2BEC3'} />
             <Text style={styles.emptyTitle}>
-              {activeTab === 'invites' ? 'Nenhum convite pendente' : 'Nenhum desafio encontrado'}
+              {activeTab === 'invites' ? t('Nenhum convite pendente') : t('Nenhum desafio encontrado')}
             </Text>
             <Text style={styles.emptyText}>
               {activeTab === 'invites'
-                ? 'Quando alguém te convidar, o convite aparecerá aqui.'
-                : 'Crie um novo desafio e convide seus amigos para participar.'}
+                ? t('Quando alguém te convidar, o convite aparecerá aqui.')
+                : t('Crie um novo desafio e convide seus amigos para participar.')}
             </Text>
           </View>
         ) : (
@@ -514,7 +515,7 @@ const ChallengesHome = () => {
         <View style={styles.inviteOverlay}>
           <View style={styles.inviteSheet}>
             <View style={styles.inviteSheetHeader}>
-              <Text style={styles.inviteSheetHeaderTitle}>Convite para desafio</Text>
+              <Text style={styles.inviteSheetHeaderTitle}>{t('Convite para desafio')}</Text>
               <TouchableOpacity onPress={() => setShowInviteModal(false)} style={styles.iconBtn} disabled={respondingInvite}>
                 <Icon name="close" size={20} color={theme?.text || '#2D3436'} />
               </TouchableOpacity>
@@ -539,7 +540,7 @@ const ChallengesHome = () => {
                 </View>
               )}
 
-              <Text style={styles.inviteTitle}>{activeInvite?.title || 'Desafio sem título'}</Text>
+              <Text style={styles.inviteTitle}>{activeInvite?.title || t('Desafio sem título')}</Text>
               {activeInvite?.description
                 ? <Text style={styles.inviteDescription}>{activeInvite.description}</Text>
                 : null}
@@ -547,7 +548,7 @@ const ChallengesHome = () => {
               <View style={styles.inviteMetaRow}>
                 <View style={styles.inviteMetaItem}>
                   <Icon name="person-outline" size={15} color={theme?.textSecondary || '#636E72'} />
-                  <Text style={styles.inviteMetaText}>{activeInvite?.creatorName || 'Desconhecido'}</Text>
+                  <Text style={styles.inviteMetaText}>{activeInvite?.creatorName || t('Desconhecido')}</Text>
                 </View>
                 {activeInvite?.startDate && (
                   <View style={styles.inviteMetaItem}>
@@ -559,7 +560,7 @@ const ChallengesHome = () => {
                 )}
                 <View style={styles.inviteMetaItem}>
                   <Icon name={activeInvite?.type === 'group_reading' ? 'book-outline' : 'layers-outline'} size={15} color={theme?.textSecondary || '#636E72'} />
-                  <Text style={styles.inviteMetaText}>{activeInvite?.type === 'group_reading' ? 'Leitura em grupo' : 'Livros por mês'}</Text>
+                  <Text style={styles.inviteMetaText}>{activeInvite?.type === 'group_reading' ? t('Leitura em grupo') : t('Livros por mês')}</Text>
                 </View>
               </View>
 
@@ -569,11 +570,11 @@ const ChallengesHome = () => {
                 <View style={styles.inviteActions}>
                   <TouchableOpacity style={styles.inviteDeclineBtn} onPress={() => handleRespondInvite(false)} activeOpacity={0.85}>
                     <Icon name="close-circle-outline" size={18} color={theme?.danger || '#E74C3C'} />
-                    <Text style={styles.inviteDeclineText}>Recusar</Text>
+                    <Text style={styles.inviteDeclineText}>{t('Recusar')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.inviteAcceptBtn} onPress={() => handleRespondInvite(true)} activeOpacity={0.85}>
                     <Icon name="checkmark-circle-outline" size={18} color={theme?.newText || '#2D3436'} />
-                    <Text style={styles.inviteAcceptText}>Aceitar</Text>
+                    <Text style={styles.inviteAcceptText}>{t('Aceitar')}</Text>
                   </TouchableOpacity>
                 </View>
               )}

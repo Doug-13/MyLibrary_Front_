@@ -30,6 +30,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 // ✅ tema
 import { ThemeContext } from '../../../context/ThemeContext.js';
+import { t as tr, getLocale } from '../../i18n';
 
 // ---------- Helpers (DATA pt-BR + parse seguro) ----------
 const normalizeDateOnlyUTCNoon = (value) => {
@@ -41,7 +42,7 @@ const normalizeDateOnlyUTCNoon = (value) => {
 const formatDatePTBR = (value) => {
   if (!value) return '';
   const safe = normalizeDateOnlyUTCNoon(value);
-  return safe.toLocaleDateString('pt-BR', {
+  return safe.toLocaleDateString(getLocale(), {
     timeZone: 'America/Sao_Paulo',
     day: '2-digit',
     month: '2-digit',
@@ -170,7 +171,7 @@ export default function ProfileEditScreen() {
         setIsReader(role?.isReader ?? true);
         setIsWriter(role?.isWriter ?? false);
       } catch (error) {
-        Alert.alert('Erro', 'Não foi possível carregar seu perfil.');
+        Alert.alert(tr('Erro'), tr('Não foi possível carregar seu perfil.'));
       } finally {
         if (mounted.current) setLoading(false);
       }
@@ -196,7 +197,7 @@ export default function ProfileEditScreen() {
       .then((image) => setfoto_perfil(image.path))
       .catch((error) => {
         if (error?.code !== 'E_PICKER_CANCELLED') {
-          Alert.alert('Erro', 'Não foi possível selecionar a imagem');
+          Alert.alert(tr('Erro'), tr('Não foi possível selecionar a imagem'));
         }
       });
   }, []);
@@ -257,11 +258,11 @@ export default function ProfileEditScreen() {
 
         updateUser(userData);
         setTimeStamp?.(new Date());
-        Alert.alert('Sucesso', 'Dados atualizados com sucesso!');
+        Alert.alert(tr('Sucesso'), tr('Dados atualizados com sucesso!'));
         navigation.goBack();
       } catch (e) {
         console.log('[ProfileEdit] Erro ao salvar:', e?.message);
-        Alert.alert('Erro', 'Houve um problema ao atualizar seus dados.');
+        Alert.alert(tr('Erro'), tr('Houve um problema ao atualizar seus dados.'));
       } finally {
         setIsSaving(false);
       }
@@ -294,7 +295,7 @@ export default function ProfileEditScreen() {
           loop
           style={{ width: 200, height: 200 }}
         />
-        <Text style={styles.loadingText}>Carregando seu perfil, aguarde...</Text>
+        <Text style={styles.loadingText}>{tr('Carregando seu perfil, aguarde...')}</Text>
       </View>
     );
   }
@@ -310,13 +311,13 @@ export default function ProfileEditScreen() {
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={styles.iconBtn}
-          accessibilityLabel="Voltar"
+          accessibilityLabel={tr('Voltar')}
         >
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
 
         <Text style={styles.topTitle} numberOfLines={1}>
-          Editar Perfil
+          {tr('Editar Perfil')}
         </Text>
 
         <TouchableOpacity
@@ -357,18 +358,18 @@ export default function ProfileEditScreen() {
                   <Ionicons name="camera" size={14} color={onPrimary} />
                 </View>
               </TouchableOpacity>
-              <Text style={styles.changePhotoText}>Alterar foto</Text>
+              <Text style={styles.changePhotoText}>{tr('Alterar foto')}</Text>
             </View>
 
             {/* Dados básicos */}
-            <Section title="Informações básicas" styles={styles}>
+            <Section title={tr('Informações básicas')} styles={styles}>
               <Controller
                 control={control}
                 name="name"
-                rules={{ required: 'Informe seu nome completo' }}
+                rules={{ required: tr('Informe seu nome completo') }}
                 render={({ field: { onChange, value } }) => (
                   <TextInput
-                    label="Nome completo"
+                    label={tr('Nome completo')}
                     mode="outlined"
                     value={value}
                     onChangeText={onChange}
@@ -384,10 +385,10 @@ export default function ProfileEditScreen() {
               <Controller
                 control={control}
                 name="phone"
-                rules={{ minLength: { value: 8, message: 'Telefone inválido' } }}
+                rules={{ minLength: { value: 8, message: tr('Telefone inválido') } }}
                 render={({ field: { onChange, value } }) => (
                   <TextInput
-                    label="Telefone"
+                    label={tr('Telefone')}
                     mode="outlined"
                     keyboardType="phone-pad"
                     value={value}
@@ -401,7 +402,7 @@ export default function ProfileEditScreen() {
 
               {/* Data de nascimento (padronizado como TextInput) */}
               <TextInput
-                label="Data de nascimento"
+                label={tr('Data de nascimento')}
                 mode="outlined"
                 value={formatDatePTBR(dateOfBirth) || ''}
                 editable={false}
@@ -421,7 +422,7 @@ export default function ProfileEditScreen() {
                   value={dateOfBirth}
                   mode="date"
                   display="default"
-                  locale="pt-BR"
+                  locale={getLocale()}
                   onChange={(event, selectedDate) => {
                     if (Platform.OS === 'android') setShowDatePicker(false);
                     if (event?.type === 'dismissed') return;
@@ -432,9 +433,9 @@ export default function ProfileEditScreen() {
             </Section>
 
             {/* Sobre mim */}
-            <Section title="Sobre mim" styles={styles}>
+            <Section title={tr('Sobre mim')} styles={styles}>
               <TextInput
-                label="Escreva um pouco sobre você"
+                label={tr('Escreva um pouco sobre você')}
                 value={aboutMe}
                 onChangeText={setAboutMe}
                 style={styles.input}
@@ -446,8 +447,8 @@ export default function ProfileEditScreen() {
 
             {/* Gêneros favoritos */}
             <Section
-              title="Gêneros favoritos"
-              right={<Text style={styles.helpTxt}>Toque para selecionar</Text>}
+              title={tr('Gêneros favoritos')}
+              right={<Text style={styles.helpTxt}>{tr('Toque para selecionar')}</Text>}
               styles={styles}
             >
               <View style={styles.chipsWrap}>
@@ -455,7 +456,7 @@ export default function ProfileEditScreen() {
                   <Chip
                     key={g}
                     styles={styles}
-                    label={g}
+                    label={tr(g)}
                     selected={preferredGenres.includes(g)}
                     onPress={() => toggleGenre(g)}
                     icon="pricetag"
@@ -467,11 +468,11 @@ export default function ProfileEditScreen() {
             </Section>
 
             {/* Tipo de perfil */}
-            <Section title="Tipo de perfil" styles={styles}>
+            <Section title={tr('Tipo de perfil')} styles={styles}>
               <View style={styles.chipsWrap}>
                 <Chip
                   styles={styles}
-                  label="Leitor"
+                  label={tr('Leitor')}
                   selected={isReader}
                   onPress={() => setIsReader((v) => !v)}
                   icon="book"
@@ -480,7 +481,7 @@ export default function ProfileEditScreen() {
                 />
                 <Chip
                   styles={styles}
-                  label="Escritor"
+                  label={tr('Escritor')}
                   selected={isWriter}
                   onPress={() => setIsWriter((v) => !v)}
                   icon="pencil"
@@ -488,15 +489,15 @@ export default function ProfileEditScreen() {
                   selectedIconColor={onPrimary}
                 />
               </View>
-              <Text style={styles.helpTxt}>Você pode ser os dois 😉</Text>
+              <Text style={styles.helpTxt}>{tr('Você pode ser os dois 😉')}</Text>
             </Section>
 
             {/* Visibilidade da biblioteca */}
-            <Section title="Visibilidade da biblioteca" styles={styles}>
+            <Section title={tr('Visibilidade da biblioteca')} styles={styles}>
               <View style={styles.chipsWrap}>
                 <Chip
                   styles={styles}
-                  label="Pública"
+                  label={tr('Pública')}
                   selected={visibility === 'public'}
                   onPress={() => setVisibility('public')}
                   icon="earth"
@@ -505,7 +506,7 @@ export default function ProfileEditScreen() {
                 />
                 <Chip
                   styles={styles}
-                  label="Somente amigos"
+                  label={tr('Somente amigos')}
                   selected={visibility === 'friends'}
                   onPress={() => setVisibility('friends')}
                   icon="people"
@@ -514,7 +515,7 @@ export default function ProfileEditScreen() {
                 />
                 <Chip
                   styles={styles}
-                  label="Privada"
+                  label={tr('Privada')}
                   selected={visibility === 'private'}
                   onPress={() => setVisibility('private')}
                   icon="lock-closed"
@@ -533,7 +534,7 @@ export default function ProfileEditScreen() {
               loading={isSaving}
               disabled={isSaving}
             >
-              {isSaving ? 'Salvando...' : 'Salvar alterações'}
+              {isSaving ? tr('Salvando...') : tr('Salvar alterações')}
             </Button>
 
             {/* ✅ respiro extra garantido no final */}

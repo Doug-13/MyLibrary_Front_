@@ -26,6 +26,7 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
+import { t, getLocale } from '../../../i18n';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getInitials = name => {
@@ -39,7 +40,7 @@ const getInitials = name => {
 const formatDate = value => {
   if (!value) return '';
   try {
-    return new Date(value).toLocaleDateString('pt-BR', {
+    return new Date(value).toLocaleDateString(getLocale(), {
       day: '2-digit', month: 'short', year: 'numeric',
     });
   } catch { return ''; }
@@ -154,15 +155,14 @@ const CommunityInfoScreen = () => {
   //   body: { status: 'approved' | 'rejected', userId }
   const handleAction = useCallback(async (requestId, action) => {
     const isApprove = action === 'approve';
-    const label     = isApprove ? 'aprovar' : 'rejeitar';
 
     Alert.alert(
-      isApprove ? 'Aprovar solicitação' : 'Rejeitar solicitação',
-      `Deseja ${label} a entrada deste usuário?`,
+      isApprove ? t('Aprovar solicitação') : t('Rejeitar solicitação'),
+      (isApprove ? t('Deseja aprovar a entrada deste usuário?') : t('Deseja rejeitar a entrada deste usuário?')),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('Cancelar'), style: 'cancel' },
         {
-          text:  isApprove ? 'Aprovar' : 'Rejeitar',
+          text:  isApprove ? t('Aprovar') : t('Rejeitar'),
           style: isApprove ? 'default' : 'destructive',
           onPress: async () => {
             try {
@@ -185,8 +185,8 @@ const CommunityInfoScreen = () => {
               }
             } catch (error) {
               Alert.alert(
-                'Erro',
-                error?.response?.data?.message || `Não foi possível ${label} a solicitação.`,
+                t('Erro'),
+                error?.response?.data?.message || (isApprove ? t('Não foi possível aprovar a solicitação.') : t('Não foi possível rejeitar a solicitação.')),
               );
             } finally {
               setActionPending(prev => ({ ...prev, [requestId]: undefined }));
@@ -205,7 +205,7 @@ const CommunityInfoScreen = () => {
   // ── Render card de solicitação ────────────────────────────────────────────
   const renderRequestCard = request => {
     const user      = request?.userId || request?.user || {};
-    const name      = user?.nome_completo || user?.fullName || user?.name || user?.username || 'Usuário';
+    const name      = user?.nome_completo || user?.fullName || user?.name || user?.username || t('Usuário');
     const username  = user?.username || user?.userName || '';
     const photo     = user?.foto_perfil || user?.photoUrl || user?.photoURL || user?.avatar || null;
     const answers   = Array.isArray(request?.answers) ? request.answers : [];
@@ -259,7 +259,7 @@ const CommunityInfoScreen = () => {
         {answered.length > 0 && (
           <View style={[styles.previewBlock, { backgroundColor: ui.answerBg, borderColor: ui.answerBorder }]}>
             <Text style={[styles.previewQuestion, { color: theme.textSecondary }]} numberOfLines={1}>
-              {answers[0]?.question || 'Resposta'}
+              {answers[0]?.question || t('Resposta')}
             </Text>
             <Text style={[styles.previewAnswer, { color: theme.text }]} numberOfLines={2}>
               {answers[0]?.answer}
@@ -285,7 +285,7 @@ const CommunityInfoScreen = () => {
           >
             {isPending && actionPending[request._id] === 'reject'
               ? <ActivityIndicator size={14} color="#DC3545" />
-              : <><Icon name="close" size={15} color="#DC3545" /><Text style={styles.rejectBtnText}>Rejeitar</Text></>
+              : <><Icon name="close" size={15} color="#DC3545" /><Text style={styles.rejectBtnText}>{t('Rejeitar')}</Text></>
             }
           </TouchableOpacity>
 
@@ -297,7 +297,7 @@ const CommunityInfoScreen = () => {
           >
             {isPending && actionPending[request._id] === 'approve'
               ? <ActivityIndicator size={14} color={onPrimary} />
-              : <><Icon name="check" size={15} color={onPrimary} /><Text style={[styles.approveBtnText, { color: onPrimary }]}>Aprovar</Text></>
+              : <><Icon name="check" size={15} color={onPrimary} /><Text style={[styles.approveBtnText, { color: onPrimary }]}>{t('Aprovar')}</Text></>
             }
           </TouchableOpacity>
         </View>
@@ -314,7 +314,7 @@ const CommunityInfoScreen = () => {
         <TouchableOpacity onPress={handleBack} style={styles.iconBtn}>
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>Informações</Text>
+        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Informações')}</Text>
         {showRefresh
           ? <TouchableOpacity onPress={onRefresh} style={styles.iconBtn}>
               <Ionicons name="refresh-outline" size={20} color={onPrimary} />
@@ -355,22 +355,22 @@ const CommunityInfoScreen = () => {
               <Icon name="info" size={24} color={theme.text} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: theme.text }]}>Detalhes da comunidade</Text>
+              <Text style={[styles.heroTitle, { color: theme.text }]}>{t('Detalhes da comunidade')}</Text>
               <Text style={[styles.heroSubtitle, { color: theme.textSecondary }]}>
-                Veja e acompanhe as informações de{' '}
-                <Text style={{ fontWeight: '800', color: theme.text }}>{communityName || 'Comunidade'}</Text>.
+                {t('Veja e acompanhe as informações de')}{' '}
+                <Text style={{ fontWeight: '800', color: theme.text }}>{communityName || t('Comunidade')}</Text>.
               </Text>
             </View>
           </View>
           <View style={styles.heroStatsRow}>
             {[
-              { value: String(data?.memberCount ?? '--'), label: 'membros' },
-              { value: String(requests.length),           label: `solicitaç${requests.length === 1 ? 'ão' : 'ões'}` },
+              { value: String(data?.memberCount ?? '--'), label: t('membros') },
+              { value: String(requests.length),           label: (requests.length === 1 ? t('solicitação') : t('solicitações')) },
               {
-                value: data?.type === 'open'    ? 'Aberta'  :
-                       data?.type === 'closed'  ? 'Fechada' :
-                       data?.type === 'private' ? 'Privada' : '--',
-                label: 'tipo',
+                value: data?.type === 'open'    ? t('Aberta')  :
+                       data?.type === 'closed'  ? t('Fechada') :
+                       data?.type === 'private' ? t('Privada') : '--',
+                label: t('tipo'),
               },
             ].map(s => (
               <View key={s.label} style={[styles.heroStatCard, { backgroundColor: ui.heroStatCard }]}>
@@ -384,7 +384,7 @@ const CommunityInfoScreen = () => {
         {/* ── SEÇÃO: SOLICITAÇÕES DE ENTRADA ── */}
         <View style={styles.sectionHeader}>
           <View style={styles.sectionTitleRow}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Solicitações de entrada</Text>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Solicitações de entrada')}</Text>
             {requests.length > 0 && (
               <View style={[styles.pendingBadge, { backgroundColor: `${theme.primary}18`, borderColor: `${theme.primary}44` }]}>
                 <Text style={[styles.pendingBadgeText, { color: theme.primary }]}>
@@ -394,21 +394,21 @@ const CommunityInfoScreen = () => {
             )}
           </View>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Aprove ou rejeite usuários que querem entrar na comunidade
+            {t('Aprove ou rejeite usuários que querem entrar na comunidade')}
           </Text>
         </View>
 
         {requestsLoading ? (
           <View style={[styles.loadingBlock, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <ActivityIndicator size="small" color={theme.primary} />
-            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Carregando solicitações...</Text>
+            <Text style={[styles.loadingText, { color: theme.textSecondary }]}>{t('Carregando solicitações...')}</Text>
           </View>
         ) : requests.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="checkmark-circle-outline" size={38} color={theme.textSecondary} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhuma solicitação pendente</Text>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('Nenhuma solicitação pendente')}</Text>
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              Quando usuários solicitarem entrada, elas aparecerão aqui.
+              {t('Quando usuários solicitarem entrada, elas aparecerão aqui.')}
             </Text>
           </View>
         ) : (
@@ -417,27 +417,27 @@ const CommunityInfoScreen = () => {
 
         {/* ── SEÇÃO: INFORMAÇÕES GERAIS ── */}
         <View style={[styles.sectionHeader, { marginTop: 8 }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Informações gerais</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Dados cadastrais da comunidade</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Informações gerais')}</Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>{t('Dados cadastrais da comunidade')}</Text>
         </View>
 
         {!hasContent ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="document-text-outline" size={38} color={theme.textSecondary} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhuma informação encontrada</Text>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('Nenhuma informação encontrada')}</Text>
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              Esta comunidade ainda não possui dados cadastrados.
+              {t('Esta comunidade ainda não possui dados cadastrados.')}
             </Text>
           </View>
         ) : (
           <View style={[styles.infoCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {[
-              { icon: 'people-outline',        label: 'Nome',         value: data?.name },
-              { icon: 'document-text-outline', label: 'Descrição',    value: data?.description },
-              { icon: 'pricetag-outline',      label: 'Categoria',    value: data?.category },
-              { icon: 'lock-closed-outline',   label: 'Tipo',         value: data?.type === 'open' ? 'Aberta' : data?.type === 'closed' ? 'Fechada' : data?.type === 'private' ? 'Privada' : data?.type },
-              { icon: 'eye-outline',           label: 'Visibilidade', value: data?.visibility === 'public' ? 'Pública' : data?.visibility === 'hidden' ? 'Oculta' : data?.visibility },
-              { icon: 'person-outline',        label: 'Membros',      value: String(data?.memberCount ?? 0) },
+              { icon: 'people-outline',        label: t('Nome'),         value: data?.name },
+              { icon: 'document-text-outline', label: t('Descrição'),    value: data?.description },
+              { icon: 'pricetag-outline',      label: t('Categoria'),    value: data?.category },
+              { icon: 'lock-closed-outline',   label: t('Tipo'),         value: data?.type === 'open' ? t('Aberta') : data?.type === 'closed' ? t('Fechada') : data?.type === 'private' ? t('Privada') : data?.type },
+              { icon: 'eye-outline',           label: t('Visibilidade'), value: data?.visibility === 'public' ? t('Pública') : data?.visibility === 'hidden' ? t('Oculta') : data?.visibility },
+              { icon: 'person-outline',        label: t('Membros'),      value: String(data?.memberCount ?? 0) },
             ].filter(item => !!item.value).map((item, idx, arr) => (
               <View
                 key={item.label}
@@ -460,8 +460,8 @@ const CommunityInfoScreen = () => {
         {Array.isArray(data?.rules) && data.rules.length > 0 && (
           <>
             <View style={[styles.sectionHeader, { marginTop: 8 }]}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Regras</Text>
-              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Diretrizes da comunidade</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Regras')}</Text>
+              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>{t('Diretrizes da comunidade')}</Text>
             </View>
             <View style={[styles.infoCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
               {data.rules.map((rule, i) => (
@@ -486,9 +486,9 @@ const CommunityInfoScreen = () => {
         {Array.isArray(data?.joinQuestions) && data.joinQuestions.filter(Boolean).length > 0 && (
           <>
             <View style={[styles.sectionHeader, { marginTop: 8 }]}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Perguntas de entrada</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Perguntas de entrada')}</Text>
               <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                Perguntas respondidas por quem solicita entrada
+                {t('Perguntas respondidas por quem solicita entrada')}
               </Text>
             </View>
             <View style={[styles.infoCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -525,7 +525,7 @@ const CommunityInfoScreen = () => {
             {(() => {
               if (!selectedRequest) return null;
               const user      = selectedRequest?.userId || selectedRequest?.user || {};
-              const name      = user?.nome_completo || user?.fullName || user?.name || user?.username || 'Usuário';
+              const name      = user?.nome_completo || user?.fullName || user?.name || user?.username || t('Usuário');
               const username  = user?.username || user?.userName || '';
               const photo     = user?.foto_perfil || user?.photoUrl || user?.photoURL || user?.avatar || null;
               const answers   = Array.isArray(selectedRequest?.answers) ? selectedRequest.answers : [];
@@ -536,7 +536,7 @@ const CommunityInfoScreen = () => {
                 <>
                   <View style={styles.modalHead}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.modalTitle, { color: ui.modalText }]}>Solicitação de entrada</Text>
+                      <Text style={[styles.modalTitle, { color: ui.modalText }]}>{t('Solicitação de entrada')}</Text>
                       <Text style={[styles.modalSub, { color: ui.modalSub }]}>
                         {formatDate(selectedRequest?.createdAt || selectedRequest?.requestedAt)}
                       </Text>
@@ -571,7 +571,7 @@ const CommunityInfoScreen = () => {
                       <View style={[styles.noAnswers, { backgroundColor: ui.answerBg, borderColor: ui.answerBorder }]}>
                         <Ionicons name="chatbubble-outline" size={26} color={ui.modalSub} />
                         <Text style={[styles.noAnswersText, { color: ui.modalSub }]}>
-                          Nenhuma resposta fornecida pelo usuário.
+                          {t('Nenhuma resposta fornecida pelo usuário.')}
                         </Text>
                       </View>
                     ) : (
@@ -582,12 +582,12 @@ const CommunityInfoScreen = () => {
                               <Text style={[styles.answerIndexText, { color: theme.primary }]}>{i + 1}</Text>
                             </View>
                             <Text style={[styles.answerQuestion, { color: ui.modalSub }]} numberOfLines={2}>
-                              {item?.question || `Pergunta ${i + 1}`}
+                              {item?.question || t('Pergunta {{n}}', { n: i + 1 })}
                             </Text>
                           </View>
                           <Text style={[styles.answerText, { color: ui.modalText }]}>
                             {item?.answer?.trim() || (
-                              <Text style={{ fontStyle: 'italic', color: ui.modalSub }}>Sem resposta</Text>
+                              <Text style={{ fontStyle: 'italic', color: ui.modalSub }}>{t('Sem resposta')}</Text>
                             )}
                           </Text>
                         </View>
@@ -609,7 +609,7 @@ const CommunityInfoScreen = () => {
                     >
                       {isPending && actionPending[requestId] === 'reject'
                         ? <ActivityIndicator size={14} color="#DC3545" />
-                        : <><Icon name="close" size={15} color="#DC3545" /><Text style={styles.rejectBtnText}>Rejeitar</Text></>
+                        : <><Icon name="close" size={15} color="#DC3545" /><Text style={styles.rejectBtnText}>{t('Rejeitar')}</Text></>
                       }
                     </TouchableOpacity>
 
@@ -621,7 +621,7 @@ const CommunityInfoScreen = () => {
                     >
                       {isPending && actionPending[requestId] === 'approve'
                         ? <ActivityIndicator size={14} color={onPrimary} />
-                        : <><Icon name="check" size={15} color={onPrimary} /><Text style={[styles.approveBtnText, { color: onPrimary }]}>Aprovar entrada</Text></>
+                        : <><Icon name="check" size={15} color={onPrimary} /><Text style={[styles.approveBtnText, { color: onPrimary }]}>{t('Aprovar entrada')}</Text></>
                       }
                     </TouchableOpacity>
                   </View>

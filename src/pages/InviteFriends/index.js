@@ -24,6 +24,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import CelebrationModal from '../../components/CelebrationModal';
 import { track } from '../../service/analytics';
+import { t as tr } from '../../i18n';
 
 const ON_PRIMARY = '#111827';
 
@@ -36,7 +37,7 @@ export async function redeemInviteCode(userMongoId, code) {
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg = Array.isArray(json?.message) ? json.message[0] : json?.message;
-    throw new Error(msg || 'Não foi possível usar o código.');
+    throw new Error(msg || tr('Não foi possível usar o código.'));
   }
   track('referral_redeemed');
   return json;
@@ -66,7 +67,7 @@ export default function InviteFriends() {
       if (!res.ok) throw new Error(`Erro ${res.status}`);
       setInfo(await res.json());
     } catch (e) {
-      setError('Não foi possível carregar seu convite. Puxe para tentar de novo.');
+      setError(tr('Não foi possível carregar seu convite. Puxe para tentar de novo.'));
     } finally {
       setLoading(false);
     }
@@ -92,14 +93,14 @@ export default function InviteFriends() {
       const out = await redeemInviteCode(userMongoId, code);
       setCelebrate({
         emoji: '🤝',
-        title: 'Convite aceito!',
-        message: `Você e ${String(out?.inviter?.nome_completo || 'seu amigo').split(' ')[0]} agora se seguem. +${out?.xp || 25} XP`,
+        title: tr('Convite aceito!'),
+        message: tr('Você e {{name}} agora se seguem. +{{xp}} XP', { name: String(out?.inviter?.nome_completo || tr('seu amigo')).split(' ')[0], xp: out?.xp || 25 }),
       });
       setCode('');
       setTimeStamp?.(String(Date.now()));
       load();
     } catch (e) {
-      setRedeemMsg(e?.message || 'Código inválido.');
+      setRedeemMsg(e?.message || tr('Código inválido.'));
     } finally {
       setRedeeming(false);
     }
@@ -112,16 +113,16 @@ export default function InviteFriends() {
         <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
           <Ionicons name="arrow-back" size={24} color={ON_PRIMARY} />
         </Pressable>
-        <Text style={styles.headerTitle}>Convide amigos</Text>
+        <Text style={styles.headerTitle}>{tr('Convide amigos')}</Text>
         <View style={{ width: 24 }} />
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <Text style={styles.hero}>🎁</Text>
-        <Text style={styles.title}>Ler é melhor com amigos</Text>
+        <Text style={styles.title}>{tr('Ler é melhor com amigos')}</Text>
         <Text style={styles.sub}>
-          Cada amigo que entrar com seu código vale <Text style={styles.bold}>+{info?.rewardInviter ?? 50} XP</Text> para você
-          e <Text style={styles.bold}>+{info?.rewardInvited ?? 25} XP</Text> para ele. Vocês passam a se seguir na hora.
+          {tr('Cada amigo que entrar com seu código vale')} <Text style={styles.bold}>+{info?.rewardInviter ?? 50} XP</Text> {tr('para você e')}{' '}
+          <Text style={styles.bold}>+{info?.rewardInvited ?? 25} XP</Text> {tr('para ele. Vocês passam a se seguir na hora.')}
         </Text>
 
         {loading ? (
@@ -133,7 +134,7 @@ export default function InviteFriends() {
         ) : (
           <>
             <View style={styles.codeBox}>
-              <Text style={styles.codeLabel}>Seu código</Text>
+              <Text style={styles.codeLabel}>{tr('Seu código')}</Text>
               <Text style={styles.code} selectable>
                 {info?.code}
               </Text>
@@ -141,30 +142,30 @@ export default function InviteFriends() {
 
             <TouchableOpacity style={styles.primary} onPress={share}>
               <Ionicons name="share-social" size={18} color={ON_PRIMARY} />
-              <Text style={styles.primaryTxt}>Compartilhar convite</Text>
+              <Text style={styles.primaryTxt}>{tr('Compartilhar convite')}</Text>
             </TouchableOpacity>
 
             <Text style={styles.count}>
               {info?.count
-                ? `🙌 ${info.count} ${info.count === 1 ? 'amigo entrou' : 'amigos entraram'} com seu convite`
-                : 'Nenhum amigo entrou ainda. Que tal mandar no grupo da família?'}
+                ? (info.count === 1 ? tr('🙌 1 amigo entrou com seu convite') : tr('🙌 {{count}} amigos entraram com seu convite', { count: info.count }))
+                : tr('Nenhum amigo entrou ainda. Que tal mandar no grupo da família?')}
             </Text>
 
             {info?.canRedeem && (
               <View style={styles.redeemBox}>
-                <Text style={styles.redeemTitle}>Alguém te convidou?</Text>
-                <Text style={styles.sub}>Digite o código para ganhar {info?.rewardInvited ?? 25} XP.</Text>
+                <Text style={styles.redeemTitle}>{tr('Alguém te convidou?')}</Text>
+                <Text style={styles.sub}>{tr('Digite o código para ganhar {{xp}} XP.', { xp: info?.rewardInvited ?? 25 })}</Text>
                 <View style={styles.redeemRow}>
                   <TextInput
                     value={code}
                     onChangeText={(v) => setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
-                    placeholder="Ex.: K7M2QX"
+                    placeholder={tr('Ex.: K7M2QX')}
                     placeholderTextColor={theme.label}
                     autoCapitalize="characters"
                     style={styles.input}
                   />
                   <TouchableOpacity style={styles.redeemBtn} onPress={redeem} disabled={redeeming || !code}>
-                    {redeeming ? <ActivityIndicator color={ON_PRIMARY} /> : <Text style={styles.primaryTxt}>Usar</Text>}
+                    {redeeming ? <ActivityIndicator color={ON_PRIMARY} /> : <Text style={styles.primaryTxt}>{tr('Usar')}</Text>}
                   </TouchableOpacity>
                 </View>
                 {!!redeemMsg && <Text style={{ color: theme.error || '#B91C1C', marginTop: 6 }}>{redeemMsg}</Text>}

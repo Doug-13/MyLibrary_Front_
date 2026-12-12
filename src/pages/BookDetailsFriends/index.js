@@ -23,6 +23,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -79,7 +80,7 @@ export default function BookDetailsFriends({ route }) {
 
   const handleLoanRequest = async () => {
     if (!backFriendId || !userMongoId || loanRequested || isRequesting) {
-      Alert.alert('Aviso', 'Não é possível enviar a solicitação neste momento.');
+      Alert.alert(t('Aviso'), t('Não é possível enviar a solicitação neste momento.'));
       return;
     }
     setIsRequesting(true);
@@ -94,25 +95,25 @@ export default function BookDetailsFriends({ route }) {
       const response = await axios.post(`${API_BASE_URL}/notifications`, payload);
       if (response.status === 201) {
         setLoanRequested(true);
-        Alert.alert('Sucesso', 'Solicitação de empréstimo enviada com sucesso!');
+        Alert.alert(t('Sucesso'), t('Solicitação de empréstimo enviada com sucesso!'));
       } else {
-        throw new Error('Resposta inesperada do servidor.');
+        throw new Error(t('Resposta inesperada do servidor.'));
       }
     } catch (error) {
       console.error('Erro ao enviar solicitação:', error);
-      Alert.alert('Erro', 'Não foi possível enviar a solicitação. Tente novamente mais tarde.');
+      Alert.alert(t('Erro'), t('Não foi possível enviar a solicitação. Tente novamente mais tarde.'));
     } finally {
       setIsRequesting(false);
     }
   };
 
-  const statusText = book?.status === 'available' ? 'Disponível' : 'Indisponível';
+  const statusText = book?.status === 'available' ? t('Disponível') : t('Indisponível');
   const statusStyle = useMemo(
     () => ({ backgroundColor: book?.status === 'available' ? theme.success : theme.error }),
     [book?.status, theme.success, theme.error]
   );
 
-  const descriptionText = book?.description || 'Sem descrição disponível.';
+  const descriptionText = book?.description || t('Sem descrição disponível.');
   const shortDesc = descriptionText.length > 160 ? `${descriptionText.slice(0, 160)}...` : descriptionText;
 
   // fundos sutis que mudam no dark
@@ -156,7 +157,7 @@ export default function BookDetailsFriends({ route }) {
         </TouchableOpacity>
 
         <Text style={[styles.appbarTitle, { color: theme.text }]} numberOfLines={1}>
-          {book?.title || 'Detalhes'}
+          {book?.title || t('Detalhes')}
         </Text>
 
         <View style={{ width: 24 }} />
@@ -183,12 +184,12 @@ export default function BookDetailsFriends({ route }) {
           </View>
 
           <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
-            {book?.title || 'Título não informado'}
+            {book?.title || t('Título não informado')}
           </Text>
 
           {!!book?.author && (
             <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={1}>
-              por {book.author}
+              {t('por {{author}}', { author: book.author })}
             </Text>
           )}
 
@@ -206,7 +207,7 @@ export default function BookDetailsFriends({ route }) {
             >
               <Icon name="category" size={14} color={theme.text} />
               <Text style={[styles.badgeTxt, { color: theme.text }]} numberOfLines={1}>
-                {book?.genre || 'Gênero não informado'}
+                {book?.genre ? t(book.genre) : t('Gênero não informado')}
               </Text>
             </View>
 
@@ -225,14 +226,14 @@ export default function BookDetailsFriends({ route }) {
 
         {/* Descrição */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Descrição</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Descrição')}</Text>
           <Text style={[styles.desc, { color: theme.textSecondary }]}>
             {isExpanded ? descriptionText : shortDesc}
           </Text>
           {descriptionText.length > 160 && (
             <Pressable onPress={() => setIsExpanded((v) => !v)} hitSlop={8}>
               <Text style={[styles.readMore, { color: theme.secondary }]}>
-                {isExpanded ? 'Ler menos' : 'Ler mais'}
+                {isExpanded ? t('Ler menos') : t('Ler mais')}
               </Text>
             </Pressable>
           )}
@@ -240,11 +241,11 @@ export default function BookDetailsFriends({ route }) {
 
         {/* Empréstimos */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Empréstimos</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Empréstimos')}</Text>
           <Text style={[styles.infoText, { color: theme.text }]}>
             {Number.isFinite(book?.loans)
-              ? `${book.loans} empréstimo${book.loans === 1 ? '' : 's'}`
-              : 'Nenhum empréstimo registrado.'}
+              ? (book.loans === 1 ? t('1 empréstimo') : t('{{count}} empréstimos', { count: book.loans }))
+              : t('Nenhum empréstimo registrado.')}
           </Text>
         </View>
       </ScrollView>
@@ -284,7 +285,7 @@ export default function BookDetailsFriends({ route }) {
           activeOpacity={0.9}
         >
           <Text style={styles.primaryBtnTxt}>
-            {isRequesting ? 'Enviando…' : loanRequested ? 'Solicitação enviada!' : 'Me empresta?'}
+            {isRequesting ? t('Enviando…') : loanRequested ? t('Solicitação enviada!') : t('Me empresta?')}
           </Text>
         </TouchableOpacity>
       </View>

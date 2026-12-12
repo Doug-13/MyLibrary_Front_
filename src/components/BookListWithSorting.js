@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, FlatList, Image, TouchableOpacity, StyleSheet } from 'react-native';
+import { t } from '../i18n';
 
 const BookListWithSorting = ({ books }) => {
   const [sortedBooks, setSortedBooks] = useState(books);
@@ -36,25 +37,25 @@ const BookListWithSorting = ({ books }) => {
           style={[styles.sortButton, sortOption === 'nameAsc' && styles.activeSortButton]}
           onPress={() => sortBooks('nameAsc')}
         >
-          <Text style={styles.sortButtonText}>Nome A - Z</Text>
+          <Text style={styles.sortButtonText}>{t('Nome A - Z')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.sortButton, sortOption === 'nameDesc' && styles.activeSortButton]}
           onPress={() => sortBooks('nameDesc')}
         >
-          <Text style={styles.sortButtonText}>Nome Z - A</Text>
+          <Text style={styles.sortButtonText}>{t('Nome Z - A')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.sortButton, sortOption === 'authorAsc' && styles.activeSortButton]}
           onPress={() => sortBooks('authorAsc')}
         >
-          <Text style={styles.sortButtonText}>Autor A - Z</Text>
+          <Text style={styles.sortButtonText}>{t('Autor A - Z')}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.sortButton, sortOption === 'authorDesc' && styles.activeSortButton]}
           onPress={() => sortBooks('authorDesc')}
         >
-          <Text style={styles.sortButtonText}>Autor Z - A</Text>
+          <Text style={styles.sortButtonText}>{t('Autor Z - A')}</Text>
         </TouchableOpacity>
       </View>
 

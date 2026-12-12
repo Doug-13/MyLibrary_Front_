@@ -35,6 +35,7 @@ import {
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import IconCommunity from 'react-native-vector-icons/MaterialCommunityIcons';
+import { t as tr, getLocale } from '../../i18n';
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -61,14 +62,14 @@ const formatRelative = (isoString) => {
   try {
     const diff  = Date.now() - new Date(isoString).getTime();
     const mins  = Math.floor(diff / 60000);
-    if (mins < 1)   return 'agora mesmo';
-    if (mins < 60)  return `há ${mins} min`;
+    if (mins < 1)   return tr('agora mesmo');
+    if (mins < 60)  return tr('há {{count}} min', { count: mins });
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return `há ${hours}h`;
+    if (hours < 24) return tr('há {{count}}h', { count: hours });
     const days  = Math.floor(hours / 24);
-    if (days === 1) return 'ontem';
-    if (days < 7)   return `há ${days} dias`;
-    return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(new Date(isoString));
+    if (days === 1) return tr('ontem');
+    if (days < 7)   return tr('há {{count}} dias', { count: days });
+    return new Intl.DateTimeFormat(getLocale(), { day: '2-digit', month: 'short' }).format(new Date(isoString));
   } catch { return ''; }
 };
 
@@ -107,7 +108,7 @@ function VisibilityBadge({ visibility, isDark, onToggle }) {
     >
       <Icon name={isPublic ? 'public' : 'lock-outline'} size={11} color={color} />
       <Text style={[visBadgeStyles.text, { color }]}>
-        {isPublic ? 'Público' : 'Privado'}
+        {isPublic ? tr('Público') : tr('Privado')}
       </Text>
       <Icon name="unfold-more" size={10} color={color} style={{ opacity: 0.65 }} />
     </TouchableOpacity>
@@ -146,7 +147,7 @@ function EntryCard({ entry, isDark, theme, onDelete, onToggleVisibility }) {
           <View style={cardStyles.headerLeft}>
             <View style={[cardStyles.typePill, { backgroundColor: cfg.bg, borderColor: cfg.color + '40' }]}>
               <Icon name={cfg.icon} size={12} color={cfg.color} />
-              <Text style={[cardStyles.typeLabel, { color: cfg.color }]}>{cfg.label}</Text>
+              <Text style={[cardStyles.typeLabel, { color: cfg.color }]}>{tr(cfg.label)}</Text>
             </View>
             <VisibilityBadge
               visibility={entry.visibility || 'private'}
@@ -161,7 +162,7 @@ function EntryCard({ entry, isDark, theme, onDelete, onToggleVisibility }) {
                 backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)',
               }]}>
                 <Icon name="bookmark" size={10} color={theme.textSecondary} />
-                <Text style={[cardStyles.pageText, { color: theme.textSecondary }]}>p. {entry.page}</Text>
+                <Text style={[cardStyles.pageText, { color: theme.textSecondary }]}>{tr('p. {{page}}', { page: entry.page })}</Text>
               </View>
             )}
             <TouchableOpacity onPress={() => onDelete(entry._id)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -178,7 +179,7 @@ function EntryCard({ entry, isDark, theme, onDelete, onToggleVisibility }) {
           }]}>
             <Icon name="lock-outline" size={11} color={theme.textSecondary} />
             <Text style={[cardStyles.privateNoteText, { color: theme.textSecondary }]}>
-              Somente você vê esta entrada — toque no badge para tornar pública
+              {tr('Somente você vê esta entrada — toque no badge para tornar pública')}
             </Text>
           </View>
         )}
@@ -198,7 +199,7 @@ function EntryCard({ entry, isDark, theme, onDelete, onToggleVisibility }) {
         {isLong && (
           <TouchableOpacity onPress={() => setExpanded(!expanded)} hitSlop={{ top: 4, bottom: 4 }}>
             <Text style={[cardStyles.expandLink, { color: cfg.color }]}>
-              {expanded ? 'Ver menos ↑' : 'Ver mais ↓'}
+              {expanded ? tr('Ver menos ↑') : tr('Ver mais ↓')}
             </Text>
           </TouchableOpacity>
         )}
@@ -255,7 +256,7 @@ function VisibilityToggle({ value, onChange, isDark, theme }) {
 
   return (
     <View style={vtStyles.wrap}>
-      <Text style={[vtStyles.label, { color: theme.textSecondary }]}>Visibilidade</Text>
+      <Text style={[vtStyles.label, { color: theme.textSecondary }]}>{tr('Visibilidade')}</Text>
       <View style={vtStyles.row}>
         <TouchableOpacity
           onPress={() => onChange('public')}
@@ -268,7 +269,7 @@ function VisibilityToggle({ value, onChange, isDark, theme }) {
           ]}
         >
           <Icon name="public" size={14} color={isPublic ? '#fff' : theme.textSecondary} />
-          <Text style={[vtStyles.btnText, { color: isPublic ? '#fff' : theme.textSecondary }]}>Público</Text>
+          <Text style={[vtStyles.btnText, { color: isPublic ? '#fff' : theme.textSecondary }]}>{tr('Público')}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -282,11 +283,11 @@ function VisibilityToggle({ value, onChange, isDark, theme }) {
           ]}
         >
           <Icon name="lock-outline" size={14} color={!isPublic ? '#fff' : theme.textSecondary} />
-          <Text style={[vtStyles.btnText, { color: !isPublic ? '#fff' : theme.textSecondary }]}>Privado</Text>
+          <Text style={[vtStyles.btnText, { color: !isPublic ? '#fff' : theme.textSecondary }]}>{tr('Privado')}</Text>
         </TouchableOpacity>
 
         <Text style={[vtStyles.hint, { color: theme.textSecondary }]}>
-          {isPublic ? '· visível para amigos' : '· só você vê'}
+          {isPublic ? tr('· visível para amigos') : tr('· só você vê')}
         </Text>
       </View>
     </View>
@@ -319,14 +320,14 @@ function NewEntryForm({ isDark, theme, onAdd, onClose }) {
   const cfg   = getTypeConfig(type, isDark);
 
   const placeholders = {
-    comment:   'O que você achou dessa parte? Escreva livremente...',
-    highlight: 'Cole ou escreva o trecho que quer guardar...',
-    scribble:  'Uma teoria, curiosidade ou observação rápida...',
-    memory:    'O que essa leitura te fez lembrar ou sentir?',
+    comment:   tr('O que você achou dessa parte? Escreva livremente...'),
+    highlight: tr('Cole ou escreva o trecho que quer guardar...'),
+    scribble:  tr('Uma teoria, curiosidade ou observação rápida...'),
+    memory:    tr('O que essa leitura te fez lembrar ou sentir?'),
   };
 
   const handleSave = async () => {
-    if (!content.trim()) { Alert.alert('Atenção', 'Escreva algo antes de salvar.'); return; }
+    if (!content.trim()) { Alert.alert(tr('Atenção'), tr('Escreva algo antes de salvar.')); return; }
     setSaving(true);
     await onAdd({ type, visibility, content: content.trim(), page: page ? parseInt(page, 10) : null });
     setSaving(false);
@@ -338,7 +339,7 @@ function NewEntryForm({ isDark, theme, onAdd, onClose }) {
   return (
     <View style={[formStyles.wrap, { backgroundColor: theme.card, borderColor: theme.border }]}>
       <View style={formStyles.topRow}>
-        <Text style={[formStyles.title, { color: theme.text }]}>Nova entrada</Text>
+        <Text style={[formStyles.title, { color: theme.text }]}>{tr('Nova entrada')}</Text>
         <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
           <Icon name="close" size={20} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -359,7 +360,7 @@ function NewEntryForm({ isDark, theme, onAdd, onClose }) {
             >
               <Icon name={t.icon} size={14} color={type === t.key ? '#fff' : t.color} />
               <Text style={[formStyles.typeBtnText, { color: type === t.key ? '#fff' : t.color }]}>
-                {t.label}
+                {tr(t.label)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -396,7 +397,7 @@ function NewEntryForm({ isDark, theme, onAdd, onClose }) {
           <Icon name="bookmark-border" size={15} color={theme.textSecondary} />
           <TextInput
             style={[formStyles.pageField, { color: theme.text }]}
-            placeholder="Pág."
+            placeholder={tr('Pág.')}
             placeholderTextColor={theme.textSecondary}
             keyboardType="number-pad"
             value={page}
@@ -412,7 +413,7 @@ function NewEntryForm({ isDark, theme, onAdd, onClose }) {
           activeOpacity={0.85}
         >
           <Icon name={saving ? 'hourglass-empty' : 'check'} size={16} color="#fff" />
-          <Text style={formStyles.saveBtnText}>{saving ? 'Salvando…' : 'Salvar'}</Text>
+          <Text style={formStyles.saveBtnText}>{saving ? tr('Salvando…') : tr('Salvar')}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -456,9 +457,9 @@ function Filters({ activeType, activeVis, onTypeChange, onVisChange, isDark, the
   const types = isDark ? ENTRY_TYPES_DARK : ENTRY_TYPES;
 
   const visOptions = [
-    { key: null,      label: 'Todos',   icon: 'list' },
-    { key: 'public',  label: 'Público', icon: 'public' },
-    { key: 'private', label: 'Privado', icon: 'lock-outline' },
+    { key: null,      label: tr('Todos'),   icon: 'list' },
+    { key: 'public',  label: tr('Público'), icon: 'public' },
+    { key: 'private', label: tr('Privado'), icon: 'lock-outline' },
   ];
 
   const visColor = { null: isDark ? '#fff' : '#1A1A1A', public: '#2F9E74', private: '#6B7280' };
@@ -491,7 +492,7 @@ function Filters({ activeType, activeVis, onTypeChange, onVisChange, isDark, the
             activeOpacity={0.8}
           >
             <Text style={[filterStyles.pillText, { color: activeType == null ? '#FFFFFF' : theme.textSecondary }]}>
-              Todos
+              {tr('Todos')}
             </Text>
           </TouchableOpacity>
           {types.map((t) => (
@@ -506,7 +507,7 @@ function Filters({ activeType, activeVis, onTypeChange, onVisChange, isDark, the
             >
               <Icon name={t.icon} size={12} color={activeType === t.key ? '#fff' : t.color} />
               <Text style={[filterStyles.pillText, { color: activeType === t.key ? '#fff' : t.color }]}>
-                {t.label}
+                {tr(t.label)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -541,7 +542,7 @@ function Filters({ activeType, activeVis, onTypeChange, onVisChange, isDark, the
             >
               <Icon name={v.icon} size={12} color={textColor} />
               <Text style={[filterStyles.pillText, { color: textColor }]}>
-                {v.label}
+                {tr(v.label)}
               </Text>
             </TouchableOpacity>
           );
@@ -580,7 +581,7 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
       setEntries(Array.isArray(data) ? data : data?.entries || []);
     } catch (e) {
       console.error('[ReadingJournal] fetch error:', e);
-      Alert.alert('Erro', 'Não foi possível carregar o diário.');
+      Alert.alert(tr('Erro'), tr('Não foi possível carregar o diário.'));
     } finally {
       setLoading(false);
     }
@@ -623,7 +624,7 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
       if (data) setEntries((prev) => [data, ...prev]);
     } catch (e) {
       console.error('[ReadingJournal] POST error:', e?.message || e);
-      Alert.alert('Erro ao salvar', String(e?.message || 'Não foi possível salvar a entrada.'));
+      Alert.alert(tr('Erro ao salvar'), String(e?.message || tr('Não foi possível salvar a entrada.')));
     }
   }, [bookId, API_BASE_URL]);
 
@@ -644,7 +645,7 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
     } catch {
       // Reverte se falhar
       setEntries((prev) => prev.map((e) => e._id === id ? { ...e, visibility: current } : e));
-      Alert.alert('Erro', 'Não foi possível alterar a visibilidade.');
+      Alert.alert(tr('Erro'), tr('Não foi possível alterar a visibilidade.'));
     }
   }, [bookId]);
 
@@ -659,7 +660,7 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
     } catch {
-      Alert.alert('Erro', 'Não foi possível remover.');
+      Alert.alert(tr('Erro'), tr('Não foi possível remover.'));
       fetchEntries(); // restaura lista em caso de falha
     }
   }, [bookId, fetchEntries]);
@@ -696,11 +697,11 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
             <IconCommunity name="notebook-edit-outline" size={18} color="#C98B2E" />
           </View>
           <View>
-            <Text style={[jStyles.sectionTitle, { color: theme.text }]}>Diário da Leitura</Text>
+            <Text style={[jStyles.sectionTitle, { color: theme.text }]}>{tr('Diário da Leitura')}</Text>
             <Text style={[jStyles.sectionSub, { color: theme.textSecondary }]}>
               {entries.length === 0
-                ? 'Nenhuma entrada ainda'
-                : `${entries.length} ${entries.length === 1 ? 'entrada' : 'entradas'}`}
+                ? tr('Nenhuma entrada ainda')
+                : (entries.length === 1 ? tr('1 entrada') : tr('{{count}} entradas', { count: entries.length }))}
             </Text>
           </View>
         </View>
@@ -711,7 +712,7 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
           activeOpacity={0.85}
         >
           <Icon name={showForm ? 'close' : 'add'} size={18} color="#fff" />
-          <Text style={jStyles.addBtnText}>{showForm ? 'Fechar' : 'Anotar'}</Text>
+          <Text style={jStyles.addBtnText}>{showForm ? tr('Fechar') : tr('Anotar')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -777,7 +778,7 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
       {/* ── Lista ── */}
       {loading ? (
         <View style={jStyles.emptyWrap}>
-          <Text style={[jStyles.emptyText, { color: theme.textSecondary }]}>Carregando entradas…</Text>
+          <Text style={[jStyles.emptyText, { color: theme.textSecondary }]}>{tr('Carregando entradas…')}</Text>
         </View>
       ) : filtered.length === 0 ? (
         <View style={jStyles.emptyWrap}>
@@ -788,8 +789,8 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
           />
           <Text style={[jStyles.emptyText, { color: theme.textSecondary }]}>
             {entries.length === 0
-              ? 'Seu diário está em branco.\nToque em "Anotar" para começar!'
-              : 'Nenhuma entrada corresponde ao filtro.'}
+              ? tr('Seu diário está em branco.\nToque em "Anotar" para começar!')
+              : tr('Nenhuma entrada corresponde ao filtro.')}
           </Text>
         </View>
       ) : (
@@ -816,16 +817,16 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
         <View style={jStyles.modalOverlay}>
           <View style={[jStyles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <IconCommunity name="delete-outline" size={32} color="#E53E3E" style={{ alignSelf: 'center', marginBottom: 8 }} />
-            <Text style={[jStyles.modalTitle, { color: theme.text }]}>Remover entrada?</Text>
+            <Text style={[jStyles.modalTitle, { color: theme.text }]}>{tr('Remover entrada?')}</Text>
             <Text style={[jStyles.modalSub, { color: theme.textSecondary }]}>
-              Essa anotação será apagada permanentemente do seu diário.
+              {tr('Essa anotação será apagada permanentemente do seu diário.')}
             </Text>
             <View style={jStyles.modalRow}>
               <TouchableOpacity
                 style={[jStyles.modalBtn, { backgroundColor: '#E53E3E' }]}
                 onPress={() => handleDelete(deleteModal)}
               >
-                <Text style={jStyles.modalBtnText}>Remover</Text>
+                <Text style={jStyles.modalBtnText}>{tr('Remover')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[jStyles.modalBtn, {
@@ -834,7 +835,7 @@ export default function ReadingJournal({ bookId, userId, theme, isDark, API_BASE
                 }]}
                 onPress={() => setDeleteModal(null)}
               >
-                <Text style={[jStyles.modalBtnText, { color: theme.text }]}>Cancelar</Text>
+                <Text style={[jStyles.modalBtnText, { color: theme.text }]}>{tr('Cancelar')}</Text>
               </TouchableOpacity>
             </View>
           </View>

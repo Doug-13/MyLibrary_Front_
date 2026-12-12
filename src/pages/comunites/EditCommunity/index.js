@@ -25,6 +25,7 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
+import { t } from '../../../i18n';
 
 // ── Wrapper garante cor do texto no Android em dark mode ──────────────────────
 const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
@@ -104,7 +105,7 @@ const EditCommunity = () => {
       setLoading(true);
       await fetchCommunity();
     } catch {
-      Alert.alert('Erro', 'Não foi possível carregar os dados da comunidade.');
+      Alert.alert(t('Erro'), t('Não foi possível carregar os dados da comunidade.'));
       navigation.navigate('CommunityManage', { communityId, communityName });
     } finally {
       setLoading(false);
@@ -130,7 +131,7 @@ const EditCommunity = () => {
       })
       .catch(error => {
         if (error?.code !== 'E_PICKER_CANCELLED') {
-          Alert.alert('Erro', 'Não foi possível selecionar a imagem de capa.');
+          Alert.alert(t('Erro'), t('Não foi possível selecionar a imagem de capa.'));
         }
       });
   }, [userMongoId]);
@@ -149,17 +150,17 @@ const EditCommunity = () => {
       setCoverUrl(downloadURL);
     } catch (error) {
       console.log('Erro ao enviar capa:', error?.message);
-      Alert.alert('Erro', 'Não foi possível enviar a imagem de capa.');
+      Alert.alert(t('Erro'), t('Não foi possível enviar a imagem de capa.'));
     } finally {
       setUploadingCover(false);
     }
   }, [userMongoId]);
 
   const handleRemoveCover = () => {
-    Alert.alert('Remover capa', 'Deseja remover a imagem de capa da comunidade?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(t('Remover capa'), t('Deseja remover a imagem de capa da comunidade?'), [
+      { text: t('Cancelar'), style: 'cancel' },
       {
-        text: 'Remover', style: 'destructive',
+        text: t('Remover'), style: 'destructive',
         onPress: () => { setCoverLocal(null); setCoverUrl(''); },
       },
     ]);
@@ -169,9 +170,9 @@ const EditCommunity = () => {
   const handleBack = () => navigation.navigate('CommunityManage', { communityId, communityName: name || communityName });
 
   const handleSave = async () => {
-    if (!name.trim()) { Alert.alert('Atenção', 'Informe o nome da comunidade.'); return; }
-    if (!description.trim()) { Alert.alert('Atenção', 'Informe a descrição da comunidade.'); return; }
-    if (uploadingCover) { Alert.alert('Atenção', 'Aguarde o upload da imagem de capa terminar.'); return; }
+    if (!name.trim()) { Alert.alert(t('Atenção'), t('Informe o nome da comunidade.')); return; }
+    if (!description.trim()) { Alert.alert(t('Atenção'), t('Informe a descrição da comunidade.')); return; }
+    if (uploadingCover) { Alert.alert(t('Atenção'), t('Aguarde o upload da imagem de capa terminar.')); return; }
     try {
       setSaving(true);
       await axios.patch(`${API_BASE_URL}/communities/${communityId}`, {
@@ -185,10 +186,10 @@ const EditCommunity = () => {
         rules: rulesText.split('\n').map(i => i.trim()).filter(Boolean),
         joinQuestions: questionsText.split('\n').map(i => i.trim()).filter(Boolean),
       }, { headers: { Authorization: `Bearer ${userToken}` } });
-      Alert.alert('Sucesso', 'Comunidade atualizada com sucesso.');
+      Alert.alert(t('Sucesso'), t('Comunidade atualizada com sucesso.'));
       navigation.navigate('CommunityManage', { communityId, communityName: name || communityName });
     } catch (error) {
-      Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível atualizar a comunidade.');
+      Alert.alert(t('Erro'), error?.response?.data?.message || t('Não foi possível atualizar a comunidade.'));
     } finally {
       setSaving(false);
     }
@@ -198,10 +199,10 @@ const EditCommunity = () => {
   const HeaderBar = () => (
     <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: ui.headerBorder }]}>
       <View style={styles.heroRow}>
-        <TouchableOpacity onPress={handleBack} style={[styles.iconBtn, { backgroundColor: 'transparent' }]} accessibilityLabel="Voltar">
+        <TouchableOpacity onPress={handleBack} style={[styles.iconBtn, { backgroundColor: 'transparent' }]} accessibilityLabel={t('Voltar')}>
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>Editar comunidade</Text>
+        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Editar comunidade')}</Text>
         <TouchableOpacity onPress={handleSave} style={[styles.iconBtn, { backgroundColor: 'transparent' }]} disabled={saving}>
           {saving ? <ActivityIndicator size="small" color={onPrimary} /> : <Ionicons name="checkmark" size={22} color={onPrimary} />}
         </TouchableOpacity>
@@ -239,9 +240,9 @@ const EditCommunity = () => {
               <Icon name="edit" size={24} color={theme.text} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: theme.text }]}>Atualize sua comunidade</Text>
+              <Text style={[styles.heroTitle, { color: theme.text }]}>{t('Atualize sua comunidade')}</Text>
               <Text style={[styles.heroSubtitle, { color: theme.textSecondary }]}>
-                Edite capa, nome, descrição, categoria, tipo de acesso, visibilidade, regras e perguntas de entrada.
+                {t('Edite capa, nome, descrição, categoria, tipo de acesso, visibilidade, regras e perguntas de entrada.')}
               </Text>
             </View>
           </View>
@@ -261,8 +262,8 @@ const EditCommunity = () => {
 
         {/* ── SEÇÃO: IMAGEM DE CAPA ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Imagem de capa</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Altere a imagem principal da comunidade</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Imagem de capa')}</Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>{t('Altere a imagem principal da comunidade')}</Text>
         </View>
 
         <View style={[styles.formCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -276,8 +277,8 @@ const EditCommunity = () => {
             ) : (
               <View style={[styles.coverPlaceholder, { backgroundColor: ui.coverPlaceholderBg }]}>
                 <Icon name="image" size={30} color={theme.textSecondary} />
-                <Text style={[styles.coverPlaceholderTitle, { color: theme.text }]}>Adicionar capa</Text>
-                <Text style={[styles.coverPlaceholderText, { color: theme.textSecondary }]}>Toque para escolher uma imagem da galeria</Text>
+                <Text style={[styles.coverPlaceholderTitle, { color: theme.text }]}>{t('Adicionar capa')}</Text>
+                <Text style={[styles.coverPlaceholderText, { color: theme.textSecondary }]}>{t('Toque para escolher uma imagem da galeria')}</Text>
               </View>
             )}
           </TouchableOpacity>
@@ -291,7 +292,7 @@ const EditCommunity = () => {
             >
               <Icon name="photo-camera" size={16} color={theme.secondary || '#4E8CFF'} />
               <Text style={[styles.coverActionText, { color: theme.secondary || '#4E8CFF' }]}>
-                {previewUri ? 'Trocar imagem' : 'Escolher imagem'}
+                {previewUri ? t('Trocar imagem') : t('Escolher imagem')}
               </Text>
             </TouchableOpacity>
 
@@ -302,7 +303,7 @@ const EditCommunity = () => {
                 activeOpacity={0.8}
               >
                 <Icon name="delete-outline" size={16} color="#DC3545" />
-                <Text style={[styles.coverActionText, { color: '#DC3545' }]}>Remover</Text>
+                <Text style={[styles.coverActionText, { color: '#DC3545' }]}>{t('Remover')}</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -310,57 +311,57 @@ const EditCommunity = () => {
           {uploadingCover && (
             <View style={styles.uploadRow}>
               <ActivityIndicator size="small" color={theme.primary} />
-              <Text style={[styles.uploadText, { color: theme.textSecondary }]}>Enviando imagem de capa...</Text>
+              <Text style={[styles.uploadText, { color: theme.textSecondary }]}>{t('Enviando imagem de capa...')}</Text>
             </View>
           )}
         </View>
 
         {/* ── SEÇÃO: INFORMAÇÕES ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Informações principais</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Ajuste os dados que definem como a comunidade é exibida</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Informações principais')}</Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>{t('Ajuste os dados que definem como a comunidade é exibida')}</Text>
         </View>
 
         <View style={[styles.formCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.label, { color: theme.text }]}>Nome</Text>
-          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={name} onChangeText={setName} placeholder="Nome da comunidade" placeholderTextColor={theme.textSecondary} style={styles.inputMargin} />
+          <Text style={[styles.label, { color: theme.text }]}>{t('Nome')}</Text>
+          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={name} onChangeText={setName} placeholder={t('Nome da comunidade')} placeholderTextColor={theme.textSecondary} style={styles.inputMargin} />
 
-          <Text style={[styles.label, { color: theme.text }]}>Descrição</Text>
-          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={description} onChangeText={setDescription} placeholder="Descrição da comunidade" placeholderTextColor={theme.textSecondary} multiline style={styles.textArea} />
+          <Text style={[styles.label, { color: theme.text }]}>{t('Descrição')}</Text>
+          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={description} onChangeText={setDescription} placeholder={t('Descrição da comunidade')} placeholderTextColor={theme.textSecondary} multiline style={styles.textArea} />
 
-          <Text style={[styles.label, { color: theme.text }]}>Categoria</Text>
-          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={category} onChangeText={setCategory} placeholder="Ex.: Fantasia, Romance, Estudos..." placeholderTextColor={theme.textSecondary} style={styles.inputMargin} />
+          <Text style={[styles.label, { color: theme.text }]}>{t('Categoria')}</Text>
+          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={category} onChangeText={setCategory} placeholder={t('Ex.: Fantasia, Romance, Estudos...')} placeholderTextColor={theme.textSecondary} style={styles.inputMargin} />
 
-          <Text style={[styles.label, { color: theme.text }]}>Tipo</Text>
+          <Text style={[styles.label, { color: theme.text }]}>{t('Tipo')}</Text>
           <View style={[styles.pickerWrap, { backgroundColor: ui.fieldBg, borderColor: ui.fieldBorder }]}>
             <Picker selectedValue={type} onValueChange={setType} style={{ color: ui.pickerText }} dropdownIconColor={ui.pickerText}>
-              <Picker.Item label="Aberta" value="open" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
-              <Picker.Item label="Fechada" value="closed" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
-              <Picker.Item label="Privada" value="private" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label={t('Aberta')} value="open" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label={t('Fechada')} value="closed" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label={t('Privada')} value="private" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
             </Picker>
           </View>
 
-          <Text style={[styles.label, { color: theme.text }]}>Visibilidade</Text>
+          <Text style={[styles.label, { color: theme.text }]}>{t('Visibilidade')}</Text>
           <View style={[styles.pickerWrap, { backgroundColor: ui.fieldBg, borderColor: ui.fieldBorder }]}>
             <Picker selectedValue={visibility} onValueChange={setVisibility} style={{ color: ui.pickerText }} dropdownIconColor={ui.pickerText}>
-              <Picker.Item label="Pública" value="public" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
-              <Picker.Item label="Oculta" value="hidden" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label={t('Pública')} value="public" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
+              <Picker.Item label={t('Oculta')} value="hidden" color={ui.pickerText} style={{ backgroundColor: ui.fieldBg }} />
             </Picker>
           </View>
         </View>
 
         {/* ── SEÇÃO: REGRAS ── */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Regras e entrada</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>Defina comportamento esperado e perguntas para novos participantes</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Regras e entrada')}</Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>{t('Defina comportamento esperado e perguntas para novos participantes')}</Text>
         </View>
 
         <View style={[styles.formCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.label, { color: theme.text }]}>Regras (uma por linha)</Text>
-          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={rulesText} onChangeText={setRulesText} placeholder="Digite cada regra em uma linha" placeholderTextColor={theme.textSecondary} multiline style={styles.textArea} />
+          <Text style={[styles.label, { color: theme.text }]}>{t('Regras (uma por linha)')}</Text>
+          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={rulesText} onChangeText={setRulesText} placeholder={t('Digite cada regra em uma linha')} placeholderTextColor={theme.textSecondary} multiline style={styles.textArea} />
 
-          <Text style={[styles.label, { color: theme.text }]}>Perguntas de entrada (uma por linha)</Text>
-          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={questionsText} onChangeText={setQuestionsText} placeholder="Digite cada pergunta em uma linha" placeholderTextColor={theme.textSecondary} multiline style={styles.textArea} />
+          <Text style={[styles.label, { color: theme.text }]}>{t('Perguntas de entrada (uma por linha)')}</Text>
+          <StyledInput isDarkMode={isDarkMode} fieldBg={ui.fieldBg} fieldBorder={ui.fieldBorder} value={questionsText} onChangeText={setQuestionsText} placeholder={t('Digite cada pergunta em uma linha')} placeholderTextColor={theme.textSecondary} multiline style={styles.textArea} />
         </View>
 
         {/* DICA */}
@@ -370,12 +371,12 @@ const EditCommunity = () => {
               <Icon name="auto-awesome" size={22} color={theme.text} />
             </View>
             <View style={[styles.featuredBadge, { backgroundColor: ui.whiteSoft }]}>
-              <Text style={[styles.featuredBadgeText, { color: theme.textSecondary }]}>Dica</Text>
+              <Text style={[styles.featuredBadgeText, { color: theme.textSecondary }]}>{t('Dica')}</Text>
             </View>
           </View>
-          <Text style={[styles.featuredTitle, { color: theme.text }]}>Comunidades bem descritas atraem mais participação</Text>
+          <Text style={[styles.featuredTitle, { color: theme.text }]}>{t('Comunidades bem descritas atraem mais participação')}</Text>
           <Text style={[styles.featuredDescription, { color: theme.textSecondary }]}>
-            Mantenha a descrição objetiva, use regras claras e crie perguntas de entrada que ajudem a filtrar participantes alinhados ao propósito do grupo.
+            {t('Mantenha a descrição objetiva, use regras claras e crie perguntas de entrada que ajudem a filtrar participantes alinhados ao propósito do grupo.')}
           </Text>
         </View>
 
@@ -385,7 +386,7 @@ const EditCommunity = () => {
           onPress={handleSave}
           disabled={saving}
         >
-          <Text style={styles.saveButtonText}>{saving ? 'Salvando...' : 'Salvar alterações'}</Text>
+          <Text style={styles.saveButtonText}>{saving ? t('Salvando...') : t('Salvar alterações')}</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

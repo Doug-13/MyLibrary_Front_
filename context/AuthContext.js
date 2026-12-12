@@ -26,6 +26,7 @@ import {
 
 import { API_BASE_URL } from '../src/config/api';
 import { registerPushToken } from '../src/service/push/registerPush';
+import { t, getLanguage } from '../src/i18n';
 
 // ========= Axios base =========
 axios.defaults.baseURL = API_BASE_URL;
@@ -369,7 +370,7 @@ export function AuthProvider({ children }) {
         sobremim: '',
         telefone: '',
         theme: 'system',
-        language: 'pt-BR',
+        language: getLanguage(),
         notifications: { push: true, email: false, loanRequests: true, returns: true, friends: true },
       };
 
@@ -386,7 +387,7 @@ export function AuthProvider({ children }) {
       const fetched = await fetchUserByFirebaseId(uid);
       if (fetched) return fetched;
 
-      throw new Error('Não foi possível obter o usuário após google-login.');
+      throw new Error(t('Não foi possível obter o usuário após google-login.'));
     },
     [fetchUserByFirebaseId, patchUser]
   );
@@ -428,7 +429,7 @@ export function AuthProvider({ children }) {
           u = await createOrUpdateGoogleUser(firebaseUser);
         } else if (isPassword) {
           u = await fetchUserByFirebaseId(uid);
-          if (!u) throw new Error('Usuário não encontrado para email/senha.');
+          if (!u) throw new Error(t('Usuário não encontrado para email/senha.'));
         } else {
           u = await fetchUserByFirebaseId(uid);
           if (!u) u = await createOrUpdateGoogleUser(firebaseUser);
@@ -513,7 +514,7 @@ export function AuthProvider({ children }) {
     } catch (e) {
       const status = e?.response?.status;
       console.log('[AuthContext] fetchRecommendations erro:', status, e?.message);
-      setRecommendationsError(status ? `Erro ${status} ao buscar recomendações` : 'Erro ao buscar recomendações');
+      setRecommendationsError(status ? t('Erro {{status}} ao buscar recomendações', { status }) : t('Erro ao buscar recomendações'));
       setRecommendations([]);
       setRecommendationsProfile(null);
       setRecommendationsCachedAt('');

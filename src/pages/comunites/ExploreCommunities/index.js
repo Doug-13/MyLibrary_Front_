@@ -21,6 +21,7 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
+import { t } from '../../../i18n';
 
 const CARD_HEIGHT = 100;
 
@@ -101,7 +102,7 @@ const ExploreCommunities = () => {
     setLoading(false);
   };
 
-  const getTypeLabel = type => ({ open: 'Aberta', closed: 'Fechada', private: 'Privada' }[type] || type);
+  const getTypeLabel = type => ({ open: t('Aberta'), closed: t('Fechada'), private: t('Privada') }[type] || type);
 
   // ── Separa membros e não-membros ──────────────────────────────────────────
   const { memberCommunities, otherCommunities } = useMemo(() => {
@@ -155,7 +156,7 @@ const ExploreCommunities = () => {
               {isMember ? (
                 <View style={[styles.memberBadge, { backgroundColor: `${ui.memberAccent}18`, borderColor: `${ui.memberAccent}44` }]}>
                   <Ionicons name="checkmark-circle" size={11} color={ui.memberAccent} />
-                  <Text style={[styles.memberBadgeText, { color: ui.memberAccent }]}>Membro</Text>
+                  <Text style={[styles.memberBadgeText, { color: ui.memberAccent }]}>{t('Membro')}</Text>
                 </View>
               ) : (
                 <View style={[styles.typeBadge, { backgroundColor: ui.whiteSoft }]}>
@@ -167,7 +168,7 @@ const ExploreCommunities = () => {
             </View>
 
             <Text style={[styles.cardDescription, { color: theme.textSecondary }]} numberOfLines={2}>
-              {item.description || 'Sem descrição disponível.'}
+              {item.description || t('Sem descrição disponível.')}
             </Text>
 
             <View style={styles.cardMetaRow}>
@@ -207,15 +208,15 @@ const ExploreCommunities = () => {
         <TouchableOpacity
           onPress={() => navigation.navigate('CommunitiesHome')}
           style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
-          accessibilityLabel="Voltar"
+          accessibilityLabel={t('Voltar')}
         >
           <Ionicons name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>Explorar</Text>
+        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Explorar')}</Text>
         <TouchableOpacity
           onPress={() => navigation.navigate('CommunitiesHome')}
           style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
-          accessibilityLabel="Ir para comunidades"
+          accessibilityLabel={t('Ir para comunidades')}
         >
           <Ionicons name="home-outline" size={20} color={onPrimary} />
         </TouchableOpacity>
@@ -253,9 +254,9 @@ const ExploreCommunities = () => {
               <Icon name="travel-explore" size={24} color={ui.heroTextPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: ui.heroTextPrimary }]}>Explorar comunidades</Text>
+              <Text style={[styles.heroTitle, { color: ui.heroTextPrimary }]}>{t('Explorar comunidades')}</Text>
               <Text style={[styles.heroSubtitle, { color: ui.heroTextSecondary }]}>
-                Descubra clubes, leitores e espaços literários para acompanhar, participar e trocar experiências.
+                {t('Descubra clubes, leitores e espaços literários para acompanhar, participar e trocar experiências.')}
               </Text>
             </View>
           </View>
@@ -267,7 +268,7 @@ const ExploreCommunities = () => {
               <TextInput
                 value={search}
                 onChangeText={setSearch}
-                placeholder="Buscar por nome ou categoria"
+                placeholder={t('Buscar por nome ou categoria')}
                 placeholderTextColor={theme.textSecondary}
                 style={[styles.searchInput, { color: inputTextColor }]}
                 returnKeyType="search"
@@ -285,9 +286,9 @@ const ExploreCommunities = () => {
         {communities.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Ionicons name="people-circle-outline" size={42} color={theme.textSecondary} />
-            <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhuma comunidade encontrada</Text>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>{t('Nenhuma comunidade encontrada')}</Text>
             <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-              Tente outro termo de busca ou crie a primeira comunidade.
+              {t('Tente outro termo de busca ou crie a primeira comunidade.')}
             </Text>
           </View>
         ) : (
@@ -298,13 +299,13 @@ const ExploreCommunities = () => {
                 <View style={styles.sectionHeader}>
                   <View style={styles.sectionTitleRow}>
                     <View style={[styles.sectionDot, { backgroundColor: ui.memberAccent }]} />
-                    <Text style={[styles.sectionTitle, { color: theme.text }]}>Suas comunidades</Text>
+                    <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Suas comunidades')}</Text>
                     <View style={[styles.sectionCount, { backgroundColor: `${ui.memberAccent}18`, borderColor: `${ui.memberAccent}40` }]}>
                       <Text style={[styles.sectionCountText, { color: ui.memberAccent }]}>{memberCommunities.length}</Text>
                     </View>
                   </View>
                   <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                    Comunidades das quais você já faz parte
+                    {t('Comunidades das quais você já faz parte')}
                   </Text>
                 </View>
                 {memberCommunities.map(item => renderCommunityCard(item, true))}
@@ -318,14 +319,14 @@ const ExploreCommunities = () => {
                   <View style={styles.sectionTitleRow}>
                     <View style={[styles.sectionDot, { backgroundColor: theme.textSecondary }]} />
                     <Text style={[styles.sectionTitle, { color: theme.text }]}>
-                      {memberCommunities.length > 0 ? 'Outras comunidades' : 'Comunidades disponíveis'}
+                      {memberCommunities.length > 0 ? t('Outras comunidades') : t('Comunidades disponíveis')}
                     </Text>
                     <View style={[styles.sectionCount, { backgroundColor: isDarkMode ? '#2A2A2A' : '#F4F5F7', borderColor: theme.border }]}>
                       <Text style={[styles.sectionCountText, { color: theme.textSecondary }]}>{otherCommunities.length}</Text>
                     </View>
                   </View>
                   <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                    {memberCommunities.length > 0 ? 'Explore e entre em novas comunidades' : 'Visualize grupos de forma compacta e rápida'}
+                    {memberCommunities.length > 0 ? t('Explore e entre em novas comunidades') : t('Visualize grupos de forma compacta e rápida')}
                   </Text>
                 </View>
                 {otherCommunities.map(item => renderCommunityCard(item, false))}

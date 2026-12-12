@@ -16,6 +16,7 @@ import { ThemeContext } from '../../context/ThemeContext';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDarkMode } from '../../src/hooks/useDarkMode.js'; // ✅ ajuste o caminho se necessário
 import { APP_VERSION } from '../config/appConfig.js';
+import { t } from '../i18n';
 
 const RADIUS = 12;
 const ELEV   = 2;
@@ -118,12 +119,12 @@ const CustomDrawerContent = (props) => {
 
   const handleLogout = useCallback(() => {
     Alert.alert(
-      'Sair da conta',
-      'Deseja realmente sair?',
+      t('Sair da conta'),
+      t('Deseja realmente sair?'),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('Cancelar'), style: 'cancel' },
         {
-          text: 'Sair',
+          text: t('Sair'),
           style: 'destructive',
           onPress: () => logout(() => navigation.navigate('Login')),
         },
@@ -155,10 +156,10 @@ const CustomDrawerContent = (props) => {
 
         <View style={{ alignItems: 'center', marginTop: 8, paddingHorizontal: SP }}>
           <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-            {userName || 'Olá!'}
+            {userName || t('Olá!')}
           </Text>
           <Text style={[styles.caption, { color: colors.text }]} numberOfLines={1}>
-            {user?.data?.email || 'Bem-vindo(a) 👋'}
+            {user?.data?.email || t('Bem-vindo(a) 👋')}
           </Text>
         </View>
       </View>
@@ -171,41 +172,41 @@ const CustomDrawerContent = (props) => {
       >
         {/* Seção Geral */}
         <View style={styles.sectionTitleWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Geral</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t('Geral')}</Text>
         </View>
 
         <View style={styles.itemsWrap}>
           <MenuItem
             icon="home"
-            label="Início"
+            label={t('Início')}
             active={currentRoute === 'HomeTabs'}
             onPress={goHome}
             colors={colors}
           />
           <MenuItem
             icon="library-books"
-            label="Bibliotech"
+            label={t('Bibliotech')}
             active={currentRoute === 'Bibliotech'}
             onPress={goBibliotech}
             colors={colors}
           />
           <MenuItem
             icon="insert-chart-outlined"
-            label="Estatísticas"
+            label={t('Estatísticas')}
             active={currentRoute === 'Estatisticas'}
             onPress={goStats}
             colors={colors}
           />
           <MenuItem
             icon="leaderboard"
-            label="Ranking"
+            label={t('Ranking')}
             active={currentRoute === 'Ranking'}
             onPress={goRanking}
             colors={colors}
           />
           <MenuItem
             icon="emoji-events"
-            label="Desafios"
+            label={t('Desafios')}
             active={
               currentRoute === 'ChallengesHome'   ||
               currentRoute === 'CreateChallenge'  ||
@@ -220,13 +221,13 @@ const CustomDrawerContent = (props) => {
 
         {/* Seção Comunidade */}
         <View style={styles.sectionTitleWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Comunidade</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t('Comunidade')}</Text>
         </View>
 
         <View style={styles.itemsWrap}>
           <MenuItem
             icon="account-multiple"
-            label="Comunidades"
+            label={t('Comunidades')}
             active={
               currentRoute === 'Communities'              ||
               currentRoute === 'CommunitiesHome'          ||
@@ -242,7 +243,7 @@ const CustomDrawerContent = (props) => {
           />
           <MenuItem
             icon="card-giftcard"
-            label="Convidar amigos (+50 XP)"
+            label={t('Convidar amigos (+50 XP)')}
             active={currentRoute === 'InviteFriends'}
             onPress={goInvite}
             colors={colors}
@@ -251,20 +252,20 @@ const CustomDrawerContent = (props) => {
 
         {/* Seção Outros */}
         <View style={styles.sectionTitleWrap}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>Outros</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>{t('Outros')}</Text>
         </View>
 
         <View style={styles.itemsWrap}>
           <MenuItem
             icon="file-upload"
-            label="Importar do Goodreads"
+            label={t('Importar do Goodreads')}
             active={currentRoute === 'ImportGoodreads'}
             onPress={goImport}
             colors={colors}
           />
           <MenuItem
             icon="settings"
-            label="Configurações"
+            label={t('Configurações')}
             active={currentRoute === 'Settings'}
             onPress={goSett}
             colors={colors}
@@ -285,10 +286,10 @@ const CustomDrawerContent = (props) => {
           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
         >
           <Icon name="logout" size={20} color={colors.text} />
-          <Text style={[styles.logoutTxt, { color: colors.text }]}>Sair</Text>
+          <Text style={[styles.logoutTxt, { color: colors.text }]}>{t('Sair')}</Text>
         </TouchableOpacity>
 
-          <Text style={[styles.version, { color: colors.label }]}>Versão {APP_VERSION}</Text>
+          <Text style={[styles.version, { color: colors.label }]}>{t('Versão {{version}}', { version: APP_VERSION })}</Text>
 
 
       </View>

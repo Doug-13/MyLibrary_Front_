@@ -20,6 +20,7 @@ import axios from 'axios';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { t, getLocale } from '../../i18n';
 
 const INITIAL_RANKING_LIMIT = 10;
 const FULL_RANKING_LIMIT = 100;
@@ -207,7 +208,7 @@ export default function RankingChallengesScreen() {
       return ranking.map((item, index) => ({
         id: String(item.userId),
         userId: String(item.userId),
-        name: item.name || 'Usuário',
+        name: item.name || t('Usuário'),
         username: item.username ? `@${String(item.username).replace(/^@/, '')}` : '',
         photo: item.photo || null,
         value: item.points || 0,
@@ -364,14 +365,14 @@ export default function RankingChallengesScreen() {
         onPress={() => navigation.goBack()}
         style={styles.iconBtn}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        accessibilityLabel="Voltar"
+        accessibilityLabel={t('Voltar')}
       >
         <Icon name="arrow-back" size={22} color={ui.onPrimary} />
       </TouchableOpacity>
 
       <View style={{ flex: 1, alignItems: 'center' }}>
-        <Text style={styles.headerTitle}>Ranking</Text>
-        <Text style={styles.headerSub}>Classificação · Leiturômetro</Text>
+        <Text style={styles.headerTitle}>{t('Ranking')}</Text>
+        <Text style={styles.headerSub}>{t('Classificação · Leiturômetro')}</Text>
       </View>
 
       <View style={styles.iconBtn} />
@@ -428,9 +429,9 @@ export default function RankingChallengesScreen() {
               </View>
 
               <View style={{ flex: 1 }}>
-                <Text style={[styles.heroTitle, { color: ui.onPrimary }]}>Ranking & Leiturômetro</Text>
+                <Text style={[styles.heroTitle, { color: ui.onPrimary }]}>{t('Ranking & Leiturômetro')}</Text>
                 <Text style={[styles.heroSubtitle, { color: ui.onPrimaryMuted }]}>
-                  Acompanhe sua evolução, compare com amigos e monitore sua leitura diária.
+                  {t('Acompanhe sua evolução, compare com amigos e monitore sua leitura diária.')}
                 </Text>
               </View>
             </View>
@@ -440,21 +441,21 @@ export default function RankingChallengesScreen() {
                 <Text style={[styles.heroStatValue, { color: ui.onPrimary }]}>
                   {currentUserIndex >= 0 ? `${currentUserIndex + 1}º` : '-'}
                 </Text>
-                <Text style={[styles.heroStatLabel, { color: ui.onPrimaryMuted }]}>Sua posição</Text>
+                <Text style={[styles.heroStatLabel, { color: ui.onPrimaryMuted }]}>{t('Sua posição')}</Text>
               </View>
 
               <View style={[styles.heroStatCard, { backgroundColor: ui.heroStatCard }]}>
                 <Text style={[styles.heroStatValue, { color: ui.onPrimary }]}>
                   {summary?.points ?? currentUser?.value ?? 0}
                 </Text>
-                <Text style={[styles.heroStatLabel, { color: ui.onPrimaryMuted }]}>Pontos</Text>
+                <Text style={[styles.heroStatLabel, { color: ui.onPrimaryMuted }]}>{t('Pontos')}</Text>
               </View>
 
               <View style={[styles.heroStatCard, { backgroundColor: ui.heroStatCard }]}>
                 <Text style={[styles.heroStatValue, { color: ui.onPrimary }]}>
                   {readingMeter.totalPages ?? 0}
                 </Text>
-                <Text style={[styles.heroStatLabel, { color: ui.onPrimaryMuted }]}>Páginas hoje</Text>
+                <Text style={[styles.heroStatLabel, { color: ui.onPrimaryMuted }]}>{t('Páginas hoje')}</Text>
               </View>
             </View>
           </View>
@@ -481,7 +482,7 @@ export default function RankingChallengesScreen() {
                     activeTab === tab.key && { color: theme.newText },
                   ]}
                 >
-                  {tab.label}
+                  {t(tab.label)}
                 </Text>
               </Pressable>
             ))}
@@ -520,7 +521,7 @@ export default function RankingChallengesScreen() {
                           isActive && { color: '#FFFFFF' },
                         ]}
                       >
-                        {item.label}
+                        {t(item.label)}
                       </Text>
                     </Pressable>
                   );
@@ -532,9 +533,9 @@ export default function RankingChallengesScreen() {
               )}
 
               <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Top 3 leitores</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Top 3 leitores')}</Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                  Baseado nos pontos do período selecionado
+                  {t('Baseado nos pontos do período selecionado')}
                 </Text>
               </View>
 
@@ -582,17 +583,17 @@ export default function RankingChallengesScreen() {
                     </Text>
 
                     <Text style={[styles.topScore, { color: theme.text }]}>{user.value}</Text>
-                    <Text style={[styles.topScoreLabel, { color: theme.textSecondary }]}>pontos</Text>
+                    <Text style={[styles.topScoreLabel, { color: theme.textSecondary }]}>{t('pontos')}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
               <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Classificação</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Classificação')}</Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   {isShowingFullRanking
-                    ? 'Lista completa de leitores'
-                    : `Mostrando os ${rankingData.length} primeiros usuários`}
+                    ? t('Lista completa de leitores')
+                    : t('Mostrando os {{count}} primeiros usuários', { count: rankingData.length })}
                 </Text>
               </View>
 
@@ -688,7 +689,7 @@ export default function RankingChallengesScreen() {
 
                             {isCurrent ? (
                               <View style={styles.youBadge}>
-                                <Text style={styles.youBadgeText}>Você</Text>
+                                <Text style={styles.youBadgeText}>{t('Você')}</Text>
                               </View>
                             ) : null}
                           </View>
@@ -700,7 +701,7 @@ export default function RankingChallengesScreen() {
                             ]}
                             numberOfLines={1}
                           >
-                            {item.username || 'Pontuação geral'}
+                            {item.username || t('Pontuação geral')}
                           </Text>
                         </View>
                       </View>
@@ -737,7 +738,7 @@ export default function RankingChallengesScreen() {
                   ) : (
                     <>
                       <Icon name="add" size={20} color={theme.primary} />
-                      <Text style={[styles.loadMoreButtonText, { color: theme.text }]}>Ver mais usuários</Text>
+                      <Text style={[styles.loadMoreButtonText, { color: theme.text }]}>{t('Ver mais usuários')}</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -747,11 +748,11 @@ export default function RankingChallengesScreen() {
                 <View style={[styles.tipCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <Icon name="lightbulb" size={20} color={theme.primary} />
                   <Text style={[styles.tipText, { color: theme.textSecondary }]}>
-                    Você está em{' '}
+                    {t('Você está em')}{' '}
                     <Text style={[styles.tipTextStrong, { color: theme.text }]}>
-                      {currentUserIndex + 1}º lugar
+                      {t('{{n}}º lugar', { n: currentUserIndex + 1 })}
                     </Text>
-                    . Continue registrando sua leitura para evoluir no ranking.
+                    {t('. Continue registrando sua leitura para evoluir no ranking.')}
                   </Text>
                 </View>
               )}
@@ -759,9 +760,9 @@ export default function RankingChallengesScreen() {
           ) : (
             <>
               <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Leiturômetro diário</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Leiturômetro diário')}</Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                  Acompanhe seu ritmo de leitura ao longo do dia
+                  {t('Acompanhe seu ritmo de leitura ao longo do dia')}
                 </Text>
               </View>
 
@@ -781,14 +782,14 @@ export default function RankingChallengesScreen() {
 
                   <View style={[styles.readingMeterStatusChip, { backgroundColor: ui.whiteSoft }]}>
                     <Text style={[styles.readingMeterStatusText, { color: theme.textSecondary }]}>
-                      {readingMeter.totalPages >= DAILY_READING_GOAL ? 'Meta batida' : 'Em andamento'}
+                      {readingMeter.totalPages >= DAILY_READING_GOAL ? t('Meta batida') : t('Em andamento')}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={[styles.readingMeterTitle, { color: theme.text }]}>Seu progresso de hoje</Text>
+                <Text style={[styles.readingMeterTitle, { color: theme.text }]}>{t('Seu progresso de hoje')}</Text>
                 <Text style={[styles.readingMeterDescription, { color: theme.textSecondary }]}>
-                  Registre páginas todos os dias para manter sua consistência de leitura.
+                  {t('Registre páginas todos os dias para manter sua consistência de leitura.')}
                 </Text>
 
                 <View style={styles.readingMeterStatsRow}>
@@ -799,7 +800,7 @@ export default function RankingChallengesScreen() {
                   ].map(it => (
                     <View key={it.label} style={[styles.readingMeterMiniCard, { backgroundColor: ui.whiteSoft }]}>
                       <Text style={[styles.readingMeterMiniValue, { color: theme.text }]}>{it.value}</Text>
-                      <Text style={[styles.readingMeterMiniLabel, { color: theme.textSecondary }]}>{it.label}</Text>
+                      <Text style={[styles.readingMeterMiniLabel, { color: theme.textSecondary }]}>{t(it.label)}</Text>
                     </View>
                   ))}
                 </View>
@@ -817,18 +818,18 @@ export default function RankingChallengesScreen() {
               </View>
 
               <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: theme.text }]}>Últimos registros</Text>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Últimos registros')}</Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-                  Seu histórico recente de progresso
+                  {t('Seu histórico recente de progresso')}
                 </Text>
               </View>
 
               {recentReadingLogs.length === 0 ? (
                 <View style={[styles.emptyReadingCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
                   <Icon name="auto-stories" size={28} color={theme.textSecondary} />
-                  <Text style={[styles.emptyReadingTitle, { color: theme.text }]}>Nenhum registro ainda</Text>
+                  <Text style={[styles.emptyReadingTitle, { color: theme.text }]}>{t('Nenhum registro ainda')}</Text>
                   <Text style={[styles.emptyReadingText, { color: theme.textSecondary }]}>
-                    Atualize a leitura de um livro para começar a acompanhar seu ritmo diário.
+                    {t('Atualize a leitura de um livro para começar a acompanhar seu ritmo diário.')}
                   </Text>
                 </View>
               ) : (
@@ -845,16 +846,16 @@ export default function RankingChallengesScreen() {
 
                     <View style={styles.readingLogBody}>
                       <View style={styles.challengeHeaderRow}>
-                        <Text style={[styles.challengeTitle, { color: theme.text }]}>+{item.pagesRead} páginas</Text>
+                        <Text style={[styles.challengeTitle, { color: theme.text }]}>{t('+{{count}} páginas', { count: item.pagesRead })}</Text>
                         <View style={[styles.challengeBadge, { backgroundColor: ui.softChip }]}>
                           <Text style={[styles.challengeBadgeText, { color: theme.textSecondary }]}>
-                            {item.readAt ? new Date(item.readAt).toLocaleDateString('pt-BR') : 'Sem data'}
+                            {item.readAt ? new Date(item.readAt).toLocaleDateString(getLocale()) : t('Sem data')}
                           </Text>
                         </View>
                       </View>
 
                       <Text style={[styles.challengeDescription, { color: theme.textSecondary }]}>
-                        Página {item.previousPage} → {item.currentPage}
+                        {t('Página')} {item.previousPage} → {item.currentPage}
                       </Text>
 
                       {!!item.note && (

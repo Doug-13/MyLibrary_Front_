@@ -26,6 +26,7 @@ import { API_BASE_URL } from '../../config/api.js';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { attachAuth } from '../../service/api/authHeaders';
+import { t } from '../../i18n';
 
 function resolveBaseUrl(url) {
   if (Platform.OS === 'android' && typeof url === 'string') {
@@ -80,15 +81,15 @@ export default function Register() {
     const email = userMail.trim();
 
     if (!userName.trim() || !email || !userPass || !userRePass) {
-      Alert.alert('Campos obrigatórios', 'Todos os campos devem ser preenchidos');
+      Alert.alert(t('Campos obrigatórios'), t('Todos os campos devem ser preenchidos'));
       return false;
     }
     if (userPass !== userRePass) {
-      Alert.alert('Atenção', 'A senha e confirmação devem ser iguais');
+      Alert.alert(t('Atenção'), t('A senha e confirmação devem ser iguais'));
       return false;
     }
     if (userPass.length < 6) {
-      Alert.alert('Atenção', 'A senha deve ter pelo menos 6 caracteres');
+      Alert.alert(t('Atenção'), t('A senha deve ter pelo menos 6 caracteres'));
       return false;
     }
     return true;
@@ -152,15 +153,15 @@ export default function Register() {
       }
       didShowSuccessRef.current = true;
 
-      const firstName = name.split(' ')[0] || 'Tudo certo';
+      const firstName = name.split(' ')[0] || t('Tudo certo');
 
       console.log('[REGISTER] Mostrando Alert de sucesso');
       Alert.alert(
-        `Tudo certo, ${firstName}! ✅`,
-        `Conta criada com sucesso.\n\nAgora é só entrar com:\n${email}`,
+        t('Tudo certo, {{firstName}}! ✅', { firstName }),
+        t('Conta criada com sucesso.\n\nAgora é só entrar com:\n{{email}}', { email }),
         [
           {
-            text: 'Ir para o login',
+            text: t('Ir para o login'),
             onPress: () => {
               console.log('[REGISTER] Usuário confirmou - navegando para Login');
               try {
@@ -198,13 +199,13 @@ export default function Register() {
       }
 
       if (error?.code === 'auth/email-already-in-use') {
-        Alert.alert('Atenção', 'Este e-mail já está em uso. Por favor, use outro.');
+        Alert.alert(t('Atenção'), t('Este e-mail já está em uso. Por favor, use outro.'));
       } else if (error?.code === 'auth/invalid-email') {
-        Alert.alert('Atenção', 'E-mail inválido. Verifique e tente novamente.');
+        Alert.alert(t('Atenção'), t('E-mail inválido. Verifique e tente novamente.'));
       } else if (error?.code === 'auth/network-request-failed') {
-        Alert.alert('Rede', 'Falha de rede. Verifique sua conexão e tente novamente.');
+        Alert.alert(t('Rede'), t('Falha de rede. Verifique sua conexão e tente novamente.'));
       } else {
-        Alert.alert('Erro', error?.message || 'Falha ao cadastrar. Tente novamente.');
+        Alert.alert(t('Erro'), error?.message || t('Falha ao cadastrar. Tente novamente.'));
       }
     } finally {
       console.log('[REGISTER] Finalizando', { ms: Date.now() - t0 });
@@ -255,29 +256,29 @@ export default function Register() {
                 style={styles.logo}
                 resizeMode="contain"
                 accessible
-                accessibilityLabel="Logo do aplicativo"
+                accessibilityLabel={t('Logo do aplicativo')}
               />
             </View>
 
-            <Text style={styles.headline}>Crie sua conta</Text>
+            <Text style={styles.headline}>{t('Crie sua conta')}</Text>
             <Text style={styles.subtitle}>
-              Monte sua biblioteca, acompanhe leituras e participe da comunidade.
+              {t('Monte sua biblioteca, acompanhe leituras e participe da comunidade.')}
             </Text>
 
             <View style={styles.badgesRow}>
               <View style={styles.badge}>
                 <Feather name="book-open" size={14} color={COLORS.textPrimary} />
-                <Text style={styles.badgeText}>Biblioteca</Text>
+                <Text style={styles.badgeText}>{t('Biblioteca')}</Text>
               </View>
 
               <View style={styles.badge}>
                 <Feather name="users" size={14} color={COLORS.textPrimary} />
-                <Text style={styles.badgeText}>Comunidade</Text>
+                <Text style={styles.badgeText}>{t('Comunidade')}</Text>
               </View>
 
               <View style={styles.badge}>
                 <Feather name="shield" size={14} color={COLORS.textPrimary} />
-                <Text style={styles.badgeText}>Seguro</Text>
+                <Text style={styles.badgeText}>{t('Seguro')}</Text>
               </View>
             </View>
           </View>
@@ -291,30 +292,30 @@ export default function Register() {
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Cadastrar</Text>
+            <Text style={styles.sectionTitle}>{t('Cadastrar')}</Text>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Nome</Text>
+              <Text style={styles.label}>{t('Nome')}</Text>
               <View style={styles.inputWrapper}>
                 <Feather name="user" size={18} style={styles.inputIcon} />
                 <TextInput
-                  placeholder="Digite seu nome"
+                  placeholder={t('Digite seu nome')}
                   placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userName}
                   onChangeText={setUserName}
                   returnKeyType="next"
-                  accessibilityLabel="Campo de nome completo"
+                  accessibilityLabel={t('Campo de nome completo')}
                 />
               </View>
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>E-mail</Text>
+              <Text style={styles.label}>{t('E-mail')}</Text>
               <View style={styles.inputWrapper}>
                 <Feather name="mail" size={18} style={styles.inputIcon} />
                 <TextInput
-                  placeholder="Digite seu e-mail"
+                  placeholder={t('Digite seu e-mail')}
                   placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userMail}
@@ -323,30 +324,30 @@ export default function Register() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   returnKeyType="next"
-                  accessibilityLabel="Campo de e-mail"
+                  accessibilityLabel={t('Campo de e-mail')}
                 />
               </View>
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Senha</Text>
+              <Text style={styles.label}>{t('Senha')}</Text>
               <View style={styles.inputWrapper}>
                 <Feather name="lock" size={18} style={styles.inputIcon} />
                 <TextInput
                   secureTextEntry={!showPassword}
-                  placeholder="Digite sua senha"
+                  placeholder={t('Digite sua senha')}
                   placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userPass}
                   onChangeText={setUserPass}
                   returnKeyType="next"
-                  accessibilityLabel="Campo de senha"
+                  accessibilityLabel={t('Campo de senha')}
                 />
                 <TouchableOpacity
                   onPress={toggleShowPassword}
                   style={styles.trailingIconBtn}
                   accessibilityRole="button"
-                  accessibilityLabel={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  accessibilityLabel={showPassword ? t('Ocultar senha') : t('Mostrar senha')}
                   activeOpacity={0.8}
                 >
                   <Feather name={showPassword ? 'eye' : 'eye-off'} size={18} color={COLORS.textSoft} />
@@ -355,18 +356,18 @@ export default function Register() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Confirmação de senha</Text>
+              <Text style={styles.label}>{t('Confirmação de senha')}</Text>
               <View style={styles.inputWrapper}>
                 <Feather name="lock" size={18} style={styles.inputIcon} />
                 <TextInput
                   secureTextEntry={!showPassword}
-                  placeholder="Repita sua senha"
+                  placeholder={t('Repita sua senha')}
                   placeholderTextColor={COLORS.textSoft}
                   style={styles.input}
                   value={userRePass}
                   onChangeText={setUserRePass}
                   returnKeyType="done"
-                  accessibilityLabel="Campo de confirmação de senha"
+                  accessibilityLabel={t('Campo de confirmação de senha')}
                 />
               </View>
             </View>
@@ -376,7 +377,7 @@ export default function Register() {
               onPress={newUser}
               disabled={loading}
               accessibilityRole="button"
-              accessibilityLabel="Cadastrar"
+              accessibilityLabel={t('Cadastrar')}
               activeOpacity={0.9}
             >
               {loading ? (
@@ -384,7 +385,7 @@ export default function Register() {
               ) : (
                 <>
                   <Feather name="user-plus" size={18} color={COLORS.textPrimary} style={styles.btnIcon} />
-                  <Text style={styles.primaryBtnText}>Cadastrar</Text>
+                  <Text style={styles.primaryBtnText}>{t('Cadastrar')}</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -393,14 +394,14 @@ export default function Register() {
           <View style={styles.footerCard}>
             <TouchableOpacity onPress={goBackToLogin} style={styles.backButton} activeOpacity={0.85}>
               <Feather name="arrow-left" size={15} color={COLORS.secondary} />
-              <Text style={styles.linkText}>Já tem conta? Entrar</Text>
+              <Text style={styles.linkText}>{t('Já tem conta? Entrar')}</Text>
             </TouchableOpacity>
           </View>
 
           <View style={styles.footerNoteWrap}>
             <Feather name="shield" size={14} color={COLORS.textSecondary} />
             <Text style={styles.footerNote}>
-              Ao continuar, você concorda com os Termos e a Política
+              {t('Ao continuar, você concorda com os Termos e a Política')}
             </Text>
           </View>
         </ScrollView>

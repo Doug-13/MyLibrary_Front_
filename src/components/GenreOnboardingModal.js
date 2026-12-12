@@ -16,6 +16,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
+import { t as tr } from '../i18n';
 
 // Mesmos nomes de gênero usados no cadastro de livros (EditBooks/AddBooks).
 export const ONBOARDING_GENRES = [
@@ -65,7 +66,7 @@ function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, on
     try {
       await onSave?.([...selected], inviteCode.trim());
     } catch (e) {
-      setError(e?.message || 'Não foi possível salvar agora. Tente de novo.');
+      setError(e?.message || tr('Não foi possível salvar agora. Tente de novo.'));
     } finally {
       setSaving(false);
     }
@@ -75,9 +76,9 @@ function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, on
     <Modal transparent visible={visible} animationType="slide" onRequestClose={onSkip}>
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <Text style={styles.title}>Do que você gosta de ler? 📚</Text>
+          <Text style={styles.title}>{tr('Do que você gosta de ler? 📚')}</Text>
           <Text style={styles.subtitle}>
-            Escolha alguns gêneros e montamos indicações para você agora mesmo.
+            {tr('Escolha alguns gêneros e montamos indicações para você agora mesmo.')}
           </Text>
 
           <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={styles.chips}>
@@ -92,7 +93,7 @@ function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, on
                   accessibilityState={{ checked: on }}
                 >
                   <Text style={[styles.chipTxt, on && styles.chipTxtOn]}>
-                    {emoji} {label}
+                    {emoji} {tr(label)}
                   </Text>
                   {on && <Ionicons name="checkmark" size={14} color={onPrimary} style={{ marginLeft: 4 }} />}
                 </Pressable>
@@ -106,14 +107,14 @@ function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, on
                 <TextInput
                   value={inviteCode}
                   onChangeText={(v) => setInviteCode(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8))}
-                  placeholder="Código de convite (opcional)"
+                  placeholder={tr('Código de convite (opcional)')}
                   placeholderTextColor={theme.label}
                   autoCapitalize="characters"
                   style={styles.invite}
                 />
               ) : (
                 <TouchableOpacity onPress={() => setInviteOpen(true)}>
-                  <Text style={styles.inviteLink}>🎁 Tenho um código de convite</Text>
+                  <Text style={styles.inviteLink}>{tr('🎁 Tenho um código de convite')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -130,13 +131,13 @@ function GenreOnboardingModal({ visible, theme, initialSelected = [], onSave, on
               <ActivityIndicator color={onPrimary} />
             ) : (
               <Text style={styles.primaryTxt}>
-                {selected.size ? `Ver minhas indicações (${selected.size})` : 'Escolha pelo menos 1'}
+                {selected.size ? tr('Ver minhas indicações ({{count}})', { count: selected.size }) : tr('Escolha pelo menos 1')}
               </Text>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity onPress={onSkip} style={styles.skip} disabled={saving}>
-            <Text style={styles.skipTxt}>Agora não</Text>
+            <Text style={styles.skipTxt}>{tr('Agora não')}</Text>
           </TouchableOpacity>
         </View>
       </View>

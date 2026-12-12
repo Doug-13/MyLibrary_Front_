@@ -18,6 +18,7 @@ import axios from 'axios';
 import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
+import { t } from '../../../i18n';
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅ hook correto
 
 const CommunityManage = () => {
@@ -92,16 +93,16 @@ const CommunityManage = () => {
   const canDeleteCommunity = Boolean(isOwnerByRole || isOwnerById);
 
   const deleteCommunity = async () => {
-    if (!communityId) { Alert.alert('Erro', 'Comunidade não encontrada.'); return; }
-    if (!userMongoId) { Alert.alert('Erro', 'Usuário não identificado.'); return; }
+    if (!communityId) { Alert.alert(t('Erro'), t('Comunidade não encontrada.')); return; }
+    if (!userMongoId) { Alert.alert(t('Erro'), t('Usuário não identificado.')); return; }
 
     Alert.alert(
-      'Excluir comunidade',
-      `Deseja realmente excluir a comunidade "${communityName || 'Comunidade'}"? Esta ação não poderá ser desfeita.`,
+      t('Excluir comunidade'),
+      t('Deseja realmente excluir a comunidade "{{name}}"? Esta ação não poderá ser desfeita.', { name: communityName || t('Comunidade') }),
       [
-        { text: 'Cancelar', style: 'cancel' },
+        { text: t('Cancelar'), style: 'cancel' },
         {
-          text: 'Excluir',
+          text: t('Excluir'),
           style: 'destructive',
           onPress: async () => {
             try {
@@ -109,11 +110,11 @@ const CommunityManage = () => {
               await axios.delete(`${API_BASE_URL}/communities/${communityId}`, {
                 data: { userId: userMongoId },
               });
-              Alert.alert('Sucesso', 'Comunidade excluída com sucesso.', [
+              Alert.alert(t('Sucesso'), t('Comunidade excluída com sucesso.'), [
                 { text: 'OK', onPress: () => navigation.navigate('CommunitiesHome') },
               ]);
             } catch (error) {
-              Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível excluir a comunidade.');
+              Alert.alert(t('Erro'), error?.response?.data?.message || t('Não foi possível excluir a comunidade.'));
             } finally {
               setDeleting(false);
             }
@@ -127,29 +128,29 @@ const CommunityManage = () => {
     {
       key: 'edit',
       icon: 'edit',
-      title: 'Editar comunidade',
-      description: 'Atualize nome, descrição, regras, tipo e visibilidade.',
+      title: t('Editar comunidade'),
+      description: t('Atualize nome, descrição, regras, tipo e visibilidade.'),
       onPress: () => navigation.navigate('EditCommunity', { communityId }),
     },
     {
       key: 'members',
       icon: 'groups',
-      title: 'Gerenciar membros',
-      description: 'Veja membros, promova moderadores e remova participantes.',
+      title: t('Gerenciar membros'),
+      description: t('Veja membros, promova moderadores e remova participantes.'),
       onPress: () => navigation.navigate('CommunityMembers', { communityId, communityName }),
     },
     {
       key: 'requests',
       icon: 'mail',
-      title: 'Solicitações pendentes',
-      description: 'Aprove ou rejeite pedidos de entrada na comunidade.',
+      title: t('Solicitações pendentes'),
+      description: t('Aprove ou rejeite pedidos de entrada na comunidade.'),
       onPress: () => navigation.navigate('CommunityPendingRequests', { communityId, communityName }),
     },
     {
       key: 'post',
       icon: 'chat',
-      title: 'Criar novo post',
-      description: 'Publique recados, leituras, perguntas e indicações.',
+      title: t('Criar novo post'),
+      description: t('Publique recados, leituras, perguntas e indicações.'),
       onPress: () => navigation.navigate('CreateCommunityPost', { communityId, communityName }),
     },
   ];
@@ -163,11 +164,11 @@ const CommunityManage = () => {
           <TouchableOpacity
             onPress={() => navigation.navigate('CommunitiesHome')}
             style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
-            accessibilityLabel="Voltar"
+            accessibilityLabel={t('Voltar')}
           >
             <Ionicons name="chevron-back" size={22} color={onPrimary} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>Gerenciar</Text>
+          <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Gerenciar')}</Text>
           <View style={styles.iconBtn} />
         </View>
       </View>
@@ -183,11 +184,11 @@ const CommunityManage = () => {
               <Icon name="admin-panel-settings" size={24} color={theme.text} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: theme.text }]}>Painel administrativo</Text>
+              <Text style={[styles.heroTitle, { color: theme.text }]}>{t('Painel administrativo')}</Text>
               <Text style={[styles.heroSubtitle, { color: theme.textSecondary }]}>
-                Organize a comunidade{' '}
+                {t('Organize a comunidade')}{' '}
                 <Text style={{ fontWeight: '800', color: theme.text }}>
-                  {communityName || 'Comunidade'}
+                  {communityName || t('Comunidade')}
                 </Text>{' '}
                 e gerencie membros, posts e solicitações.
               </Text>
@@ -217,9 +218,9 @@ const CommunityManage = () => {
         </View> */}
 
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Ações disponíveis</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Ações disponíveis')}</Text>
           <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            Gerencie as principais funcionalidades da comunidade
+            {t('Gerencie as principais funcionalidades da comunidade')}
           </Text>
         </View>
 
@@ -250,9 +251,9 @@ const CommunityManage = () => {
                 <Ionicons name="trash-outline" size={20} color="#DC3545" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.dangerTitle, { color: theme.text }]}>Zona de perigo</Text>
+                <Text style={[styles.dangerTitle, { color: theme.text }]}>{t('Zona de perigo')}</Text>
                 <Text style={[styles.dangerDescription, { color: theme.textSecondary }]}>
-                  Exclua a comunidade permanentemente. Esta ação não poderá ser desfeita.
+                  {t('Exclua a comunidade permanentemente. Esta ação não poderá ser desfeita.')}
                 </Text>
               </View>
             </View>
@@ -267,7 +268,7 @@ const CommunityManage = () => {
                 : (
                   <>
                     <Ionicons name="trash-outline" size={18} color="#DC3545" />
-                    <Text style={styles.dangerButtonText}>Excluir comunidade</Text>
+                    <Text style={styles.dangerButtonText}>{t('Excluir comunidade')}</Text>
                   </>
                 )}
             </TouchableOpacity>

@@ -38,6 +38,7 @@ import {
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { t, getLocale } from '../../i18n';
 
 const ELEV = 2;
 const REQUEST_TIMEOUT = 15000;
@@ -89,7 +90,7 @@ function VisibilityTag({ visibility }) {
     >
       <Icon name={cfg.icon} size={13} color={cfg.color} />
       <Text style={{ fontSize: 12, fontWeight: '700', color: cfg.color }}>
-        {cfg.label}
+        {t(cfg.label)}
       </Text>
     </View>
   );
@@ -209,7 +210,7 @@ function BadgeDetailsModal({ visible, badgeItem, onClose, theme }) {
               >
                 <IconCommunity name={rarityConfig.icon} size={14} color={rarityConfig.color} />
                 <Text style={{ marginLeft: 6, color: rarityConfig.color, fontWeight: '800', fontSize: 12 }}>
-                  {rarityConfig.label}
+                  {t(rarityConfig.label)}
                 </Text>
               </View>
 
@@ -220,7 +221,7 @@ function BadgeDetailsModal({ visible, badgeItem, onClose, theme }) {
               {!!badgeItem.level && (
                 <View style={{ marginTop: 8, backgroundColor: `${rarityConfig.color}12`, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: rarityConfig.color }}>
-                    Nível {badgeItem.level}
+                    {t('Nível {{level}}', { level: badgeItem.level })}
                   </Text>
                 </View>
               )}
@@ -231,7 +232,7 @@ function BadgeDetailsModal({ visible, badgeItem, onClose, theme }) {
 
               {!!badgeItem.earnedAt && (
                 <Text style={{ color: theme.textSecondary, fontSize: 12, fontWeight: '600' }}>
-                  Conquistado em {new Date(badgeItem.earnedAt).toLocaleDateString('pt-BR')}
+                  {t('Conquistado em {{date}}', { date: new Date(badgeItem.earnedAt).toLocaleDateString(getLocale()) })}
                 </Text>
               )}
             </View>
@@ -290,7 +291,7 @@ function AchievementsTab({ friendId, theme, navigation, mutualFriendsCount }) {
     return (
       <View style={{ paddingHorizontal: 12, paddingBottom: 16 }}>
         <View style={{ paddingVertical: 32, alignItems: 'center' }}>
-          <Text style={{ color: theme.textSecondary }}>Nenhuma conquista encontrada.</Text>
+          <Text style={{ color: theme.textSecondary }}>{t('Nenhuma conquista encontrada.')}</Text>
         </View>
       </View>
     );
@@ -326,13 +327,13 @@ function AchievementsTab({ friendId, theme, navigation, mutualFriendsCount }) {
           <View style={stylesGam.iconWrap}>
             <Icon name="emoji-events" size={17} color={AWARD_COLORS.gold} />
           </View>
-          <Text style={[stylesGam.cardTitle, { color: theme.text }]}>Conquistas</Text>
+          <Text style={[stylesGam.cardTitle, { color: theme.text }]}>{t('Conquistas')}</Text>
           <TouchableOpacity
             onPress={() => navigation.navigate('RankingUserDetail', { userId: friendId })}
             style={[stylesGam.detailsBtn, { borderColor: `${AWARD_COLORS.gold}45` }]}
             activeOpacity={0.8}
           >
-            <Text style={[stylesGam.detailsBtnText, { color: AWARD_COLORS.gold }]}>Ver tudo</Text>
+            <Text style={[stylesGam.detailsBtnText, { color: AWARD_COLORS.gold }]}>{t('Ver tudo')}</Text>
             <Icon name="chevron-right" size={14} color={AWARD_COLORS.gold} />
           </TouchableOpacity>
         </View>
@@ -340,7 +341,7 @@ function AchievementsTab({ friendId, theme, navigation, mutualFriendsCount }) {
         <View style={[stylesGam.pointsBox, { backgroundColor: theme.bg, borderColor: theme.border }]}>
           <View>
             <Text style={[stylesGam.pointsValue, { color: theme.text }]}>{stats.totalPoints}</Text>
-            <Text style={[stylesGam.pointsLabel, { color: theme.textSecondary }]}>pontos totais</Text>
+            <Text style={[stylesGam.pointsLabel, { color: theme.textSecondary }]}>{t('pontos totais')}</Text>
           </View>
           <View style={[stylesGam.pointsCircle, { backgroundColor: theme.bg }]}>
             <Icon name="workspace-premium" size={22} color={AWARD_COLORS.gold} />
@@ -378,7 +379,7 @@ function AchievementsTab({ friendId, theme, navigation, mutualFriendsCount }) {
             <View style={[stylesGam.pointRowIcon, { backgroundColor: `${row.color}18` }]}>
               <Icon name={row.icon} size={18} color={row.color} />
             </View>
-            <Text style={[stylesGam.pointRowLabel, { color: theme.text }]} numberOfLines={1}>{row.label}</Text>
+            <Text style={[stylesGam.pointRowLabel, { color: theme.text }]} numberOfLines={1}>{t(row.label)}</Text>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={[stylesGam.pointRowValue, { color: theme.textSecondary }]}>{row.value}</Text>
               <Text style={[stylesGam.pointRowPts, { color: AWARD_COLORS.gold }]}>{row.points} pts</Text>
@@ -394,7 +395,7 @@ function AchievementsTab({ friendId, theme, navigation, mutualFriendsCount }) {
             <View style={stylesGam.iconWrap}>
               <IconCommunity name="medal" size={17} color={AWARD_COLORS.gold} />
             </View>
-            <Text style={[stylesGam.cardTitle, { color: theme.text }]}>Selos ({safeTotal})</Text>
+            <Text style={[stylesGam.cardTitle, { color: theme.text }]}>{t('Selos ({{count}})', { count: safeTotal })}</Text>
           </View>
 
           <View style={stylesGam.badgeGrid}>
@@ -418,7 +419,7 @@ function AchievementsTab({ friendId, theme, navigation, mutualFriendsCount }) {
                   </Text>
                   <View style={[stylesGam.badgeMiniRarityPill, { backgroundColor: `${config.color}14` }]}>
                     <IconCommunity name={config.icon} size={9} color={config.color} />
-                    <Text style={[stylesGam.badgeMiniRarityText, { color: config.color }]}>{config.label}</Text>
+                    <Text style={[stylesGam.badgeMiniRarityText, { color: config.color }]}>{t(config.label)}</Text>
                   </View>
                 </TouchableOpacity>
               );
@@ -432,7 +433,7 @@ function AchievementsTab({ friendId, theme, navigation, mutualFriendsCount }) {
               activeOpacity={0.8}
             >
               <Text style={[stylesGam.expandBtnText, { color: AWARD_COLORS.gold }]}>
-                {expanded ? 'Ver menos' : `Ver todos (${safeFeatured.length})`}
+                {expanded ? t('Ver menos') : t('Ver todos ({{count}})', { count: safeFeatured.length })}
               </Text>
               <Icon name={expanded ? 'expand-less' : 'expand-more'} size={18} color={AWARD_COLORS.gold} />
             </TouchableOpacity>
@@ -490,8 +491,8 @@ function BooksTab({ sections, canSeeBooks, friendVisibility, resolveCoverUri, ha
         <Icon name="lock" size={40} color={theme.textSecondary} style={{ marginBottom: 12, opacity: 0.5 }} />
         <Text style={{ color: theme.textSecondary, textAlign: 'center', lineHeight: 20 }}>
           {friendVisibility === 'private'
-            ? 'Este perfil é privado. Não é possível visualizar os livros.'
-            : 'Este perfil é visível apenas para amigos mútuos.'}
+            ? t('Este perfil é privado. Não é possível visualizar os livros.')
+            : t('Este perfil é visível apenas para amigos mútuos.')}
         </Text>
       </View>
     );
@@ -501,7 +502,7 @@ function BooksTab({ sections, canSeeBooks, friendVisibility, resolveCoverUri, ha
     return (
       <View style={{ padding: 32, alignItems: 'center' }}>
         <Icon name="library-books" size={40} color={theme.textSecondary} style={{ marginBottom: 12, opacity: 0.4 }} />
-        <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>Nenhum livro público encontrado.</Text>
+        <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>{t('Nenhum livro público encontrado.')}</Text>
       </View>
     );
   }
@@ -512,7 +513,7 @@ function BooksTab({ sections, canSeeBooks, friendVisibility, resolveCoverUri, ha
     return (
       <TouchableOpacity style={styles.card} onPress={() => handleBookPress(item)} activeOpacity={0.9}>
         <Image source={imageSource} style={styles.coverImage} resizeMode="cover" />
-        <Text style={styles.bookTitleGrid} numberOfLines={2}>{item?.title || 'Sem título'}</Text>
+        <Text style={styles.bookTitleGrid} numberOfLines={2}>{item?.title || t('Sem título')}</Text>
         <Text style={styles.bookAuthorGrid} numberOfLines={1}>{item?.author || ''}</Text>
       </TouchableOpacity>
     );
@@ -522,7 +523,7 @@ function BooksTab({ sections, canSeeBooks, friendVisibility, resolveCoverUri, ha
     <View style={{ paddingHorizontal: 12, paddingBottom: 16 }}>
       {sections.map((section) => (
         <View key={section.title} style={styles.sectionContainer}>
-          <Text style={styles.sectionTitle} numberOfLines={1}>{section.title}</Text>
+          <Text style={styles.sectionTitle} numberOfLines={1}>{t(section.title)}</Text>
 
           {isGridView ? (
             <FlatList
@@ -551,7 +552,7 @@ function BooksTab({ sections, canSeeBooks, friendVisibility, resolveCoverUri, ha
                 >
                   <Image source={imageSource} style={styles.bookCover} resizeMode="cover" />
                   <View style={styles.bookDetails}>
-                    <Text style={styles.bookTitleList} numberOfLines={1}>{item?.title || 'Sem título'}</Text>
+                    <Text style={styles.bookTitleList} numberOfLines={1}>{item?.title || t('Sem título')}</Text>
                     <Text style={styles.bookAuthorList} numberOfLines={1}>{item?.author || ''}</Text>
                   </View>
                 </TouchableOpacity>
@@ -593,7 +594,7 @@ function FriendsTab({
       <View style={{ padding: 32, alignItems: 'center' }}>
         <Icon name="groups" size={40} color={theme.textSecondary} style={{ marginBottom: 12, opacity: 0.4 }} />
         <Text style={{ color: theme.textSecondary, textAlign: 'center' }}>
-          Nenhum amigo encontrado para este perfil.
+          {t('Nenhum amigo encontrado para este perfil.')}
         </Text>
       </View>
     );
@@ -608,11 +609,11 @@ function FriendsTab({
         const loadingItem = !!followLoadingMap[itemId];
         const visibility = item?.visibility ?? 'public';
 
-        let buttonLabel = 'Seguir';
+        let buttonLabel = t('Seguir');
         if (status.isFollowing) {
-          buttonLabel = 'Seguindo';
+          buttonLabel = t('Seguindo');
         } else if (!status.isFollowing && status.isFollowedBack) {
-          buttonLabel = 'Seguir de volta';
+          buttonLabel = t('Seguir de volta');
         }
 
         return (
@@ -634,7 +635,7 @@ function FriendsTab({
 
               <View style={styles.friendInfo}>
                 <Text style={styles.friendName} numberOfLines={1}>
-                  {item?.name || 'Amigo'}
+                  {item?.name || t('Amigo')}
                 </Text>
 
                 {/* ✅ Badge de visibilidade no lugar do sobremim */}
@@ -644,7 +645,7 @@ function FriendsTab({
 
             {isSelf ? (
               <View style={styles.youBadge}>
-                <Text style={styles.youBadgeText}>Você</Text>
+                <Text style={styles.youBadgeText}>{t('Você')}</Text>
               </View>
             ) : (
               <TouchableOpacity
@@ -731,8 +732,8 @@ export default function FriendsProfile({ route }) {
   };
 
   const normalizeFriend = useCallback((u = {}) => {
-    const name = pick(u?.name, u?.nome_completo, u?.nome, u?.username) || 'Amigo';
-    const sobremim = pick(u?.sobremim, u?.sobre, u?.descricao) || 'Sem informações.';
+    const name = pick(u?.name, u?.nome_completo, u?.nome, u?.username) || t('Amigo');
+    const sobremim = pick(u?.sobremim, u?.sobre, u?.descricao) || t('Sem informações.');
     const photo = pick(u?.foto_perfil, u?.photoURL, u?.photoUrl, u?.photo_url, u?.avatar, u?.avatarUrl, u?.avatarURL, u?.imagem, u?.imageUrl);
     const visibility = normalizeVisibility(
       u?.visibility ?? u?.visibilidade_biblioteca ?? u?.visibilidadeBiblioteca ?? u?.libraryVisibility,
@@ -886,7 +887,7 @@ export default function FriendsProfile({ route }) {
   }, [userMongoId]);
 
   const fetchFriendData = useCallback(async () => {
-    if (!friendId) { setLoading(false); setError('Amigo não informado.'); return; }
+    if (!friendId) { setLoading(false); setError(t('Amigo não informado.')); return; }
     try {
       setLoading(true);
       setError(null);
@@ -897,7 +898,7 @@ export default function FriendsProfile({ route }) {
       await Promise.allSettled([fetchFollowStatus(), fetchTopBadges(), fetchProfileFriends()]);
       setTimeStamp(new Date());
     } catch {
-      setError('Erro ao carregar informações.');
+      setError(t('Erro ao carregar informações.'));
       setFriendData(null);
       setSections([]);
       setTopBadges([]);
@@ -928,7 +929,7 @@ export default function FriendsProfile({ route }) {
       }
       await fetchFollowStatus();
     } catch {
-      alert(isFollowing ? 'Erro ao deixar de seguir' : 'Erro ao seguir usuário');
+      alert(isFollowing ? t('Erro ao deixar de seguir') : t('Erro ao seguir usuário'));
     }
   }, [isFollowing, userMongoId, friendId, handleAdicionarAmizade, handleDeixarDeSeguir, fetchFollowStatus, setTimeStamp]);
 
@@ -954,7 +955,7 @@ export default function FriendsProfile({ route }) {
       }
       setTimeStamp(new Date());
     } catch {
-      alert(currentStatus.isFollowing ? 'Erro ao deixar de seguir usuário' : 'Erro ao seguir usuário');
+      alert(currentStatus.isFollowing ? t('Erro ao deixar de seguir usuário') : t('Erro ao seguir usuário'));
     } finally {
       setFriendsFollowLoadingMap((prev) => ({ ...prev, [targetFriendId]: false }));
     }
@@ -1011,7 +1012,7 @@ export default function FriendsProfile({ route }) {
     return (
       <View style={styles.loadingContainer}>
         <LottieView source={require('../../../assets/animation3.json')} autoPlay loop style={{ width: 200, height: 200 }} />
-        <Text style={styles.loadingText}>Carregando estatísticas, aguarde...</Text>
+        <Text style={styles.loadingText}>{t('Carregando estatísticas, aguarde...')}</Text>
       </View>
     );
   }
@@ -1028,7 +1029,7 @@ export default function FriendsProfile({ route }) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={{ color: theme.textSecondary }}>Carregando dados do usuário...</Text>
+        <Text style={{ color: theme.textSecondary }}>{t('Carregando dados do usuário...')}</Text>
       </View>
     );
   }
@@ -1052,7 +1053,7 @@ export default function FriendsProfile({ route }) {
           <Icon name="arrow-back" size={26} color={theme.newText} />
         </TouchableOpacity>
 
-        <Text style={styles.heroTitle} numberOfLines={1}>Perfil do Amigo</Text>
+        <Text style={styles.heroTitle} numberOfLines={1}>{t('Perfil do Amigo')}</Text>
 
         {activeTab === 'books' ? (
           <TouchableOpacity onPress={() => setShowSearch((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -1078,16 +1079,16 @@ export default function FriendsProfile({ route }) {
             source={friendData?.foto_perfil ? { uri: friendData.foto_perfil } : require('../../../assets/perfilLendo.png')}
             style={styles.profileImageLarge}
           />
-          <Text style={styles.userName} numberOfLines={1}>{friendData?.name || 'Amigo'}</Text>
+          <Text style={styles.userName} numberOfLines={1}>{friendData?.name || t('Amigo')}</Text>
           <AvatarBadgePills badges={topBadges} />
-          <Text style={styles.userBio} numberOfLines={3}>{friendData?.sobremim || 'Sem informações.'}</Text>
+          <Text style={styles.userBio} numberOfLines={3}>{friendData?.sobremim || t('Sem informações.')}</Text>
           <TouchableOpacity
             style={[styles.followButton, isFollowing && styles.unfollowButton]}
             onPress={toggleFollow}
             activeOpacity={0.9}
           >
             <Text style={styles.followButtonText}>
-              {isFollowing ? 'Seguindo' : !isFollowing && !isFollowedBack ? 'Seguir' : 'Seguir de volta'}
+              {isFollowing ? t('Seguindo') : !isFollowing && !isFollowedBack ? t('Seguir') : t('Seguir de volta')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1114,7 +1115,7 @@ export default function FriendsProfile({ route }) {
                   activeTab === tab.key && { fontWeight: '900' },
                 ]}
               >
-                {tab.label}
+                {t(tab.label)}
               </Text>
             </TouchableOpacity>
           ))}
@@ -1126,7 +1127,7 @@ export default function FriendsProfile({ route }) {
             <Icon name="search" size={18} color={theme.textSecondary} />
             <TextInput
               style={styles.searchInput}
-              placeholder="Buscar por título ou autor..."
+              placeholder={t('Buscar por título ou autor...')}
               placeholderTextColor={theme.label}
               value={searchText}
               onChangeText={setSearchText}

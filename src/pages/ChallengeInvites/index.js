@@ -18,6 +18,7 @@ import axios from 'axios';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { t } from '../../i18n';
 import { useDarkMode } from '../../hooks/useDarkMode.js'; // ✅
 
 const ChallengeInvites = () => {
@@ -44,7 +45,7 @@ const ChallengeInvites = () => {
       setInvites(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
       console.error('Erro ao buscar convites:', error?.response?.data || error.message);
-      Alert.alert('Erro', 'Não foi possível carregar os convites.');
+      Alert.alert(t('Erro'), t('Não foi possível carregar os convites.'));
     } finally {
       setIsLoading(false);
     }
@@ -61,11 +62,11 @@ const ChallengeInvites = () => {
     try {
       setActionLoadingId(challengeId);
       await axios.post(`${API_BASE_URL}/challenges/${challengeId}/accept`, { userId: userMongoId });
-      Alert.alert('Sucesso', 'Convite aceito com sucesso!');
+      Alert.alert(t('Sucesso'), t('Convite aceito com sucesso!'));
       fetchInvites();
     } catch (error) {
       console.error('Erro ao aceitar convite:', error?.response?.data || error.message);
-      Alert.alert('Erro', 'Não foi possível aceitar o convite.');
+      Alert.alert(t('Erro'), t('Não foi possível aceitar o convite.'));
     } finally {
       setActionLoadingId(null);
     }
@@ -75,11 +76,11 @@ const ChallengeInvites = () => {
     try {
       setActionLoadingId(challengeId);
       await axios.post(`${API_BASE_URL}/challenges/${challengeId}/decline`, { userId: userMongoId });
-      Alert.alert('Sucesso', 'Convite recusado.');
+      Alert.alert(t('Sucesso'), t('Convite recusado.'));
       fetchInvites();
     } catch (error) {
       console.error('Erro ao recusar convite:', error?.response?.data || error.message);
-      Alert.alert('Erro', 'Não foi possível recusar o convite.');
+      Alert.alert(t('Erro'), t('Não foi possível recusar o convite.'));
     } finally {
       setActionLoadingId(null);
     }
@@ -97,12 +98,12 @@ const ChallengeInvites = () => {
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           style={styles.iconBtn}
-          accessibilityLabel="Voltar"
+          accessibilityLabel={t('Voltar')}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Icon name="chevron-back" size={22} color={onPrimary} />
         </TouchableOpacity>
-        <Text style={styles.topBarTitle}>Convites</Text>
+        <Text style={styles.topBarTitle}>{t('Convites')}</Text>
         <View style={styles.iconBtnPlaceholder} />
       </View>
 
@@ -118,9 +119,9 @@ const ChallengeInvites = () => {
             <Icon name="mail-open-outline" size={22} color={theme.text} />
           </View>
           <View style={styles.heroTextWrap}>
-            <Text style={styles.heroTitle}>Seus convites de desafio</Text>
+            <Text style={styles.heroTitle}>{t('Seus convites de desafio')}</Text>
             <Text style={styles.heroSubtitle}>
-              Aceite para participar com amigos ou recuse quando não quiser entrar.
+              {t('Aceite para participar com amigos ou recuse quando não quiser entrar.')}
             </Text>
           </View>
         </View>
@@ -130,9 +131,9 @@ const ChallengeInvites = () => {
         ) : invites.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Icon name="mail-open-outline" size={48} color={theme.label} />
-            <Text style={styles.emptyTitle}>Nenhum convite pendente</Text>
+            <Text style={styles.emptyTitle}>{t('Nenhum convite pendente')}</Text>
             <Text style={styles.emptyText}>
-              Quando alguém te convidar, o convite aparecerá aqui.
+              {t('Quando alguém te convidar, o convite aparecerá aqui.')}
             </Text>
           </View>
         ) : (
@@ -147,11 +148,11 @@ const ChallengeInvites = () => {
                 <View style={styles.cardTitleBlock}>
                   <Text style={styles.cardTitle}>{item.title}</Text>
                   <Text style={styles.cardSubtitle}>
-                    {item.type === 'group_reading' ? 'Leitura em grupo' : 'Livros por mês'}
+                    {item.type === 'group_reading' ? t('Leitura em grupo') : t('Livros por mês')}
                   </Text>
                 </View>
                 <View style={styles.inviteBadge}>
-                  <Text style={styles.inviteBadgeText}>Pendente</Text>
+                  <Text style={styles.inviteBadgeText}>{t('Pendente')}</Text>
                 </View>
               </View>
 
@@ -173,7 +174,7 @@ const ChallengeInvites = () => {
                   ) : (
                     <>
                       <Icon name="checkmark" size={16} color="#FFFFFF" />
-                      <Text style={styles.actionText}>Aceitar</Text>
+                      <Text style={styles.actionText}>{t('Aceitar')}</Text>
                     </>
                   )}
                 </TouchableOpacity>
@@ -189,7 +190,7 @@ const ChallengeInvites = () => {
                   ) : (
                     <>
                       <Icon name="close" size={16} color="#FFFFFF" />
-                      <Text style={styles.actionText}>Recusar</Text>
+                      <Text style={styles.actionText}>{t('Recusar')}</Text>
                     </>
                   )}
                 </TouchableOpacity>

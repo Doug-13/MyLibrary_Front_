@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { ThemeContext } from '../../context/ThemeContext.js';
 import { AuthContext } from '../../context/AuthContext.js';
 import { API_BASE_URL } from '../config/api.js';
+import { t } from '../i18n';
 
 // Cores (mantidas do seu padrão)
 const BTN_BLUE = '#4E8CFF'; // Seguir
@@ -143,7 +144,7 @@ export default function FollowButton({
             style={{ marginRight: 6 }}
           />
           <Text style={[styles.label, { fontSize: dims.font }]}>
-            {value ? 'Seguindo' : 'Seguir'}
+            {value ? t('Seguindo') : t('Seguir')}
           </Text>
         </View>
       )}

@@ -15,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useDarkMode } from '../../hooks/useDarkMode.js';
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t } from '../../i18n';
 
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -180,7 +181,7 @@ const GenreBar = ({ item, max, rank, isDark }) => {
       <Text style={[gb.rank, { color: isDark ? '#555' : '#CBD5E0' }]}>#{rank}</Text>
       <View style={gb.main}>
         <View style={gb.top}>
-          <Text style={[gb.name, { color: isDark ? '#FFF' : '#1A202C' }]} numberOfLines={1}>{item.name}</Text>
+          <Text style={[gb.name, { color: isDark ? '#FFF' : '#1A202C' }]} numberOfLines={1}>{t(item.name)}</Text>
           <View style={[gb.badge, { backgroundColor: item.color + '22' }]}>
             <Text style={[gb.badgeText, { color: item.color }]}>{item.count}</Text>
           </View>
@@ -338,7 +339,7 @@ const Statiscs = () => {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: bg }}>
           <LottieView source={require('../../../assets/animation2.json')} autoPlay loop style={{ width: 180, height: 180 }} />
           <Text style={{ marginTop: 10, fontSize: 14, fontWeight: '600', color: sub, textAlign: 'center' }}>
-            Carregando estatísticas...
+            {t('Carregando estatísticas...')}
           </Text>
         </View>
       </SafeAreaView>
@@ -358,12 +359,12 @@ const Statiscs = () => {
         >
           {/* ── HEADER ──────────────────────────────────────────────────────── */}
           <View style={[styles.header, { backgroundColor: theme.primary || '#F3D00F', borderBottomColor: headerBorder, paddingHorizontal: sidePad }]}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel="Voltar">
+            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel={t('Voltar')}>
               <Icon name="arrow-back" size={22} color="#2D3436" />
             </TouchableOpacity>
             <View style={{ flex: 1, alignItems: 'center' }}>
-              <Text style={[styles.headerTitle, { fontSize: isSmall ? 17 : 20 }]}>Estatísticas</Text>
-              <Text style={styles.headerSub}>Acervo · Progresso · Gêneros</Text>
+              <Text style={[styles.headerTitle, { fontSize: isSmall ? 17 : 20 }]}>{t('Estatísticas')}</Text>
+              <Text style={styles.headerSub}>{t('Acervo · Progresso · Gêneros')}</Text>
             </View>
             <View style={styles.iconBtn} />
           </View>
@@ -379,16 +380,16 @@ const Statiscs = () => {
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
               <StatHero
                 value={bookStats.totalBooks}
-                label="Total de livros"
-                sub="no acervo"
+                label={t('Total de livros')}
+                sub={t('no acervo')}
                 color="#F3D00F"
                 icon="menu-book"
                 isDark={isDark}
               />
               <StatHero
                 value={bookStats.loanedBooks}
-                label="Emprestados"
-                sub="ativos agora"
+                label={t('Emprestados')}
+                sub={t('ativos agora')}
                 color="#4E8CFF"
                 icon="swap-horiz"
                 isDark={isDark}
@@ -397,12 +398,12 @@ const Statiscs = () => {
             </View>
 
             {/* ── PROGRESSO GERAL — ring + barra segmentada ──────────────────── */}
-            <SectionCard title="Progresso de leitura" icon="auto-stories" accent="#28A745" isDark={isDark}>
+            <SectionCard title={t('Progresso de leitura')} icon="auto-stories" accent="#28A745" isDark={isDark}>
               {/* 3 legend chips */}
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-                <LegendChip color={STATUS_COLORS.read}     label="Lidos"        value={bookStats.readBooks}       percent={statusPerc.read}     isDark={isDark} />
-                <LegendChip color={STATUS_COLORS.progress} label="Progresso"    value={bookStats.inProgressBooks} percent={statusPerc.progress} isDark={isDark} />
-                <LegendChip color={STATUS_COLORS.unread}   label="Não lidos"    value={bookStats.unreadBooks}     percent={statusPerc.unread}   isDark={isDark} />
+                <LegendChip color={STATUS_COLORS.read}     label={t('Lidos')}        value={bookStats.readBooks}       percent={statusPerc.read}     isDark={isDark} />
+                <LegendChip color={STATUS_COLORS.progress} label={t('Progresso')}    value={bookStats.inProgressBooks} percent={statusPerc.progress} isDark={isDark} />
+                <LegendChip color={STATUS_COLORS.unread}   label={t('Não lidos')}    value={bookStats.unreadBooks}     percent={statusPerc.unread}   isDark={isDark} />
               </View>
 
               {/* Barra segmentada */}
@@ -419,9 +420,9 @@ const Statiscs = () => {
               {/* Legenda abaixo da barra */}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
                 {[
-                  { color: STATUS_COLORS.read,     label: 'Lidos',       pct: statusPerc.read },
-                  { color: STATUS_COLORS.progress, label: 'Progresso',   pct: statusPerc.progress },
-                  { color: STATUS_COLORS.unread,   label: 'Não lidos',   pct: statusPerc.unread },
+                  { color: STATUS_COLORS.read,     label: t('Lidos'),       pct: statusPerc.read },
+                  { color: STATUS_COLORS.progress, label: t('Progresso'),   pct: statusPerc.progress },
+                  { color: STATUS_COLORS.unread,   label: t('Não lidos'),   pct: statusPerc.unread },
                 ].map(it => (
                   <View key={it.label} style={{ alignItems: 'center', gap: 3 }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: it.color }} />
@@ -448,7 +449,7 @@ const Statiscs = () => {
 
             {/* ── GÊNEROS ──────────────────────────────────────────────────── */}
             <SectionCard
-              title="Gêneros"
+              title={t('Gêneros')}
               icon="local-offer"
               accent="#9C27B0"
               isDark={isDark}
@@ -460,7 +461,7 @@ const Statiscs = () => {
                     hitSlop={8}
                   >
                     <Text style={{ fontSize: 11, fontWeight: '800', color: '#9C27B0' }}>
-                      {showAllGenres ? 'Menos' : `+${genresSorted.length - GENRE_TOP} mais`}
+                      {showAllGenres ? t('Menos') : t('+{{count}} mais', { count: genresSorted.length - GENRE_TOP })}
                     </Text>
                   </TouchableOpacity>
                 ) : null
@@ -468,7 +469,7 @@ const Statiscs = () => {
             >
               {genresView.length === 0 ? (
                 <Text style={{ fontSize: 13, color: sub, textAlign: 'center', paddingVertical: 8 }}>
-                  Nenhum gênero registrado.
+                  {t('Nenhum gênero registrado.')}
                 </Text>
               ) : (
                 genresView.map((g, i) => (
@@ -487,11 +488,11 @@ const Statiscs = () => {
                 <Icon name="swap-horiz" size={26} color="#4E8CFF" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.loanCtaTitle, { color: text }]}>Ver empréstimos detalhados</Text>
+                <Text style={[styles.loanCtaTitle, { color: text }]}>{t('Ver empréstimos detalhados')}</Text>
                 <Text style={[styles.loanCtaSub, { color: sub }]}>
                   {bookStats.loanedBooks > 0
-                    ? `${bookStats.loanedBooks} empréstimo${bookStats.loanedBooks > 1 ? 's' : ''} ativo${bookStats.loanedBooks > 1 ? 's' : ''}`
-                    : 'Nenhum ativo no momento'}
+                    ? (bookStats.loanedBooks > 1 ? t('{{count}} empréstimos ativos', { count: bookStats.loanedBooks }) : t('1 empréstimo ativo'))
+                    : t('Nenhum ativo no momento')}
                 </Text>
               </View>
               <View style={[styles.loanCtaArrow, { backgroundColor: '#4E8CFF18' }]}>

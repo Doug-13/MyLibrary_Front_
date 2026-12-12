@@ -30,6 +30,7 @@ import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
 import { APP_NAME, APP_VERSION, APP_LINK, APP_LOGO, SHARE_CONFIG } from '../../../config/appConfig.js';
+import { t as tr, getLocale } from '../../../i18n';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const normalizeId = value => {
@@ -68,11 +69,11 @@ const formatRelative = value => {
     const diffMin = Math.floor(diffMs / 60000);
     const diffH = Math.floor(diffMs / 3600000);
     const diffD = Math.floor(diffMs / 86400000);
-    if (diffMin < 1) return 'agora';
+    if (diffMin < 1) return tr('agora');
     if (diffMin < 60) return `${diffMin}min`;
     if (diffH < 24) return `${diffH}h`;
     if (diffD < 7) return `${diffD}d`;
-    return d.toLocaleDateString('pt-BR');
+    return d.toLocaleDateString(getLocale());
   } catch { return ''; }
 };
 
@@ -225,7 +226,7 @@ const POST_TYPE_META = {
   progress: { label: 'Progresso', icon: 'trending-up-outline', color: '#0F6E56', bg: '#E1F5EE', bgDark: '#04342C' },
 };
 
-const getDurationLabel = v => ({ '1d': '1 dia', '3d': '3 dias', '7d': '1 semana', none: 'Sem prazo' }[v] || v || '');
+const getDurationLabel = v => tr({ '1d': '1 dia', '3d': '3 dias', '7d': '1 semana', none: 'Sem prazo' }[v] || v || '');
 
 // const TABS = [
 //   { key: 'posts', label: 'Posts', icon: 'chatbubble-outline' },
@@ -350,7 +351,7 @@ const CommunityDetail = () => {
   const formatPollEndsAt = useCallback(value => {
     if (!value) return '';
     try {
-      return new Date(value).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      return new Date(value).toLocaleString(getLocale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     } catch { return ''; }
   }, []);
 
@@ -428,7 +429,7 @@ const CommunityDetail = () => {
       // limpa membros ao entrar em outra comunidade
       setMembers([]);
     } catch {
-      Alert.alert('Erro', 'Não foi possível carregar a comunidade.');
+      Alert.alert(tr('Erro'), tr('Não foi possível carregar a comunidade.'));
       navigation.navigate('CommunitiesHome');
     } finally {
       setLoading(false);
@@ -503,14 +504,14 @@ const CommunityDetail = () => {
 
   const tabs = useMemo(() => {
     return [
-      { key: 'posts', label: 'Posts', icon: 'chatbubble-outline' },
-      { key: 'members', label: 'Membros', icon: 'people-outline' },
-      { key: 'rules', label: 'Regras', icon: 'document-text-outline' },
-      { key: 'about', label: 'Sobre', icon: 'information-circle-outline' },
+      { key: 'posts', label: tr('Posts'), icon: 'chatbubble-outline' },
+      { key: 'members', label: tr('Membros'), icon: 'people-outline' },
+      { key: 'rules', label: tr('Regras'), icon: 'document-text-outline' },
+      { key: 'about', label: tr('Sobre'), icon: 'information-circle-outline' },
       ...(isManager
         ? [{
           key: 'requests',
-          label: 'Solicitações',
+          label: tr('Solicitações'),
           icon: 'mail-outline',
           badge: pendingCount,
         }]
@@ -536,8 +537,8 @@ const CommunityDetail = () => {
     return String(authorId) === String(userMongoId) || isManager;
   }, [isManager, userMongoId]);
 
-  const getTypeLabel = type => ({ open: 'Aberta', closed: 'Fechada', private: 'Privada' }[type] || type);
-  const getVisibilityLabel = visibility => ({ public: 'Pública', hidden: 'Oculta' }[visibility] || visibility);
+  const getTypeLabel = type => ({ open: tr('Aberta'), closed: tr('Fechada'), private: tr('Privada') }[type] || type);
+  const getVisibilityLabel = visibility => ({ public: tr('Pública'), hidden: tr('Oculta') }[visibility] || visibility);
 
   const handleToggleLike = useCallback(async postId => {
     if (!userMongoId || likePending[postId]) return;
@@ -563,7 +564,7 @@ const CommunityDetail = () => {
     const postId = String(post?._id || '');
     const normalizedOptionId = String(optionId || '').trim().toLowerCase();
     if (!postId || !normalizedOptionId || !userMongoId || pollPendingByPostId[postId]) return;
-    if (isPollClosed(post)) { Alert.alert('Enquete encerrada', 'Esta enquete já foi encerrada.'); return; }
+    if (isPollClosed(post)) { Alert.alert(tr('Enquete encerrada'), tr('Esta enquete já foi encerrada.')); return; }
     try {
       setPollPendingByPostId(prev => ({ ...prev, [postId]: true }));
       const res = await axios.post(
@@ -584,7 +585,7 @@ const CommunityDetail = () => {
         return { ...item, pollOptions: currentOptions, userVote: normalizedOptionId };
       }));
     } catch (error) {
-      Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível registrar o voto.');
+      Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível registrar o voto.'));
     } finally {
       setPollPendingByPostId(prev => ({ ...prev, [postId]: false }));
     }
@@ -608,7 +609,7 @@ const CommunityDetail = () => {
       setPollVoters(Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : []);
     } catch (error) {
       setPollVoters([]);
-      Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível carregar os votantes.');
+      Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível carregar os votantes.'));
     } finally {
       setPollVotersLoading(false);
     }
@@ -661,7 +662,7 @@ const CommunityDetail = () => {
       setPosts(prev => prev.map(p => String(p._id) === String(commentsModalPostId) ? { ...p, commentsCount: (p.commentsCount || 0) + 1 } : p));
       setCommentText('');
       setReplyTo(null);
-    } catch { Alert.alert('Erro', 'Não foi possível enviar o comentário.'); } finally { setCommentSending(false); }
+    } catch { Alert.alert(tr('Erro'), tr('Não foi possível enviar o comentário.')); } finally { setCommentSending(false); }
   }, [commentText, userMongoId, commentSending, commentsModalPostId, communityId, replyTo]);
 
   const handleOpenEditComment = useCallback(comment => {
@@ -676,7 +677,7 @@ const CommunityDetail = () => {
   const handleSaveEditedComment = useCallback(async () => {
     const commentId = editingComment?._id;
     const content = String(editingCommentText || '').trim();
-    if (!commentId || !commentsModalPostId || !content) { Alert.alert('Atenção', 'Digite o conteúdo.'); return; }
+    if (!commentId || !commentsModalPostId || !content) { Alert.alert(tr('Atenção'), tr('Digite o conteúdo.')); return; }
     try {
       setEditCommentSaving(true);
       const res = await axios.patch(
@@ -687,16 +688,16 @@ const CommunityDetail = () => {
       setComments(prev => updateCommentInTree(prev, normalizeCommentNode(res?.data, editingComment?.parentId || null)));
       handleCloseEditComment();
     } catch (error) {
-      Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível editar o comentário.');
+      Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível editar o comentário.'));
     } finally { setEditCommentSaving(false); }
   }, [commentsModalPostId, communityId, editingComment, editingCommentText, handleCloseEditComment, userMongoId, userToken]);
 
   const handleDeleteComment = useCallback(async commentId => {
     const currentComment = findCommentInTree(comments, commentId);
-    Alert.alert('Excluir comentário', 'Deseja remover este comentário?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(tr('Excluir comentário'), tr('Deseja remover este comentário?'), [
+      { text: tr('Cancelar'), style: 'cancel' },
       {
-        text: 'Excluir', style: 'destructive', onPress: async () => {
+        text: tr('Excluir'), style: 'destructive', onPress: async () => {
           try {
             await axios.delete(
               `${API_BASE_URL}/communities/${communityId}/posts/${commentsModalPostId}/comments/${commentId}`,
@@ -706,7 +707,7 @@ const CommunityDetail = () => {
             if (!currentComment?.parentId) {
               setPosts(prev => prev.map(p => String(p._id) === String(commentsModalPostId) ? { ...p, commentsCount: Math.max(0, (p.commentsCount || 0) - 1) } : p));
             }
-          } catch (error) { Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível remover.'); }
+          } catch (error) { Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível remover.')); }
         }
       },
     ]);
@@ -724,25 +725,25 @@ const CommunityDetail = () => {
   const handleSaveEditedPost = useCallback(async () => {
     const postId = editingPost?._id;
     const content = String(editingPostText || '').trim();
-    if (!postId || !content) { Alert.alert('Atenção', 'Digite o conteúdo do post.'); return; }
+    if (!postId || !content) { Alert.alert(tr('Atenção'), tr('Digite o conteúdo do post.')); return; }
     try {
       setEditPostSaving(true);
       const res = await axios.patch(`${API_BASE_URL}/communities/${communityId}/posts/${postId}`, { content, userId: userMongoId }, { headers: userToken ? { Authorization: `Bearer ${userToken}` } : undefined });
       if (res?.data) setPosts(prev => prev.map(p => String(p._id) === String(postId) ? { ...p, ...res.data } : p));
       handleCloseEditPost();
-    } catch (error) { Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível editar o post.'); } finally { setEditPostSaving(false); }
+    } catch (error) { Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível editar o post.')); } finally { setEditPostSaving(false); }
   }, [communityId, editingPost, editingPostText, handleCloseEditPost, userMongoId, userToken]);
 
   const handleDeletePost = useCallback(postId => {
-    Alert.alert('Excluir post', 'Deseja remover este post?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(tr('Excluir post'), tr('Deseja remover este post?'), [
+      { text: tr('Cancelar'), style: 'cancel' },
       {
-        text: 'Excluir', style: 'destructive', onPress: async () => {
+        text: tr('Excluir'), style: 'destructive', onPress: async () => {
           try {
             setPostDeleting(prev => ({ ...prev, [postId]: true }));
             await axios.delete(`${API_BASE_URL}/communities/${communityId}/posts/${postId}`, { data: { userId: userMongoId }, headers: userToken ? { Authorization: `Bearer ${userToken}` } : undefined });
             setPosts(prev => prev.filter(p => String(p._id) !== String(postId)));
-          } catch (error) { Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível remover.'); } finally { setPostDeleting(prev => ({ ...prev, [postId]: false })); }
+          } catch (error) { Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível remover.')); } finally { setPostDeleting(prev => ({ ...prev, [postId]: false })); }
         }
       },
     ]);
@@ -765,7 +766,7 @@ const CommunityDetail = () => {
       rules: splitLineValues(communityForm.rulesText),
       userId: userMongoId,
     };
-    if (!payload.name) { Alert.alert('Atenção', 'Informe o nome da comunidade.'); return; }
+    if (!payload.name) { Alert.alert(tr('Atenção'), tr('Informe o nome da comunidade.')); return; }
     try {
       setCommunitySaving(true);
       const res = await axios.patch(`${API_BASE_URL}/communities/${communityId}`, payload, { headers: userToken ? { Authorization: `Bearer ${userToken}` } : undefined });
@@ -774,22 +775,22 @@ const CommunityDetail = () => {
         setCommunity(prev => ({ ...(prev || {}), ...updatedCommunity, membership: prev?.membership || updatedCommunity?.membership || null }));
       } else { await load(); }
       setEditCommunityVisible(false);
-      Alert.alert('Sucesso', 'Comunidade atualizada com sucesso.');
-    } catch (error) { Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível atualizar a comunidade.'); } finally { setCommunitySaving(false); }
+      Alert.alert(tr('Sucesso'), tr('Comunidade atualizada com sucesso.'));
+    } catch (error) { Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível atualizar a comunidade.')); } finally { setCommunitySaving(false); }
   }, [communityForm, communityId, load, userMongoId, userToken]);
 
   const handleDeleteCommunity = useCallback(() => {
     setOverflowMenuVisible(false);
-    Alert.alert('Excluir comunidade', 'Deseja realmente excluir esta comunidade? Esta ação não poderá ser desfeita.', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(tr('Excluir comunidade'), tr('Deseja realmente excluir esta comunidade? Esta ação não poderá ser desfeita.'), [
+      { text: tr('Cancelar'), style: 'cancel' },
       {
-        text: 'Excluir', style: 'destructive', onPress: async () => {
+        text: tr('Excluir'), style: 'destructive', onPress: async () => {
           try {
             setCommunityDeleting(true);
             await axios.delete(`${API_BASE_URL}/communities/${communityId}`, { data: { userId: userMongoId }, headers: userToken ? { Authorization: `Bearer ${userToken}` } : undefined });
-            Alert.alert('Sucesso', 'Comunidade excluída com sucesso.');
+            Alert.alert(tr('Sucesso'), tr('Comunidade excluída com sucesso.'));
             navigation.navigate('CommunitiesHome');
-          } catch (error) { Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível excluir.'); } finally { setCommunityDeleting(false); }
+          } catch (error) { Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível excluir.')); } finally { setCommunityDeleting(false); }
         }
       },
     ]);
@@ -806,7 +807,7 @@ const CommunityDetail = () => {
           if (!inviteQuery.trim()) return true;
           const q = inviteQuery.trim().toLowerCase();
           return (u.nome_completo || '').toLowerCase().includes(q) || (u.username || '').toLowerCase().includes(q);
-        }).map(u => ({ _id: String(u._id), id: String(u._id), nome_completo: u.nome_completo || u.username || 'Usuário', username: u.username || '', email: u.email || '', foto_perfil: u.foto_perfil || null })));
+        }).map(u => ({ _id: String(u._id), id: String(u._id), nome_completo: u.nome_completo || u.username || tr('Usuário'), username: u.username || '', email: u.email || '', foto_perfil: u.foto_perfil || null })));
       } catch { setInviteUsers([]); } finally { setInviteLoading(false); }
     };
     const t = setTimeout(run, 300);
@@ -823,42 +824,42 @@ const CommunityDetail = () => {
   };
 
   const openInviteModal = () => {
-    if (!userMongoId) { Alert.alert('Erro', 'Usuário não identificado.'); return; }
+    if (!userMongoId) { Alert.alert(tr('Erro'), tr('Usuário não identificado.')); return; }
     setInviteQuery(''); setInviteUsers([]); setSelectedInviteUsers([]);
     setInviteModalVisible(true);
   };
   const closeInviteModal = () => { setInviteModalVisible(false); setInviteQuery(''); setInviteUsers([]); setSelectedInviteUsers([]); };
 
   const handleSendInvites = async () => {
-    if (!userMongoId || !selectedInviteUsers.length) { Alert.alert('Atenção', 'Selecione ao menos um usuário.'); return; }
+    if (!userMongoId || !selectedInviteUsers.length) { Alert.alert(tr('Atenção'), tr('Selecione ao menos um usuário.')); return; }
     try {
       setInviteSending(true);
       const ids = selectedInviteUsers.map(u => normalizeId(u?._id || u?.id || u?.userId)).filter(Boolean);
       await Promise.all(ids.map(targetUserId => axios.post(`${API_BASE_URL}/communities/${communityId}/invite`, { userId: userMongoId, targetUserId }, { headers: { Authorization: `Bearer ${userToken}` } })));
-      Alert.alert('Sucesso', `Convite${ids.length > 1 ? 's' : ''} enviado${ids.length > 1 ? 's' : ''} com sucesso.`);
+      Alert.alert(tr('Sucesso'), (ids.length > 1 ? tr('Convites enviados com sucesso.') : tr('Convite enviado com sucesso.')));
       closeInviteModal();
-    } catch { Alert.alert('Erro', 'Não foi possível enviar os convites.'); } finally { setInviteSending(false); }
+    } catch { Alert.alert(tr('Erro'), tr('Não foi possível enviar os convites.')); } finally { setInviteSending(false); }
   };
 
   const handleJoin = async () => {
     try {
       await axios.post(`${API_BASE_URL}/communities/${communityId}/join`, { answers: [], userId: userMongoId }, { headers: { Authorization: `Bearer ${userToken}` } });
-      Alert.alert('Sucesso', community?.type === 'open' ? 'Você entrou na comunidade.' : 'Solicitação enviada com sucesso.');
+      Alert.alert(tr('Sucesso'), community?.type === 'open' ? tr('Você entrou na comunidade.') : tr('Solicitação enviada com sucesso.'));
       load();
-    } catch (error) { Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível entrar na comunidade.'); }
+    } catch (error) { Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível entrar na comunidade.')); }
   };
 
   const handleLeave = async () => {
     setOverflowMenuVisible(false);
-    Alert.alert('Sair da comunidade', 'Deseja realmente sair desta comunidade?', [
-      { text: 'Cancelar', style: 'cancel' },
+    Alert.alert(tr('Sair da comunidade'), tr('Deseja realmente sair desta comunidade?'), [
+      { text: tr('Cancelar'), style: 'cancel' },
       {
-        text: 'Sair', style: 'destructive', onPress: async () => {
+        text: tr('Sair'), style: 'destructive', onPress: async () => {
           try {
             await axios.post(`${API_BASE_URL}/communities/${communityId}/leave`, { userId: userMongoId }, { headers: { Authorization: `Bearer ${userToken}` } });
-            Alert.alert('Sucesso', 'Você saiu da comunidade.');
+            Alert.alert(tr('Sucesso'), tr('Você saiu da comunidade.'));
             navigation.navigate('CommunitiesHome');
-          } catch (error) { Alert.alert('Erro', error?.response?.data?.message || 'Não foi possível sair.'); }
+          } catch (error) { Alert.alert(tr('Erro'), error?.response?.data?.message || tr('Não foi possível sair.')); }
         }
       },
     ]);
@@ -868,24 +869,24 @@ const CommunityDetail = () => {
 
   const handleShareCommunity = async () => {
     try {
-      if (!inviteCardRef.current?.capture) throw new Error('Card não encontrado.');
+      if (!inviteCardRef.current?.capture) throw new Error(tr('Card não encontrado.'));
       const rawUri = await inviteCardRef.current.capture();
       await RNShare.open({
-        title: `Convite para ${community?.name} - ${APP_NAME}`,
-        message: `📚 Você foi convidado para participar de "${community?.name}" no ${APP_NAME}!\n\n${community?.description ? `${community.description}\n\n` : ''}Baixe o app:\n${APP_LINK}`,
+        title: tr('Convite para {{name}} - {{app}}', { name: community?.name, app: APP_NAME }),
+        message: tr('📚 Você foi convidado para participar de "{{name}}" no {{app}}!', { name: community?.name, app: APP_NAME }) + `\n\n${community?.description ? `${community.description}\n\n` : ''}${tr('Baixe o app:')}\n${APP_LINK}`,
         url: normalizeFileUrl(rawUri),
         type: 'image/png',
         failOnCancel: false,
         ...(Platform.OS === 'android' ? { useInternalStorage: true } : {}),
       });
     } catch (error) {
-      if (!String(error?.message || '').toLowerCase().includes('cancel')) Alert.alert('Erro', 'Não foi possível compartilhar.');
+      if (!String(error?.message || '').toLowerCase().includes('cancel')) Alert.alert(tr('Erro'), tr('Não foi possível compartilhar.'));
     }
   };
 
   const renderComment = (comment, depth = 0) => {
     const author = comment?.authorId || {};
-    const authorName = extractDisplayName(author) || 'Usuário';
+    const authorName = extractDisplayName(author) || tr('Usuário');
     const authorPhoto = extractPhotoUrl(author);
     const marginLeft = depth > 0 ? Math.min(depth * 18, 54) : 0;
     const canManage = canManageComment(comment);
@@ -907,11 +908,11 @@ const CommunityDetail = () => {
             <Text style={[styles.commentContent, { color: theme.text }]}>{comment.content}</Text>
             <View style={styles.commentActionsRow}>
               <Pressable onPress={() => { setReplyTo({ id: comment._id, authorName }); commentInputRef.current?.focus(); }} style={styles.commentReplyBtn}>
-                <Text style={[styles.commentReplyBtnText, { color: theme.primary }]}>Responder</Text>
+                <Text style={[styles.commentReplyBtnText, { color: theme.primary }]}>{tr('Responder')}</Text>
               </Pressable>
               {canManage && (
                 <Pressable onPress={() => handleOpenEditComment(comment)} style={styles.commentReplyBtn}>
-                  <Text style={[styles.commentReplyBtnText, { color: theme.secondary || '#4E8CFF' }]}>Editar</Text>
+                  <Text style={[styles.commentReplyBtnText, { color: theme.secondary || '#4E8CFF' }]}>{tr('Editar')}</Text>
                 </Pressable>
               )}
             </View>
@@ -944,7 +945,7 @@ const CommunityDetail = () => {
       <View style={[styles.postTypeBlock, { backgroundColor: bookBg, borderColor: bookBorder }]}>
         <View style={styles.postTypeLabelRow}>
           <Ionicons name="book-outline" size={13} color="#185FA5" />
-          <Text style={[styles.postTypeLabel, { color: '#185FA5' }]}>Livro indicado</Text>
+          <Text style={[styles.postTypeLabel, { color: '#185FA5' }]}>{tr('Livro indicado')}</Text>
         </View>
         <View style={styles.bookBlockRow}>
           {cover ? <Image source={{ uri: cover }} style={styles.bookBlockCover} /> : (
@@ -976,7 +977,7 @@ const CommunityDetail = () => {
       <View style={[styles.postTypeBlock, { backgroundColor: pollBg, borderColor: pollBorder }]}>
         <View style={styles.postTypeLabelRow}>
           <Ionicons name="bar-chart-outline" size={13} color="#854F0B" />
-          <Text style={[styles.postTypeLabel, { color: '#854F0B' }]}>Enquete</Text>
+          <Text style={[styles.postTypeLabel, { color: '#854F0B' }]}>{tr('Enquete')}</Text>
           {!!duration && (
             <View style={[styles.pollDurationBadge, { backgroundColor: '#854F0B20', borderColor: '#854F0B40' }]}>
               <Text style={[styles.pollDurationText, { color: '#854F0B' }]}>{getDurationLabel(duration)}</Text>
@@ -1007,7 +1008,7 @@ const CommunityDetail = () => {
                     {pending ? <ActivityIndicator size={16} color={theme.primary} /> : selected ? <Ionicons name="checkmark-circle" size={20} color={theme.primary} /> : null}
                   </TouchableOpacity>
                   <TouchableOpacity onPress={() => openPollVoters(post, opt)} activeOpacity={0.75} style={styles.pollVotersButton}>
-                    <Text style={[styles.pollOptionVotesLink, { color: theme.secondary || '#4E8CFF' }]}>Ver quem votou nesta opção</Text>
+                    <Text style={[styles.pollOptionVotesLink, { color: theme.secondary || '#4E8CFF' }]}>{tr('Ver quem votou nesta opção')}</Text>
                   </TouchableOpacity>
                 </View>
               );
@@ -1015,12 +1016,12 @@ const CommunityDetail = () => {
           </View>
         )}
         <View style={styles.pollFooterRow}>
-          <Text style={[styles.pollFooterText, { color: theme.textSecondary }]}>{totalVotes} voto{totalVotes === 1 ? '' : 's'}</Text>
+          <Text style={[styles.pollFooterText, { color: theme.textSecondary }]}>{totalVotes === 1 ? tr('1 voto') : tr('{{count}} votos', { count: totalVotes })}</Text>
           <Text style={[styles.pollFooterText, { color: closed ? '#DC3545' : theme.textSecondary }]}>
-            {closed ? 'Encerrada' : userVote ? `Seu voto: ${userVote.toUpperCase()}` : isMember ? 'Toque para votar' : 'Entre para votar'}
+            {closed ? tr('Encerrada') : userVote ? tr('Seu voto: {{vote}}', { vote: userVote.toUpperCase() }) : isMember ? tr('Toque para votar') : tr('Entre para votar')}
           </Text>
         </View>
-        {!!post?.pollEndsAt && <Text style={[styles.pollEndsText, { color: theme.textSecondary }]}>Encerra em {formatPollEndsAt(post.pollEndsAt)}</Text>}
+        {!!post?.pollEndsAt && <Text style={[styles.pollEndsText, { color: theme.textSecondary }]}>{tr('Encerra em {{date}}', { date: formatPollEndsAt(post.pollEndsAt) })}</Text>}
       </View>
     );
   };
@@ -1039,7 +1040,7 @@ const CommunityDetail = () => {
       <View style={[styles.postTypeBlock, { backgroundColor: progressBg, borderColor: progressBorder }]}>
         <View style={styles.postTypeLabelRow}>
           <Ionicons name="trending-up-outline" size={13} color="#0F6E56" />
-          <Text style={[styles.postTypeLabel, { color: '#0F6E56' }]}>Progresso de leitura</Text>
+          <Text style={[styles.postTypeLabel, { color: '#0F6E56' }]}>{tr('Progresso de leitura')}</Text>
         </View>
         {!!book && (
           <View style={styles.progressBookRow}>
@@ -1058,7 +1059,7 @@ const CommunityDetail = () => {
           <View style={styles.progressBarSection}>
             <View style={styles.progressBarTopRow}>
               <Text style={[styles.progressPageLabel, { color: theme.text }]}>
-                {'Página '}
+                {tr('Página') + ' '}
                 <Text style={{ fontWeight: '800', color: '#0F6E56' }}>{currentPage}</Text>
                 {totalPages ? <Text style={{ fontWeight: '400', color: theme.textSecondary }}>{` / ${totalPages}`}</Text> : null}
               </Text>
@@ -1080,14 +1081,14 @@ const CommunityDetail = () => {
     return (
       <View style={[styles.postTypeBadge, { backgroundColor: `${meta.color}18`, borderColor: `${meta.color}40` }]}>
         <Ionicons name={meta.icon} size={11} color={meta.color} />
-        <Text style={[styles.postTypeText, { color: meta.color }]}>{meta.label}</Text>
+        <Text style={[styles.postTypeText, { color: meta.color }]}>{tr(meta.label)}</Text>
       </View>
     );
   };
 
   const renderPost = post => {
     const authorObj = post?.authorId || {};
-    const author = extractDisplayName(authorObj) || 'Usuário';
+    const author = extractDisplayName(authorObj) || tr('Usuário');
     const authorPhoto = extractPhotoUrl(authorObj);
     const postId = post._id;
     const ls = likeState[postId] || { liked: false, count: post.likesCount ?? 0 };
@@ -1177,10 +1178,10 @@ const CommunityDetail = () => {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 14, fontWeight: '800', color: theme.text, marginBottom: 2 }}>
-                  Criar novo post
+                  {tr('Criar novo post')}
                 </Text>
                 <Text style={{ fontSize: 12, color: theme.textSecondary }}>
-                  Compartilhe progresso, resenha ou enquete
+                  {tr('Compartilhe progresso, resenha ou enquete')}
                 </Text>
               </View>
               <Icon name="chevron-right" size={18} color={theme.textSecondary} />
@@ -1191,11 +1192,11 @@ const CommunityDetail = () => {
           {posts.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
               <Ionicons name="chatbox-ellipses-outline" size={38} color={theme.textSecondary} />
-              <Text style={[styles.emptyTitle, { color: theme.text }]}>Nenhum post ainda</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>{tr('Nenhum post ainda')}</Text>
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
                 {isMember
-                  ? 'Seja o primeiro a compartilhar algo.'
-                  : 'Entre na comunidade para acompanhar os posts.'}
+                  ? tr('Seja o primeiro a compartilhar algo.')
+                  : tr('Entre na comunidade para acompanhar os posts.')}
               </Text>
             </View>
           ) : (
@@ -1211,7 +1212,7 @@ const CommunityDetail = () => {
           <View style={[styles.tabCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.tabEmpty}>
               <ActivityIndicator size="small" color={theme.primary} />
-              <Text style={[styles.tabEmptyText, { color: theme.textSecondary }]}>Carregando membros...</Text>
+              <Text style={[styles.tabEmptyText, { color: theme.textSecondary }]}>{tr('Carregando membros...')}</Text>
             </View>
           </View>
         );
@@ -1222,7 +1223,7 @@ const CommunityDetail = () => {
           <View style={[styles.tabCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.tabEmpty}>
               <Ionicons name="people-outline" size={32} color={theme.textSecondary} />
-              <Text style={[styles.tabEmptyText, { color: theme.textSecondary }]}>Nenhum membro encontrado.</Text>
+              <Text style={[styles.tabEmptyText, { color: theme.textSecondary }]}>{tr('Nenhum membro encontrado.')}</Text>
             </View>
           </View>
         );
@@ -1232,13 +1233,13 @@ const CommunityDetail = () => {
         <View style={[styles.tabCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {members.map((item, index) => {
             const user = item?.userId || item?.user || item || {};
-            const name = extractDisplayName(user) || 'Usuário';
+            const name = extractDisplayName(user) || tr('Usuário');
             const username = user?.username || user?.userName || '';
             const photo = extractPhotoUrl(user);
             const role = String(item?.role || '').toLowerCase();
             const memberId = normalizeId(user) || String(index);
             const isOwnerRow = String(normalizeId(user)) === String(ownerId);
-            const roleLabel = isOwnerRow ? 'Criador' : role === 'moderator' ? 'Moderador' : null;
+            const roleLabel = isOwnerRow ? tr('Criador') : role === 'moderator' ? tr('Moderador') : null;
             const roleColor = isOwnerRow ? theme.primary : '#4E8CFF';
 
             return (
@@ -1315,7 +1316,7 @@ const CommunityDetail = () => {
             <View style={styles.tabEmpty}>
               <Ionicons name="document-text-outline" size={32} color={theme.textSecondary} />
               <Text style={[styles.tabEmptyText, { color: theme.textSecondary }]}>
-                Nenhuma regra cadastrada.
+                {tr('Nenhuma regra cadastrada.')}
               </Text>
             </View>
           )}
@@ -1327,10 +1328,10 @@ const CommunityDetail = () => {
       return (
         <View style={[styles.tabCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {[
-            { icon: 'information-circle-outline', label: 'Descrição', value: community?.description || 'Sem descrição.' },
-            { icon: 'lock-closed-outline', label: 'Tipo', value: getTypeLabel(community?.type) },
-            { icon: 'eye-outline', label: 'Visibilidade', value: getVisibilityLabel(community?.visibility) },
-            { icon: 'pricetag-outline', label: 'Categoria', value: community?.category || 'Não definida' },
+            { icon: 'information-circle-outline', label: tr('Descrição'), value: community?.description || tr('Sem descrição.') },
+            { icon: 'lock-closed-outline', label: tr('Tipo'), value: getTypeLabel(community?.type) },
+            { icon: 'eye-outline', label: tr('Visibilidade'), value: getVisibilityLabel(community?.visibility) },
+            { icon: 'pricetag-outline', label: tr('Categoria'), value: community?.category || tr('Não definida') },
           ].map((item, i, arr) => (
             <View
               key={item.label}
@@ -1344,7 +1345,7 @@ const CommunityDetail = () => {
             >
               <Ionicons name={item.icon} size={18} color={theme.primary} style={{ marginRight: 12 }} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.aboutLabel, { color: theme.textSecondary }]}>{item.label}</Text>
+                <Text style={[styles.aboutLabel, { color: theme.textSecondary }]}>{tr(item.label)}</Text>
                 <Text style={[styles.aboutValue, { color: theme.text }]}>{item.value}</Text>
               </View>
             </View>
@@ -1376,7 +1377,7 @@ const CommunityDetail = () => {
             <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn}>
               <Ionicons name="chevron-back" size={22} color={onPrimary} />
             </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: onPrimary }]}>Comunidade</Text>
+            <Text style={[styles.headerTitle, { color: onPrimary }]}>{tr('Comunidade')}</Text>
             <View style={styles.iconBtn} />
           </View>
         </View>
@@ -1402,11 +1403,11 @@ const CommunityDetail = () => {
                 <Text style={styles.shareInviteAppTag}>{SHARE_CONFIG.INVITE_CARD_TAG}</Text>
               </View>
             </View>
-            <View style={styles.shareInviteBadge}><Text style={styles.shareInviteBadgeText}>Convite para comunidade</Text></View>
+            <View style={styles.shareInviteBadge}><Text style={styles.shareInviteBadgeText}>{tr('Convite para comunidade')}</Text></View>
             <Text style={styles.shareInviteTitle}>{community.name}</Text>
             {!!community.description && <Text style={styles.shareInviteDescription}>{community.description}</Text>}
             <View style={styles.shareInviteLinkBox}>
-              <Text style={styles.shareInviteLinkLabel}>Baixe o app e participe</Text>
+              <Text style={styles.shareInviteLinkLabel}>{tr('Baixe o app e participe')}</Text>
               <Text style={styles.shareInviteLink}>{APP_LINK}</Text>
             </View>
             <View style={styles.shareInviteFooter}>
@@ -1421,7 +1422,7 @@ const CommunityDetail = () => {
           <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn}>
             <Ionicons name="chevron-back" size={22} color={onPrimary} />
           </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>Comunidade</Text>
+          <Text style={[styles.headerTitle, { color: onPrimary }]}>{tr('Comunidade')}</Text>
           <TouchableOpacity onPress={() => setOverflowMenuVisible(true)} style={styles.iconBtn}>
             <Icon name="more-vert" size={22} color={onPrimary} />
           </TouchableOpacity>
@@ -1457,9 +1458,9 @@ const CommunityDetail = () => {
           </View>
           <View style={[styles.statsRow, { borderTopColor: theme.border }]}>
             {[
-              { value: community.memberCount || 0, label: 'Membros' },
-              { value: posts.length, label: 'Posts' },
-              { value: Object.values(likeState).reduce((s, v) => s + (v.count || 0), 0), label: 'Curtidas' },
+              { value: community.memberCount || 0, label: tr('Membros') },
+              { value: posts.length, label: tr('Posts') },
+              { value: Object.values(likeState).reduce((s, v) => s + (v.count || 0), 0), label: tr('Curtidas') },
             ].map((stat, i, arr) => (
               <View key={stat.label} style={[styles.statItem, i < arr.length - 1 && { borderRightColor: theme.border, borderRightWidth: StyleSheet.hairlineWidth }]}>
                 <Text style={[styles.statNum, { color: theme.text }]}>{stat.value}</Text>
@@ -1470,13 +1471,13 @@ const CommunityDetail = () => {
           <View style={styles.actionRow}>
             {!isMember ? (
               <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: theme.primary }]} activeOpacity={0.9} onPress={handleJoin}>
-                <Text style={[styles.btnPrimaryText, { color: onPrimary }]}>{community.type === 'open' ? 'Entrar na comunidade' : 'Solicitar entrada'}</Text>
+                <Text style={[styles.btnPrimaryText, { color: onPrimary }]}>{community.type === 'open' ? tr('Entrar na comunidade') : tr('Solicitar entrada')}</Text>
               </TouchableOpacity>
             ) : (
               <>
                 <TouchableOpacity style={[styles.btnPrimary, { backgroundColor: theme.primary, flex: 1 }]} activeOpacity={0.8} onPress={openInviteModal}>
                   <Ionicons name="mail-outline" size={16} color={onPrimary} />
-                  <Text style={[styles.btnPrimaryText, { color: onPrimary }]}>Convidar</Text>
+                  <Text style={[styles.btnPrimaryText, { color: onPrimary }]}>{tr('Convidar')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[styles.btnGhost, { borderColor: theme.border, backgroundColor: theme.card }]} activeOpacity={0.8} onPress={handleShareCommunity}>
                   <Ionicons name="share-social-outline" size={18} color={theme.textSecondary} />
@@ -1514,12 +1515,12 @@ const CommunityDetail = () => {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 13, fontWeight: '800', marginBottom: 2, color: isDarkMode ? '#FDE68A' : '#92400E' }}>
-                  Solicitações pendentes
+                  {tr('Solicitações pendentes')}
                 </Text>
                 <Text style={{ fontSize: 11, lineHeight: 16, color: isDarkMode ? '#B89A40' : '#B45309' }}>
                   {pendingCount > 0
-                    ? `${pendingCount} pedido${pendingCount !== 1 ? 's' : ''} aguardando revisão`
-                    : 'Ver pedidos de entrada na comunidade'}
+                    ? (pendingCount !== 1 ? tr('{{count}} pedidos aguardando revisão', { count: pendingCount }) : tr('1 pedido aguardando revisão'))
+                    : tr('Ver pedidos de entrada na comunidade')}
                 </Text>
               </View>
               {pendingCount > 0 && (
@@ -1653,7 +1654,7 @@ const CommunityDetail = () => {
                   <Ionicons name="mail-unread-outline" size={18} color="#4E8CFF" />
                 </View>
                 <Text style={[styles.overflowItemText, { color: modalText }]}>
-                  Ver solicitações
+                  {tr('Ver solicitações')}
                 </Text>
                 {pendingCount > 0 && (
                   <View style={{
@@ -1690,7 +1691,7 @@ const CommunityDetail = () => {
                   <Icon name="edit" size={18} color="#4E8CFF" />
                 </View>
                 <Text style={[styles.overflowItemText, { color: modalText }]}>
-                  Editar comunidade
+                  {tr('Editar comunidade')}
                 </Text>
               </Pressable>
             )}
@@ -1710,7 +1711,7 @@ const CommunityDetail = () => {
                   <Icon name="delete-outline" size={18} color="#DC3545" />
                 </View>
                 <Text style={[styles.overflowItemText, { color: '#DC3545' }]}>
-                  {communityDeleting ? 'Excluindo...' : 'Excluir comunidade'}
+                  {communityDeleting ? tr('Excluindo...') : tr('Excluir comunidade')}
                 </Text>
               </Pressable>
             )}
@@ -1726,7 +1727,7 @@ const CommunityDetail = () => {
                   <Icon name="exit-to-app" size={18} color="#DC3545" />
                 </View>
                 <Text style={[styles.overflowItemText, { color: '#DC3545' }]}>
-                  Sair da comunidade
+                  {tr('Sair da comunidade')}
                 </Text>
               </Pressable>
             )}
@@ -1751,7 +1752,7 @@ const CommunityDetail = () => {
                 <Icon name="close" size={18} color={modalTextSub} />
               </View>
               <Text style={[styles.overflowItemText, { color: modalTextSub }]}>
-                Fechar
+                {tr('Fechar')}
               </Text>
             </Pressable>
           </View>
@@ -1766,8 +1767,8 @@ const CommunityDetail = () => {
               <View style={styles.commentsHandle} />
               <View style={styles.commentsModalHead}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.commentsModalTitle, { color: modalText }]}>Comentários</Text>
-                  <Text style={[styles.commentsModalSubtitle, { color: modalTextSub }]}>{comments.length} {comments.length === 1 ? 'comentário' : 'comentários'}</Text>
+                  <Text style={[styles.commentsModalTitle, { color: modalText }]}>{tr('Comentários')}</Text>
+                  <Text style={[styles.commentsModalSubtitle, { color: modalTextSub }]}>{comments.length === 1 ? tr('1 comentário') : tr('{{count}} comentários', { count: comments.length })}</Text>
                 </View>
                 <Pressable onPress={closeComments} hitSlop={10} style={[styles.modalCloseBtn, { backgroundColor: modalCloseBg }]}>
                   <Icon name="close" size={20} color={modalText} />
@@ -1775,15 +1776,15 @@ const CommunityDetail = () => {
               </View>
               <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.commentsListContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {commentsLoading ? (
-                  <View style={styles.commentsEmpty}><ActivityIndicator size="small" color={theme.primary} /><Text style={[styles.commentsEmptyText, { color: modalTextSub }]}>Carregando...</Text></View>
+                  <View style={styles.commentsEmpty}><ActivityIndicator size="small" color={theme.primary} /><Text style={[styles.commentsEmptyText, { color: modalTextSub }]}>{tr('Carregando...')}</Text></View>
                 ) : comments.length === 0 ? (
-                  <View style={styles.commentsEmpty}><Icon name="chat-bubble-outline" size={32} color={modalTextSub} /><Text style={[styles.commentsEmptyText, { color: modalTextSub }]}>Nenhum comentário ainda.</Text></View>
+                  <View style={styles.commentsEmpty}><Icon name="chat-bubble-outline" size={32} color={modalTextSub} /><Text style={[styles.commentsEmptyText, { color: modalTextSub }]}>{tr('Nenhum comentário ainda.')}</Text></View>
                 ) : comments.map(comment => renderComment(comment, 0))}
               </ScrollView>
               {!!replyTo && (
                 <View style={[styles.replyBanner, { backgroundColor: `${theme.primary}18`, borderColor: `${theme.primary}44` }]}>
                   <Icon name="reply" size={14} color={theme.primary} />
-                  <Text style={[styles.replyBannerText, { color: theme.primary }]} numberOfLines={1}>Respondendo a <Text style={{ fontWeight: '800' }}>{replyTo.authorName}</Text></Text>
+                  <Text style={[styles.replyBannerText, { color: theme.primary }]} numberOfLines={1}>{tr('Respondendo a')} <Text style={{ fontWeight: '800' }}>{replyTo.authorName}</Text></Text>
                   <Pressable onPress={() => setReplyTo(null)} hitSlop={8}><Icon name="close" size={14} color={theme.primary} /></Pressable>
                 </View>
               )}
@@ -1792,7 +1793,7 @@ const CommunityDetail = () => {
                   <TextInput
                     ref={commentInputRef}
                     style={[styles.commentInput, { color: inputTextColor }]}
-                    placeholder={replyTo ? `Responder ${replyTo.authorName}...` : 'Escreva um comentário...'}
+                    placeholder={replyTo ? tr('Responder {{name}}...', { name: replyTo.authorName }) : tr('Escreva um comentário...')}
                     placeholderTextColor={modalTextSub}
                     value={commentText}
                     onChangeText={setCommentText}
@@ -1816,14 +1817,14 @@ const CommunityDetail = () => {
           <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, { backgroundColor: modalBg }]}>
               <View style={styles.modalHead}>
-                <Text style={[styles.modalTitle, { color: modalText }]}>Editar comentário</Text>
+                <Text style={[styles.modalTitle, { color: modalText }]}>{tr('Editar comentário')}</Text>
                 <Pressable onPress={handleCloseEditComment} hitSlop={10} style={[styles.modalCloseBtn, { backgroundColor: modalCloseBg }]}><Icon name="close" size={22} color={modalText} /></Pressable>
               </View>
-              <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 130 }]} placeholder="Digite o comentário..." placeholderTextColor={modalTextSub} multiline value={editingCommentText} onChangeText={setEditingCommentText} maxLength={1000} textAlignVertical="top" keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
+              <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 130 }]} placeholder={tr('Digite o comentário...')} placeholderTextColor={modalTextSub} multiline value={editingCommentText} onChangeText={setEditingCommentText} maxLength={1000} textAlignVertical="top" keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
               <View style={styles.modalActions}>
-                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditComment} disabled={editCommentSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>Cancelar</Text></Pressable>
+                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditComment} disabled={editCommentSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
                 <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSaveEditedComment} disabled={editCommentSaving}>
-                  {editCommentSaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>Salvar</Text></>}
+                  {editCommentSaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Salvar')}</Text></>}
                 </Pressable>
               </View>
             </View>
@@ -1837,14 +1838,14 @@ const CommunityDetail = () => {
           <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, { backgroundColor: modalBg }]}>
               <View style={styles.modalHead}>
-                <Text style={[styles.modalTitle, { color: modalText }]}>Editar post</Text>
+                <Text style={[styles.modalTitle, { color: modalText }]}>{tr('Editar post')}</Text>
                 <Pressable onPress={handleCloseEditPost} hitSlop={10} style={[styles.modalCloseBtn, { backgroundColor: modalCloseBg }]}><Icon name="close" size={22} color={modalText} /></Pressable>
               </View>
-              <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 130 }]} placeholder="Digite o conteúdo do post..." placeholderTextColor={modalTextSub} multiline value={editingPostText} onChangeText={setEditingPostText} maxLength={3000} textAlignVertical="top" keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
+              <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 130 }]} placeholder={tr('Digite o conteúdo do post...')} placeholderTextColor={modalTextSub} multiline value={editingPostText} onChangeText={setEditingPostText} maxLength={3000} textAlignVertical="top" keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
               <View style={styles.modalActions}>
-                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditPost} disabled={editPostSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>Cancelar</Text></Pressable>
+                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditPost} disabled={editPostSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
                 <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSaveEditedPost} disabled={editPostSaving}>
-                  {editPostSaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>Salvar</Text></>}
+                  {editPostSaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Salvar')}</Text></>}
                 </Pressable>
               </View>
             </View>
@@ -1858,21 +1859,21 @@ const CommunityDetail = () => {
           <View style={[styles.modalCard, { backgroundColor: modalBg }]}>
             <View style={styles.modalHead}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: modalText }]}>Quem votou</Text>
-                <Text style={[styles.modalSubtitle, { color: modalTextSub }]}>{pollVotersOption?.text || 'Opção'} • {pollVotersOption?.votes || 0} voto{Number(pollVotersOption?.votes || 0) === 1 ? '' : 's'}</Text>
+                <Text style={[styles.modalTitle, { color: modalText }]}>{tr('Quem votou')}</Text>
+                <Text style={[styles.modalSubtitle, { color: modalTextSub }]}>{pollVotersOption?.text || tr('Opção')} • {Number(pollVotersOption?.votes || 0) === 1 ? tr('1 voto') : tr('{{count}} votos', { count: pollVotersOption?.votes || 0 })}</Text>
               </View>
               <Pressable onPress={closePollVoters} hitSlop={10} style={[styles.modalCloseBtn, { backgroundColor: modalCloseBg }]}><Icon name="close" size={22} color={modalText} /></Pressable>
             </View>
             <ScrollView style={styles.modalList} contentContainerStyle={{ paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
               {pollVotersLoading ? (
-                <View style={styles.modalStateWrap}><ActivityIndicator size="small" color={theme.primary} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>Carregando...</Text></View>
+                <View style={styles.modalStateWrap}><ActivityIndicator size="small" color={theme.primary} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>{tr('Carregando...')}</Text></View>
               ) : pollVoters.length === 0 ? (
-                <View style={styles.modalStateWrap}><Ionicons name="people-outline" size={28} color={modalTextSub} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>Ninguém votou nesta opção ainda.</Text></View>
+                <View style={styles.modalStateWrap}><Ionicons name="people-outline" size={28} color={modalTextSub} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>{tr('Ninguém votou nesta opção ainda.')}</Text></View>
               ) : (
                 pollVoters.map(item => {
                   const user = item?.userId || {};
                   const userId = normalizeId(user) || String(item?._id || Math.random());
-                  const name = extractDisplayName(user) || 'Usuário';
+                  const name = extractDisplayName(user) || tr('Usuário');
                   const username = user?.username || user?.userName || '';
                   const photo = extractPhotoUrl(user);
                   return (
@@ -1901,20 +1902,20 @@ const CommunityDetail = () => {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: modalBg }]}>
             <View style={styles.modalHead}>
-              <Text style={[styles.modalTitle, { color: modalText }]}>Convidar para a comunidade</Text>
+              <Text style={[styles.modalTitle, { color: modalText }]}>{tr('Convidar para a comunidade')}</Text>
               <Pressable onPress={closeInviteModal} hitSlop={10} style={[styles.modalCloseBtn, { backgroundColor: modalCloseBg }]}><Icon name="close" size={22} color={modalText} /></Pressable>
             </View>
-            <Text style={[styles.modalSubtitle, { color: modalTextSub }]}>Selecione usuários para convidar para <Text style={{ fontWeight: '800', color: modalText }}>{community?.name}</Text>.</Text>
+            <Text style={[styles.modalSubtitle, { color: modalTextSub }]}>{tr('Selecione usuários para convidar para')} <Text style={{ fontWeight: '800', color: modalText }}>{community?.name}</Text>.</Text>
             <View style={[styles.modalSearchBox, { backgroundColor: searchBg, borderColor: searchBorder }]}>
               <Icon name="search" size={18} color={modalTextSub} />
-              <TextInput style={[styles.modalSearchInput, { color: inputTextColor }]} placeholder="Buscar por nome ou usuário..." placeholderTextColor={modalTextSub} value={inviteQuery} onChangeText={setInviteQuery} keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
+              <TextInput style={[styles.modalSearchInput, { color: inputTextColor }]} placeholder={tr('Buscar por nome ou usuário...')} placeholderTextColor={modalTextSub} value={inviteQuery} onChangeText={setInviteQuery} keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
               {!!inviteQuery && <Pressable onPress={() => setInviteQuery('')}><Icon name="close" size={16} color={modalTextSub} /></Pressable>}
             </View>
             {selectedInviteUsers.length > 0 && (
               <View style={styles.chipsRow}>
                 {selectedInviteUsers.map(u => {
                   const uid = normalizeId(u?._id || u?.id || u?.userId);
-                  const name = extractDisplayName(u) || 'Usuário';
+                  const name = extractDisplayName(u) || tr('Usuário');
                   const photo = extractPhotoUrl(u) || u?.foto_perfil || null;
                   return (
                     <Pressable key={uid} style={styles.chip} onPress={() => toggleUserSelection(u)}>
@@ -1928,13 +1929,13 @@ const CommunityDetail = () => {
             )}
             <ScrollView style={styles.modalList} contentContainerStyle={{ paddingBottom: 8 }} showsVerticalScrollIndicator={false}>
               {inviteLoading ? (
-                <View style={styles.modalStateWrap}><ActivityIndicator size="small" color={theme.primary} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>Buscando amigos...</Text></View>
+                <View style={styles.modalStateWrap}><ActivityIndicator size="small" color={theme.primary} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>{tr('Buscando amigos...')}</Text></View>
               ) : inviteUsers.length === 0 ? (
-                <View style={styles.modalStateWrap}><Icon name="search-off" size={28} color={modalTextSub} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>{inviteQuery ? 'Nenhum usuário encontrado.' : 'Digite um nome para buscar.'}</Text></View>
+                <View style={styles.modalStateWrap}><Icon name="search-off" size={28} color={modalTextSub} /><Text style={[styles.modalStateText, { color: modalTextSub }]}>{inviteQuery ? tr('Nenhum usuário encontrado.') : tr('Digite um nome para buscar.')}</Text></View>
               ) : (
                 inviteUsers.map(user => {
                   const uid = normalizeId(user?._id || user?.id || user?.userId);
-                  const name = extractDisplayName(user) || 'Usuário';
+                  const name = extractDisplayName(user) || tr('Usuário');
                   const uname = user?.username || user?.userName || '';
                   const photo = extractPhotoUrl(user);
                   const isSel = selectedInviteUsers.some(i => normalizeId(i?._id || i?.id || i?.userId) === uid);
@@ -1954,9 +1955,9 @@ const CommunityDetail = () => {
               )}
             </ScrollView>
             <View style={styles.modalActions}>
-              <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeInviteModal} disabled={inviteSending}><Text style={[styles.modalSecBtnText, { color: modalText }]}>Cancelar</Text></Pressable>
+              <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeInviteModal} disabled={inviteSending}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
               <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSendInvites} disabled={inviteSending}>
-                {inviteSending ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="send" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>Enviar{selectedInviteUsers.length > 0 ? ` (${selectedInviteUsers.length})` : ''}</Text></>}
+                {inviteSending ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="send" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Enviar')}{selectedInviteUsers.length > 0 ? ` (${selectedInviteUsers.length})` : ''}</Text></>}
               </Pressable>
             </View>
           </View>
@@ -1969,27 +1970,27 @@ const CommunityDetail = () => {
           <View style={styles.modalOverlay}>
             <View style={[styles.modalCard, { backgroundColor: modalBg }]}>
               <View style={styles.modalHead}>
-                <Text style={[styles.modalTitle, { color: modalText }]}>Editar comunidade</Text>
+                <Text style={[styles.modalTitle, { color: modalText }]}>{tr('Editar comunidade')}</Text>
                 <Pressable onPress={closeEditCommunityModal} hitSlop={10} style={[styles.modalCloseBtn, { backgroundColor: modalCloseBg }]}><Icon name="close" size={22} color={modalText} /></Pressable>
               </View>
               <ScrollView style={styles.modalList} contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 {[
-                  { field: 'name', label: 'Nome', placeholder: 'Nome da comunidade' },
+                  { field: 'name', label: tr('Nome'), placeholder: 'Nome da comunidade' },
                   { field: 'category', label: 'Categoria', placeholder: 'Categoria' },
                   { field: 'coverImage', label: 'Capa (URL)', placeholder: 'https://...', autoCapitalize: 'none' },
                   { field: 'avatar', label: 'Avatar (URL)', placeholder: 'https://...', autoCapitalize: 'none' },
                   { field: 'tagsText', label: 'Tags', placeholder: 'fantasia, romance, ...' },
                 ].map(({ field, label, placeholder, autoCapitalize }) => (
                   <View key={field}>
-                    <Text style={[styles.communityFieldLabel, { color: modalText }]}>{label}</Text>
-                    <TextInput style={[styles.communityInput, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg }]} placeholder={placeholder} placeholderTextColor={modalTextSub} value={communityForm[field]} onChangeText={value => updateCommunityField(field, value)} autoCapitalize={autoCapitalize} keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
+                    <Text style={[styles.communityFieldLabel, { color: modalText }]}>{tr(label)}</Text>
+                    <TextInput style={[styles.communityInput, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg }]} placeholder={tr(placeholder)} placeholderTextColor={modalTextSub} value={communityForm[field]} onChangeText={value => updateCommunityField(field, value)} autoCapitalize={autoCapitalize} keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
                   </View>
                 ))}
-                <Text style={[styles.communityFieldLabel, { color: modalText }]}>Descrição</Text>
-                <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg }]} placeholder="Descrição" placeholderTextColor={modalTextSub} value={communityForm.description} onChangeText={v => updateCommunityField('description', v)} multiline keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
-                <Text style={[styles.communityFieldLabel, { color: modalText }]}>Tipo</Text>
+                <Text style={[styles.communityFieldLabel, { color: modalText }]}>{tr('Descrição')}</Text>
+                <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg }]} placeholder={tr('Descrição')} placeholderTextColor={modalTextSub} value={communityForm.description} onChangeText={v => updateCommunityField('description', v)} multiline keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
+                <Text style={[styles.communityFieldLabel, { color: modalText }]}>{tr('Tipo')}</Text>
                 <View style={styles.choiceRow}>
-                  {[{ value: 'open', label: 'Aberta' }, { value: 'closed', label: 'Fechada' }, { value: 'private', label: 'Privada' }].map(option => {
+                  {[{ value: 'open', label: tr('Aberta') }, { value: 'closed', label: tr('Fechada') }, { value: 'private', label: tr('Privada') }].map(option => {
                     const active = communityForm.type === option.value;
                     return (
                       <Pressable key={option.value} style={[styles.choiceChip, { backgroundColor: active ? `${theme.primary}25` : searchBg, borderColor: active ? theme.primary : searchBorder }]} onPress={() => updateCommunityField('type', option.value)}>
@@ -1998,9 +1999,9 @@ const CommunityDetail = () => {
                     );
                   })}
                 </View>
-                <Text style={[styles.communityFieldLabel, { color: modalText }]}>Visibilidade</Text>
+                <Text style={[styles.communityFieldLabel, { color: modalText }]}>{tr('Visibilidade')}</Text>
                 <View style={styles.choiceRow}>
-                  {[{ value: 'public', label: 'Pública' }, { value: 'hidden', label: 'Oculta' }].map(option => {
+                  {[{ value: 'public', label: tr('Pública') }, { value: 'hidden', label: tr('Oculta') }].map(option => {
                     const active = communityForm.visibility === option.value;
                     return (
                       <Pressable key={option.value} style={[styles.choiceChip, { backgroundColor: active ? `${theme.primary}25` : searchBg, borderColor: active ? theme.primary : searchBorder }]} onPress={() => updateCommunityField('visibility', option.value)}>
@@ -2009,13 +2010,13 @@ const CommunityDetail = () => {
                     );
                   })}
                 </View>
-                <Text style={[styles.communityFieldLabel, { color: modalText }]}>Regras</Text>
-                <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 120 }]} placeholder="Uma regra por linha" placeholderTextColor={modalTextSub} value={communityForm.rulesText} onChangeText={v => updateCommunityField('rulesText', v)} multiline keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
+                <Text style={[styles.communityFieldLabel, { color: modalText }]}>{tr('Regras')}</Text>
+                <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 120 }]} placeholder={tr('Uma regra por linha')} placeholderTextColor={modalTextSub} value={communityForm.rulesText} onChangeText={v => updateCommunityField('rulesText', v)} multiline keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
               </ScrollView>
               <View style={styles.modalActions}>
-                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeEditCommunityModal} disabled={communitySaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>Cancelar</Text></Pressable>
+                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeEditCommunityModal} disabled={communitySaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
                 <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSaveCommunity} disabled={communitySaving}>
-                  {communitySaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>Salvar</Text></>}
+                  {communitySaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Salvar')}</Text></>}
                 </Pressable>
               </View>
             </View>

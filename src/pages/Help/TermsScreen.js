@@ -3,6 +3,7 @@ import { SafeAreaView, View, Text, StyleSheet, ScrollView, BackHandler } from 'r
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
+import { t } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -38,46 +39,46 @@ export default function TermsScreen() {
       <View style={styles.hero}>
         <View style={styles.heroRow}>
           <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>Termos de Uso</Text>
+          <Text style={styles.heroTitle}>{t('Termos de Uso')}</Text>
           <View style={{ width: 26 }} />
         </View>
-        <Text style={styles.heroSubtitle}>Regras e responsabilidades ao usar o MyLibrary</Text>
+        <Text style={styles.heroSubtitle}>{t('Regras e responsabilidades ao usar o MyLibrary')}</Text>
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
-        <Section title="Aceitação dos termos">
+        <Section title={t('Aceitação dos termos')}>
           <Text style={styles.p}>
-            Ao usar o app, você concorda com estes termos. Se não concordar, não utilize o MyLibrary.
+            {t('Ao usar o app, você concorda com estes termos. Se não concordar, não utilize o MyLibrary.')}
           </Text>
         </Section>
 
-        <Section title="Uso do aplicativo">
-          <Text style={styles.li}>• Não utilize o app para atividades ilegais.</Text>
-          <Text style={styles.li}>• Mantenha seu acesso seguro e não compartilhe credenciais.</Text>
-          <Text style={styles.li}>• Respeite a privacidade e o acervo de outros usuários.</Text>
+        <Section title={t('Uso do aplicativo')}>
+          <Text style={styles.li}>{t('• Não utilize o app para atividades ilegais.')}</Text>
+          <Text style={styles.li}>{t('• Mantenha seu acesso seguro e não compartilhe credenciais.')}</Text>
+          <Text style={styles.li}>{t('• Respeite a privacidade e o acervo de outros usuários.')}</Text>
         </Section>
 
-        <Section title="Conteúdo do usuário">
+        <Section title={t('Conteúdo do usuário')}>
           <Text style={styles.p}>
-            Você é responsável pelo conteúdo que cadastra (ex.: capas, resenhas). Podemos remover conteúdos que violem direitos ou estes termos.
+            {t('Você é responsável pelo conteúdo que cadastra (ex.: capas, resenhas). Podemos remover conteúdos que violem direitos ou estes termos.')}
           </Text>
         </Section>
 
-        <Section title="Limitação de responsabilidade">
+        <Section title={t('Limitação de responsabilidade')}>
           <Text style={styles.p}>
-            O MyLibrary é oferecido “como está”. Empregamos melhores práticas, mas não garantimos disponibilidade contínua.
+            {t('O MyLibrary é oferecido “como está”. Empregamos melhores práticas, mas não garantimos disponibilidade contínua.')}
           </Text>
         </Section>
 
-        <Section title="Modificações">
+        <Section title={t('Modificações')}>
           <Text style={styles.p}>
-            Podemos atualizar estes termos. Alterações relevantes serão comunicadas pelo app.
+            {t('Podemos atualizar estes termos. Alterações relevantes serão comunicadas pelo app.')}
           </Text>
         </Section>
 
-        <Section title="Contato">
+        <Section title={t('Contato')}>
           <Text style={styles.p}>
-            Dúvidas sobre os termos? Escreva para <Text style={{ fontWeight: '700', color: theme.text }}>legal@mylibrary.app</Text>.
+            {t('Dúvidas sobre os termos? Escreva para')} <Text style={{ fontWeight: '700', color: theme.text }}>legal@mylibrary.app</Text>.
           </Text>
         </Section>
 

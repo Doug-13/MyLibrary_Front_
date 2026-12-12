@@ -3,6 +3,7 @@ import { SafeAreaView, View, Text, StyleSheet, ScrollView, BackHandler } from 'r
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
+import { t } from '../../i18n';
 
 const RADIUS = 12;
 const ELEV = 2;
@@ -38,49 +39,46 @@ export default function PrivacyScreen() {
       <View style={styles.hero}>
         <View style={styles.heroRow}>
           <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>Privacidade</Text>
+          <Text style={styles.heroTitle}>{t('Privacidade')}</Text>
           <View style={{ width: 26 }} />
         </View>
-        <Text style={styles.heroSubtitle}>Sua privacidade é prioridade no MyLibrary</Text>
+        <Text style={styles.heroSubtitle}>{t('Sua privacidade é prioridade no MyLibrary')}</Text>
       </View>
 
       <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
-        <Section title="Coleta de dados">
+        <Section title={t('Coleta de dados')}>
           <Text style={styles.p}>
-            Coletamos dados mínimos necessários para funcionamento: perfil, biblioteca e interações sociais.
-            Informações sensíveis (senha, tokens) são armazenadas de forma segura.
+            {t('Coletamos dados mínimos necessários para funcionamento: perfil, biblioteca e interações sociais. Informações sensíveis (senha, tokens) são armazenadas de forma segura.')}
           </Text>
         </Section>
 
-        <Section title="Uso de dados">
+        <Section title={t('Uso de dados')}>
           <Text style={styles.p}>
-            Usamos seus dados para oferecer recursos do app (ex.: sincronização, recomendações, empréstimos) e melhorias de produto.
-            Não vendemos seus dados.
+            {t('Usamos seus dados para oferecer recursos do app (ex.: sincronização, recomendações, empréstimos) e melhorias de produto. Não vendemos seus dados.')}
           </Text>
         </Section>
 
-        <Section title="Compartilhamento">
+        <Section title={t('Compartilhamento')}>
           <Text style={styles.p}>
-            Compartilhamos dados apenas com provedores estritamente necessários (ex.: autenticação, armazenamento),
-            seguindo contratos e boas práticas de segurança.
+            {t('Compartilhamos dados apenas com provedores estritamente necessários (ex.: autenticação, armazenamento), seguindo contratos e boas práticas de segurança.')}
           </Text>
         </Section>
 
-        <Section title="Seus controles">
-          <Text style={styles.li}>• Editar e excluir dados do perfil.</Text>
-          <Text style={styles.li}>• Definir visibilidade da biblioteca (pública, amigos, privada).</Text>
-          <Text style={styles.li}>• Solicitar remoção dos dados por e-mail.</Text>
+        <Section title={t('Seus controles')}>
+          <Text style={styles.li}>{t('• Editar e excluir dados do perfil.')}</Text>
+          <Text style={styles.li}>{t('• Definir visibilidade da biblioteca (pública, amigos, privada).')}</Text>
+          <Text style={styles.li}>{t('• Solicitar remoção dos dados por e-mail.')}</Text>
         </Section>
 
-        <Section title="Segurança">
+        <Section title={t('Segurança')}>
           <Text style={styles.p}>
-            Adotamos criptografia em trânsito e repouso quando disponível, controles de acesso e monitoramento.
+            {t('Adotamos criptografia em trânsito e repouso quando disponível, controles de acesso e monitoramento.')}
           </Text>
         </Section>
 
-        <Section title="Contato">
+        <Section title={t('Contato')}>
           <Text style={styles.p}>
-            Dúvidas sobre privacidade? Escreva para <Text style={{ fontWeight: '700', color: theme.text }}>privacidade@mylibrary.app</Text>.
+            {t('Dúvidas sobre privacidade? Escreva para')} <Text style={{ fontWeight: '700', color: theme.text }}>privacidade@mylibrary.app</Text>.
           </Text>
         </Section>
 

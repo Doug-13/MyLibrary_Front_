@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Image, Modal, Pressable, Text, StyleSheet, ScrollView } from 'react-native';
+import { t } from '../i18n';
 
 const ModalBook = ({ modalVisible, closeModal, selectedBook, onEdit, onDelete, onLoan }) => {
   const [isExpanded, setIsExpanded] = useState(false); // Estado para controlar a exibição da descrição
@@ -30,30 +31,30 @@ const ModalBook = ({ modalVisible, closeModal, selectedBook, onEdit, onDelete, o
               {/* Botão para expandir ou colapsar a descrição */}
               <Pressable onPress={() => setIsExpanded(!isExpanded)}>
                 <Text style={styles.readMore}>
-                  {isExpanded ? 'Ler menos' : 'Ler mais'}
+                  {isExpanded ? t('Ler menos') : t('Ler mais')}
                 </Text>
               </Pressable>
 
               {/* Botões de Ação */}
               <View style={styles.actionButtonsContainer}>
                 <Pressable style={[styles.actionButton, styles.editButton]} onPress={onEdit}>
-                  <Text style={styles.actionButtonText}>Editar</Text>
+                  <Text style={styles.actionButtonText}>{t('Editar')}</Text>
                 </Pressable>
                 <Pressable style={[styles.actionButton, styles.deleteButton]} onPress={onDelete}>
-                  <Text style={styles.actionButtonText}>Deletar</Text>
+                  <Text style={styles.actionButtonText}>{t('Deletar')}</Text>
                 </Pressable>
               </View>
 
               {/* Botão Realizar Empréstimo */}
               <Pressable style={[styles.actionButton, styles.loanButton]} onPress={onLoan}>
-                <Text style={styles.actionButtonText}>Realizar Empréstimo</Text>
+                <Text style={styles.actionButtonText}>{t('Realizar Empréstimo')}</Text>
               </Pressable>
             </ScrollView>
           )}
 
           {/* Botão Fechar */}
           <Pressable style={styles.closeButton} onPress={closeModal}>
-            <Text style={styles.closeButtonText}>Fechar</Text>
+            <Text style={styles.closeButtonText}>{t('Fechar')}</Text>
           </Pressable>
         </View>
       </View>

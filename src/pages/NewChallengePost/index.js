@@ -21,6 +21,7 @@ import axios from 'axios';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { t as tr } from '../../i18n';
 import { useDarkMode } from '../../hooks/useDarkMode.js'; // ✅
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -90,7 +91,7 @@ const NewChallengePost = () => {
   const charLeft     = MAX_CHARS - charCount;
   const isNearLimit  = charLeft <= 100;
 
-  const userName  = nome_completo || username || 'Você';
+  const userName  = nome_completo || username || tr('Você');
   const userPhoto = foto_perfil   || null;
 
   const resetForm = useCallback(() => {
@@ -104,15 +105,15 @@ const NewChallengePost = () => {
   const handleSubmit = async () => {
     Keyboard.dismiss();
 
-    if (!content.trim()) { Alert.alert('Atenção', 'Digite algum conteúdo para publicar.'); return; }
-    if (!challengeId)    { Alert.alert('Erro', 'Desafio não identificado.'); return; }
+    if (!content.trim()) { Alert.alert(tr('Atenção'), tr('Digite algum conteúdo para publicar.')); return; }
+    if (!challengeId)    { Alert.alert(tr('Erro'), tr('Desafio não identificado.')); return; }
 
     let parsedProgress = null;
     if (isProgress) {
-      if (!progressValue.trim()) { Alert.alert('Atenção', 'Informe o valor do progresso.'); return; }
+      if (!progressValue.trim()) { Alert.alert(tr('Atenção'), tr('Informe o valor do progresso.')); return; }
       parsedProgress = Number(progressValue);
       if (!Number.isFinite(parsedProgress) || parsedProgress <= 0) {
-        Alert.alert('Atenção', 'Informe um valor de progresso válido maior que zero.');
+        Alert.alert(tr('Atenção'), tr('Informe um valor de progresso válido maior que zero.'));
         return;
       }
     }
@@ -129,12 +130,12 @@ const NewChallengePost = () => {
       await axios.post(`${API_BASE_URL}/challenges/${challengeId}/posts`, payload);
 
       resetForm();
-      Alert.alert('Publicado!', 'Sua publicação foi criada com sucesso.', [
+      Alert.alert(tr('Publicado!'), tr('Sua publicação foi criada com sucesso.'), [
         { text: 'OK', onPress: () => navigation.navigate('ChallengesHome') },
       ]);
     } catch (error) {
       console.error('[NewChallengePost] ERRO:', error?.response?.data || error?.message);
-      Alert.alert('Erro', 'Não foi possível criar a publicação.');
+      Alert.alert(tr('Erro'), tr('Não foi possível criar a publicação.'));
     } finally {
       setIsLoading(false);
     }
@@ -153,7 +154,7 @@ const NewChallengePost = () => {
         <Pressable onPress={handleBack} hitSlop={10} style={styles.topBarBtn}>
           <Icon name="arrow-back" size={22} color={theme.newText} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Nova publicação</Text>
+        <Text style={styles.topBarTitle}>{tr('Nova publicação')}</Text>
         <View style={{ width: 38 }} />
       </View>
 
@@ -181,7 +182,7 @@ const NewChallengePost = () => {
               >
                 <Icon name={type.icon} size={15} color={isActive ? type.color : theme.textSecondary} />
                 <Text style={[styles.typeChipText, isActive && { color: type.color, fontWeight: '800' }]}>
-                  {type.label}
+                  {tr(type.label)}
                 </Text>
               </Pressable>
             );
@@ -191,7 +192,7 @@ const NewChallengePost = () => {
         {/* Hint */}
         <View style={[styles.typeHintRow, { backgroundColor: selectedType.color + '12' }]}>
           <Icon name={selectedType.icon} size={14} color={selectedType.color} />
-          <Text style={[styles.typeHintText, { color: selectedType.color }]}>{selectedType.hint}</Text>
+          <Text style={[styles.typeHintText, { color: selectedType.color }]}>{tr(selectedType.hint)}</Text>
         </View>
 
         {/* Campo de progresso */}
@@ -199,7 +200,7 @@ const NewChallengePost = () => {
           <View style={styles.progressCard}>
             <View style={styles.progressCardHeader}>
               <Icon name="emoji-events" size={18} color="#22C55E" />
-              <Text style={styles.progressCardTitle}>Páginas lidas</Text>
+              <Text style={styles.progressCardTitle}>{tr('Páginas lidas')}</Text>
             </View>
             <View style={styles.progressInputWrap}>
               <TextInput
@@ -212,10 +213,10 @@ const NewChallengePost = () => {
                 inputMode="numeric"
                 maxLength={6}
               />
-              <Text style={styles.progressUnit}>páginas</Text>
+              <Text style={styles.progressUnit}>{tr('páginas')}</Text>
             </View>
             <Text style={styles.progressHelper}>
-              Este valor será somado ao seu progresso total no desafio e refletirá no ranking.
+              {tr('Este valor será somado ao seu progresso total no desafio e refletirá no ranking.')}
             </Text>
           </View>
         )}
@@ -238,11 +239,11 @@ const NewChallengePost = () => {
               <Text style={styles.bubbleAuthorName}>{userName}</Text>
               <View style={[styles.bubbleTypePill, { backgroundColor: selectedType.color + '20', borderColor: selectedType.color + '40' }]}>
                 <Icon name={selectedType.icon} size={11} color={selectedType.color} />
-                <Text style={[styles.bubbleTypePillText, { color: selectedType.color }]}>{selectedType.label}</Text>
+                <Text style={[styles.bubbleTypePillText, { color: selectedType.color }]}>{tr(selectedType.label)}</Text>
               </View>
             </View>
 
-            <Text style={styles.bubblePrompt}>Compartilhe o que você está achando 💬</Text>
+            <Text style={styles.bubblePrompt}>{tr('Compartilhe o que você está achando 💬')}</Text>
 
             <Pressable
               style={[
@@ -256,7 +257,7 @@ const NewChallengePost = () => {
               <TextInput
                 ref={inputRef}
                 style={styles.bubbleInput}
-                placeholder={selectedType.placeholder}
+                placeholder={tr(selectedType.placeholder)}
                 placeholderTextColor={theme.label}
                 value={content}
                 onChangeText={setContent}
@@ -276,7 +277,7 @@ const NewChallengePost = () => {
         {/* Botões */}
         <View style={styles.submitRow}>
           <Pressable style={styles.cancelBtn} onPress={handleBack} disabled={isLoading}>
-            <Text style={styles.cancelBtnText}>Cancelar</Text>
+            <Text style={styles.cancelBtnText}>{tr('Cancelar')}</Text>
           </Pressable>
           <Pressable
             style={[
@@ -292,7 +293,7 @@ const NewChallengePost = () => {
             ) : (
               <>
                 <Icon name="send" size={16} color="#FFFFFF" />
-                <Text style={styles.submitBtnText}>Publicar</Text>
+                <Text style={styles.submitBtnText}>{tr('Publicar')}</Text>
               </>
             )}
           </Pressable>

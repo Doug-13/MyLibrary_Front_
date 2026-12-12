@@ -21,12 +21,13 @@ import { API_BASE_URL } from '../../config/api.js';
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
+import { t, getLocale } from '../../i18n';
 
 /* ========================= HELPERS ========================= */
 
 const formatDate = (date) => {
   const d = new Date(date);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  return d.toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
 const calculateReturnDate = (loanDate) => {
@@ -68,7 +69,7 @@ const LoanForm = ({ navigation, route }) => {
 
   const handleSubmit = async () => {
     if (!borrowerName.trim()) {
-      Alert.alert('Campo não preenchido', 'Digite o nome do solicitante');
+      Alert.alert(t('Campo não preenchido'), t('Digite o nome do solicitante'));
       return;
     }
 
@@ -88,15 +89,15 @@ const LoanForm = ({ navigation, route }) => {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error('Erro ao registrar empréstimo');
+      if (!res.ok) throw new Error(t('Erro ao registrar empréstimo'));
 
       await res.json();
       setTimeStamp(new Date());
-      Alert.alert('Sucesso', 'Empréstimo registrado com sucesso!');
+      Alert.alert(t('Sucesso'), t('Empréstimo registrado com sucesso!'));
       navigation.goBack();
     } catch (err) {
       console.error(err);
-      Alert.alert('Erro', 'Erro ao registrar o empréstimo');
+      Alert.alert(t('Erro'), t('Erro ao registrar o empréstimo'));
     }
   };
 
@@ -147,7 +148,7 @@ const LoanForm = ({ navigation, route }) => {
             <Icon name="arrow-back" size={24} color={theme.text} />
           </TouchableOpacity>
 
-          <Text style={styles.appbarTitle}>Registrar Empréstimo</Text>
+          <Text style={styles.appbarTitle}>{t('Registrar Empréstimo')}</Text>
 
           <TouchableOpacity onPress={handleSubmit}>
             <Icon name="check" size={22} color={theme.text} />
@@ -171,7 +172,7 @@ const LoanForm = ({ navigation, route }) => {
 
           {/* Livro */}
           <View style={styles.fieldContainer}>
-            <Text style={styles.label}>Livro:</Text>
+            <Text style={styles.label}>{t('Livro:')}</Text>
             <View style={[styles.input, { backgroundColor: theme.card }]}>
               <Text style={styles.inputText}>{bookDetails.name}</Text>
             </View>
@@ -179,12 +180,12 @@ const LoanForm = ({ navigation, route }) => {
 
           {/* 🔥 INPUT SIMPLES (ESTÁVEL) */}
           <View style={styles.fieldContainer}>
-            <Text style={styles.label}>Nome do Solicitante:</Text>
+            <Text style={styles.label}>{t('Nome do Solicitante:')}</Text>
             <TextInput
               style={styles.input}
               value={borrowerName}
               onChangeText={setBorrowerName}
-              placeholder="Digite o nome do solicitante"
+              placeholder={t('Digite o nome do solicitante')}
               placeholderTextColor={theme.label}
               autoCapitalize="words"
               autoCorrect={false}
@@ -194,7 +195,7 @@ const LoanForm = ({ navigation, route }) => {
 
           {/* Datas */}
           <DateField
-            label="Data do Empréstimo"
+            label={t('Data do Empréstimo')}
             date={loanDate}
             onChange={(d) => {
               setLoanDate(d);
@@ -203,13 +204,13 @@ const LoanForm = ({ navigation, route }) => {
           />
 
           <DateField
-            label="Data de Entrega"
+            label={t('Data de Entrega')}
             date={returnDate}
             onChange={setReturnDate}
           />
 
           <TouchableOpacity style={styles.button} onPress={handleSubmit}>
-            <Text style={styles.buttonText}>Registrar Empréstimo</Text>
+            <Text style={styles.buttonText}>{t('Registrar Empréstimo')}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
