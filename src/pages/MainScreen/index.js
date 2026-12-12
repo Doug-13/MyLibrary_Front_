@@ -1493,6 +1493,8 @@ export default function MainScreen() {
                 </Text>
               </View>
             )}
+            {/* Biblioteca vazia não tem prateleira para o anúncio entrar no meio: mostra aqui */}
+            {showAdShelf && !hasBooks && debouncedQuery.length === 0 && <AdShelf styles={styles} />}
           </View>
         }
         extraData={{

@@ -9,3 +9,5 @@ const PROD_API = 'https://mylibrary-back-1.onrender.com';
 const FORCE_PROD_IN_DEV = false;
 
 export const API_BASE_URL = __DEV__ && !FORCE_PROD_IN_DEV ? LOCAL_API : PROD_API;
+
+if (__DEV__) console.log('[API] usando', API_BASE_URL);

@@ -327,7 +327,7 @@ export function AuthProvider({ children }) {
 
   const patchUser = useCallback(async (mongoId, payload) => {
     if (!mongoId) throw new Error('ID do usuário (Mongo) ausente.');
-    const { data } = await axios.patch(`/users/${mongoId}`, payload);
+    const { data } = await axios.patch(`/users/id/${mongoId}`, payload);
     return normalizeUserFromDB(data);
   }, []);
 
