@@ -261,7 +261,7 @@ export default function Login() {
         {/* Divisor */}
         <View style={styles.dividerRow}>
           <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>ou</Text>
+          <Text style={styles.dividerText}>{tr('ou')}</Text>
           <View style={styles.dividerLine} />
         </View>
 
