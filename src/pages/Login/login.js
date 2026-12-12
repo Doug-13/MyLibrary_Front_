@@ -19,20 +19,13 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { AuthContext } from '../../../context/AuthContext.js';
 import Feather from 'react-native-vector-icons/Feather';
 
-import { getApp } from '@react-native-firebase/app';
-import {
-  getAuth,
-  signInWithCredential,
-  GoogleAuthProvider,
-} from '@react-native-firebase/auth';
-import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
-
-const firebaseAuth = getAuth(getApp());
+import { statusCodes } from '@react-native-google-signin/google-signin';
 
 export default function Login() {
   const navigation = useNavigation();
   const route      = useRoute();
-  const { signIn, loading } = useContext(AuthContext);
+  const { signIn, signInWithGoogle, loading } = useContext(AuthContext);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const [userMail,     setUserMail]     = useState('');
   const [userPass,     setUserPass]     = useState('');
@@ -80,21 +73,29 @@ export default function Login() {
   };
 
   async function googleSignIn() {
+    if (googleBusy) return;
+    setErrorMessage('');
+    setGoogleBusy(true);
     try {
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      await GoogleSignin.signIn();
-      const { idToken } = await GoogleSignin.getTokens();
-      if (!idToken) throw new Error('Sem idToken');
-      const credential = GoogleAuthProvider.credential(idToken);
-      await signInWithCredential(firebaseAuth, credential);
-      setErrorMessage('');
+      // O AuthContext (onAuthStateChanged) cuida de criar/buscar o usuário no back e navegar.
+      await signInWithGoogle();
     } catch (error) {
-      if (error.code === statusCodes.SIGN_IN_CANCELLED) return;
-      if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+      const code = String(error?.code ?? '');
+      console.log('[Login] Google sign-in erro:', code, error?.message);
+      if (code === statusCodes.SIGN_IN_CANCELLED) return;
+      if (code === statusCodes.IN_PROGRESS) return;
+      if (code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         setErrorMessage('Atualize o Google Play Services.');
-        return;
+      } else if (code === '10' || /DEVELOPER_ERROR/i.test(error?.message || '')) {
+        // 10 = DEVELOPER_ERROR: SHA-1 do app não cadastrado no Firebase ou webClientId errado.
+        setErrorMessage('Login com Google não configurado para esta versão do app (erro 10).');
+      } else if (code === '7' || code === 'auth/network-request-failed') {
+        setErrorMessage('Sem conexão. Tente novamente.');
+      } else {
+        setErrorMessage(`Falha ao entrar com Google${code ? ` (${code})` : ''}.`);
       }
-      setErrorMessage('Falha ao entrar com Google.');
+    } finally {
+      setGoogleBusy(false);
     }
   }
 
@@ -255,6 +256,34 @@ export default function Login() {
             </>
           )}
         </TouchableOpacity>
+
+        {/* Divisor */}
+        <View style={styles.dividerRow}>
+          <View style={styles.dividerLine} />
+          <Text style={styles.dividerText}>ou</Text>
+          <View style={styles.dividerLine} />
+        </View>
+
+        {/* Botão Google */}
+        <TouchableOpacity
+          style={[styles.btnGoogle, (loading || googleBusy) && styles.btnDisabled]}
+          onPress={googleSignIn}
+          disabled={loading || googleBusy}
+          activeOpacity={0.9}
+          accessibilityRole="button"
+          accessibilityLabel="Entrar com Google"
+        >
+          {googleBusy ? (
+            <ActivityIndicator size="small" color="#2D3436" />
+          ) : (
+            <>
+              <View style={styles.googleBadge}>
+                <Text style={styles.googleBadgeText}>G</Text>
+              </View>
+              <Text style={styles.btnGoogleText}>Entrar com Google</Text>
+            </>
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* ── Rodapé ───────────────────────────────────────────────────── */}
@@ -302,6 +331,28 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
+  // Google
+  dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 16 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: '#EEEEEE' },
+  dividerText: { marginHorizontal: 10, fontSize: 12, fontWeight: '700', color: '#B2BEC3' },
+  btnGoogle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#E0E0E0',
+    backgroundColor: '#FFFFFF',
+  },
+  googleBadge: {
+    width: 22, height: 22, borderRadius: 11,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#F1F3F4', marginRight: 10,
+  },
+  googleBadgeText: { fontWeight: '800', color: '#4285F4', fontSize: 13 },
+  btnGoogleText: { fontSize: 15, fontWeight: '700', color: '#2D3436' },
+
   safe:  { flex: 1, backgroundColor: '#F8F9FA' },
   flex:  { flex: 1 },
   scroll: {
