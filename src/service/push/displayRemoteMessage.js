@@ -71,6 +71,7 @@ export async function displayRemoteMessage(remoteMessage) {
     data: {
       // navegação / contexto interno
       screen: s(data.screen, 'Notifications'),
+      screenId: s(data.screenId, ''),
       notificationId: s(data.notificationId, ''),
       messageType: s(data.messageType, ''),
       recipient_id: s(data.recipient_id, ''),
