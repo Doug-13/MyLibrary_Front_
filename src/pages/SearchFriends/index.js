@@ -35,6 +35,7 @@ import { captureRef } from 'react-native-view-shot';
 
 // componente externo de seguir
 import FollowButton from '../../components/FolowButton.js';
+import { fetchSimilarReaders } from '../../components/SimilarReaders.js';
 
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
@@ -95,22 +96,13 @@ const SearchFriends = ({ navigation }) => {
 
 
   // ===== fetch da lista base (SUGESTÕES) =====
+  // ✅ Leitores com gosto parecido (livros, autores e gêneros em comum);
+  // conta nova recebe leitores ativos em vez de lista vazia
+  const [coldStart, setColdStart] = useState(false);
   const fetchBaseList = useCallback(async () => {
-    const url = `${API_BASE_URL}/users/id/${userMongoId}/suggestions?limit=30`;
-
-    try {
-      const opts = {};
-      const res = await fetch(url, opts);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-      const data = await res.json();
-      const arr = Array.isArray(data) ? data : [];
-
-      return arr.filter((u) => u._id !== userMongoId);
-    } catch (e) {
-      console.warn('fetchBaseList(suggestions) erro', e, url);
-      return [];
-    }
+    const out = await fetchSimilarReaders(userMongoId, 30);
+    setColdStart(!!out?.coldStart);
+    return (out?.items || []).filter((u) => u._id !== userMongoId);
   }, [userMongoId]);
 
 
@@ -199,11 +191,10 @@ const SearchFriends = ({ navigation }) => {
     } finally {
       setLoadingBase(false);
       setRefreshing(false);
-      try {
-        setTimeStamp(new Date());
-      } catch { }
+      // (antes chamava setTimeStamp aqui, o que recarregava a Home inteira,
+      //  inclusive as indicações do Google, toda vez que esta tela abria)
     }
-  }, [fetchBaseList, maybePatchFollowStatus, setTimeStamp]);
+  }, [fetchBaseList, maybePatchFollowStatus]);
 
   useEffect(() => {
     carregarBase();
@@ -290,6 +281,10 @@ const SearchFriends = ({ navigation }) => {
 
   // ===== atualiza follow local =====
   const handleFollowChangeLocal = useCallback((userId, isNowFollowing) => {
+    // atualiza as abas de Amigos/Seguindo
+    try {
+      setTimeStamp(String(Date.now()));
+    } catch { }
     setBaseUsuarios((prev) =>
       prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u))
     );
@@ -298,7 +293,7 @@ const SearchFriends = ({ navigation }) => {
         ? prev.map((u) => (u._id === userId ? { ...u, isFollowing: isNowFollowing } : u))
         : prev
     );
-  }, []);
+  }, [setTimeStamp]);
 
   // ✅ helper: normaliza URI para Android (mesmo padrão do ChallengesHome)
   const normalizeFileUrl = (uri) =>
@@ -364,13 +359,25 @@ const SearchFriends = ({ navigation }) => {
         onPress={() => navigation.navigate('FriendsProfile', { friendId: u._id })}
       >
         <View style={styles.avatarWrap}>
-          <Image source={{ uri: u.foto_perfil || 'https://via.placeholder.com/150' }} style={styles.avatar} />
+          <Image source={u.foto_perfil ? { uri: u.foto_perfil } : require('../../../assets/perfilLendo.png')} style={styles.avatar} />
         </View>
 
         <View style={styles.userInfo}>
           <Text style={styles.userName} numberOfLines={1}>
             {u.nome_completo}
           </Text>
+          {!!u.reason && (
+            <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 2 }} numberOfLines={2}>
+              {u.reason}
+            </Text>
+          )}
+          {Array.isArray(u.covers) && u.covers.length > 0 && (
+            <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
+              {u.covers.map((c, i) => (
+                <Image key={`${u._id}-c${i}`} source={{ uri: c }} style={{ width: 22, height: 33, borderRadius: 3 }} />
+              ))}
+            </View>
+          )}
 
           <View style={styles.actionsRow}>
             <FollowButton
@@ -477,6 +484,11 @@ const SearchFriends = ({ navigation }) => {
       </View>
 
       {!!error && <Text style={styles.errorTxt}>{error}</Text>}
+      {!textoBusca && (
+        <Text style={{ color: onPrimary, marginTop: 8, fontWeight: '700' }}>
+          {coldStart ? '✨ Leitores ativos no MyLibrary' : '📚 Leitores com o seu gosto de leitura'}
+        </Text>
+      )}
     </View>
   );
 

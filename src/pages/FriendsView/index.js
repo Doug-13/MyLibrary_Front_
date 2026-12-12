@@ -27,6 +27,7 @@ import { API_BASE_URL } from '../../config/api.js';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import FollowButton from '../../components/FolowButton.js';
+import { FriendsDiscovery } from '../../components/SimilarReaders.js';
 
 // ✅ Para levantar o FAB acima do Bottom Tab
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
@@ -136,9 +137,20 @@ const FriendsView = () => {
   // Rotas dinâmicas
   const [routes, setRoutes] = useState(baseRoutes);
 
-  const handleAddFriend = () => navigation.navigate('SearchFriends');
+  const handleAddFriend = () => {
+    try {
+      navigation.navigate('SearchFriends');
+    } catch (e) {
+      console.warn('[FriendsView] não abriu SearchFriends:', e?.message || e);
+    }
+  };
 
   const handleInvite = useCallback(async () => {
+    // ✅ convite com código (XP para os dois); se a tela não existir, cai no compartilhamento simples
+    try {
+      navigation.navigate('InviteFriends');
+      return;
+    } catch { }
     try {
       await Share.share({
         title: SHARE_CONFIG.INVITE_TITLE,
@@ -148,7 +160,7 @@ const FriendsView = () => {
     } catch (e) {
       console.warn('Share erro', e);
     }
-  }, []);
+  }, [navigation]);
 
   const removeDuplicatesById = useCallback((arr, keyPath) => {
     const seen = new Set();
@@ -322,6 +334,19 @@ const FriendsView = () => {
         );
       }
 
+      // ✅ Sem amigos / sem seguir ninguém: tela de descoberta (leitores com o mesmo gosto + convite)
+      if (uniqueData.length === 0 && type !== 'followers' && !searchText.trim()) {
+        return (
+          <FriendsDiscovery
+            userMongoId={userMongoId}
+            theme={theme}
+            navigation={navigation}
+            onFollowChange={() => fetchData()}
+            bottomPad={inviteFabBottom + FAB_SIZE + 16 + adFooterHeight}
+          />
+        );
+      }
+
       if (uniqueData.length === 0) {
         return (
           <View style={styles.emptyWrap}>
@@ -365,7 +390,7 @@ const FriendsView = () => {
         />
       );
     },
-    [removeDuplicatesById, renderUserCard, styles, loading, inviteFabBottom, FAB_SIZE, withMidAd, adFooterHeight]
+    [removeDuplicatesById, renderUserCard, styles, loading, inviteFabBottom, FAB_SIZE, withMidAd, adFooterHeight, searchText, userMongoId, theme, navigation, fetchData]
   );
 
   const renderScene = useCallback(
