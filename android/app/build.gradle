@@ -56,7 +56,9 @@ android {
       } else {
         // Sem as variáveis, um build de release sairia sem assinatura e a Play Store recusaria.
         gradle.taskGraph.whenReady { graph ->
-          if (graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+          // Só barra quando vai GERAR o app de release (assemble/bundle/package/install/sign...Release).
+          // Tarefas como clean (externalNativeBuildCleanRelease) e o build de debug passam normalmente.
+          if (graph.allTasks.any { it.project == project && it.name ==~ /(?i)(assemble|bundle|package|install|sign)\w*release\w*/ }) {
             throw new GradleException(
               "Assinatura de release ausente: coloque MYAPP_UPLOAD_STORE_FILE, MYAPP_UPLOAD_KEY_ALIAS, " +
               "MYAPP_UPLOAD_STORE_PASSWORD e MYAPP_UPLOAD_KEY_PASSWORD em ~/.gradle/gradle.properties")
