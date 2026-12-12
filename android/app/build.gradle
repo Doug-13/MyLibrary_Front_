@@ -46,14 +46,22 @@ android {
       keyPassword 'android'
     }
     release {
-      // Lê do gradle.properties (android/gradle.properties)
+      // Lê do ~/.gradle/gradle.properties (C:\\Users\\<voce>\\.gradle\\gradle.properties).
+      // O arquivo .keystore fica em android/app/ e nunca vai para o Git.
       if (project.hasProperty('MYAPP_UPLOAD_STORE_FILE')) {
         storeFile file(MYAPP_UPLOAD_STORE_FILE)
         storePassword MYAPP_UPLOAD_STORE_PASSWORD
         keyAlias MYAPP_UPLOAD_KEY_ALIAS
         keyPassword MYAPP_UPLOAD_KEY_PASSWORD
       } else {
-        println("⚠️ Variáveis de assinatura ausentes. Verifique android/gradle.properties.")
+        // Sem as variáveis, um build de release sairia sem assinatura e a Play Store recusaria.
+        gradle.taskGraph.whenReady { graph ->
+          if (graph.allTasks.any { it.name.toLowerCase().contains('release') }) {
+            throw new GradleException(
+              "Assinatura de release ausente: coloque MYAPP_UPLOAD_STORE_FILE, MYAPP_UPLOAD_KEY_ALIAS, " +
+              "MYAPP_UPLOAD_STORE_PASSWORD e MYAPP_UPLOAD_KEY_PASSWORD em ~/.gradle/gradle.properties")
+          }
+        }
       }
     }
   }
