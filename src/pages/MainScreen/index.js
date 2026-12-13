@@ -366,10 +366,8 @@ const AdShelf = memo(({ styles }) => {
   const enabled = useNativeAdsEnabled();
   if (!enabled) return null;
   return (
-    <View style={styles.section}>
-      <View style={styles.adShelfCard}>
-        <NativeAdvancedAd styles={styles} />
-      </View>
+    <View style={styles.adSection}>
+      <NativeAdvancedAd styles={styles} />
     </View>
   );
 });
@@ -1477,14 +1475,20 @@ export default function MainScreen() {
     if (!showAdShelf) return sections;
     if (!Array.isArray(sections) || sections.length === 0) return sections;
 
-    const adItem = { __type: 'ad', id: 'ad-shelf-1', title: 'Patrocinado' };
-
     // se já tiver, não duplica
     if (sections.some((s) => s?.__type === 'ad')) return sections;
 
-    const copy = [...sections];
-    copy.splice(1, 0, adItem); // depois da primeira seção
-    return copy;
+    // Depois da 1ª prateleira e, em estantes grandes, a cada 4 prateleiras (máx. 3 anúncios)
+    const out = [];
+    let ads = 0;
+    sections.forEach((sec, i) => {
+      out.push(sec);
+      if ((i === 0 || i % 4 === 0) && ads < 3) {
+        ads += 1;
+        out.push({ __type: 'ad', id: `ad-shelf-${ads}`, title: 'Patrocinado' });
+      }
+    });
+    return out;
   }, [sections, showAdShelf]);
 
   const renderSection = useCallback(
@@ -1650,6 +1654,9 @@ export default function MainScreen() {
           )}
         </View>
       )}
+
+      {/* Anúncio nativo no meio da vitrine */}
+      {showAdShelf && <AdShelf styles={styles} />}
 
       {/* ✅ Populares no MyLibrary */}
       {showRecoShelf && communityVisible.length >= 3 && (
@@ -1830,8 +1837,6 @@ export default function MainScreen() {
 
                 {/* Vitrine: indicações, populares e leitores */}
                 <View style={styles.discoverWrap}>{discoverSections}</View>
-
-                {showAdShelf && <AdShelf styles={styles} />}
               </View>
             ) : (
             <View>
@@ -2639,13 +2644,16 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       fontWeight: '900',
       color: (t?.dark || t?.mode === 'dark') ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)',
     },
+    adSection: { paddingHorizontal: 16, paddingTop: 24 },
+
+    // Card de anúncio no padrão (card comum: surface + borda, raio 16)
     nativeAdCard: {
       width: '100%',
-      backgroundColor: t.card,
+      backgroundColor: t.surface || t.card,
       borderRadius: 16,
       borderWidth: 1,
       borderColor: t.border,
-      padding: 12,
+      padding: 14,
       overflow: 'hidden',
     },
 
@@ -2656,13 +2664,14 @@ function mkStyles(t, onPrimary, recoCardHeight) {
 
     nativeAdBadge: {
       alignSelf: 'flex-start',
-      backgroundColor: t.primary,
-      color: '#111827',
+      backgroundColor: t.surfaceAlt || t.border,
+      color: t.textSecondary,
       fontSize: 11,
-      fontWeight: '900',
+      fontWeight: '700',
       paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 999,
+      paddingVertical: 2,
+      borderRadius: 8,
+      overflow: 'hidden',
       marginBottom: 10,
     },
 
@@ -2683,21 +2692,21 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       width: 48,
       height: 48,
       borderRadius: 12,
-      backgroundColor: '#E5E7EB',
+      backgroundColor: t.surfaceAlt || t.border,
     },
 
     nativeAdIconFallback: {
       width: 48,
       height: 48,
       borderRadius: 12,
-      backgroundColor: '#4E8CFF',
+      backgroundColor: t.ink || '#2D3436',
       alignItems: 'center',
       justifyContent: 'center',
     },
 
     nativeAdHeadline: {
       color: t.text,
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: '800',
     },
 
@@ -2710,8 +2719,8 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     nativeAdMedia: {
       width: '100%',
       height: 180,
-      borderRadius: 14,
-      backgroundColor: '#E5E7EB',
+      borderRadius: 12,
+      backgroundColor: t.surfaceAlt || t.border,
       marginBottom: 10,
     },
 
@@ -2722,15 +2731,18 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       marginBottom: 10,
     },
 
+    // Botão principal do padrão: pílula amarela, 44 de altura
     nativeAdCta: {
-      alignSelf: 'flex-start',
+      alignSelf: 'stretch',
       backgroundColor: t.primary,
-      color: '#111827',
-      fontSize: 13,
+      color: t.onPrimary || '#111827',
+      fontSize: 14,
       fontWeight: '900',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 12,
+      textAlign: 'center',
+      height: 44,
+      lineHeight: 44,
+      paddingHorizontal: 20,
+      borderRadius: 22,
       overflow: 'hidden',
     },
 
