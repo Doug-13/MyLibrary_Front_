@@ -190,18 +190,13 @@ const Progress = memo(({ currentPage, pageCount, barColor, trackColor, textColor
 
 const BookCard = memo(
   ({ item, onPress, styles, textColorMuted, starColor, emptyStarColor, barColor, trackColor }) => {
-    const src =
-      item.coverUrl && String(item.coverUrl).trim() !== ''
-        ? { uri: item.coverUrl }
-        : require('../../../assets/noImageAvailable.jpg');
-
     const isPdf = isPdfBook(item);
 
     return (
       <Pressable style={styles.card} onPress={() => onPress(item)}>
         {/* ✅ Capa com watermark */}
         <View style={styles.coverWrap}>
-          <Image source={src} style={styles.cover} />
+          <Cover book={item} style={styles.cover} fontSize={22} />
 
           {isPdf && (
             <>
@@ -287,17 +282,12 @@ const ShowcaseCard = memo(({ item, onPress, styles, mutedColor, starColor, empty
 
 const BookRow = memo(
   ({ item, onPress, styles, textColorMuted, starColor, emptyStarColor, barColor, trackColor, chevronColor }) => {
-    const src =
-      item.coverUrl && String(item.coverUrl).trim() !== ''
-        ? { uri: item.coverUrl }
-        : require('../../../assets/noImageAvailable.jpg');
-
     const isPdf = isPdfBook(item);
 
     return (
       <Pressable style={styles.row} onPress={() => onPress(item)}>
         <View style={styles.rowCoverWrap}>
-          <Image source={src} style={styles.rowCover} />
+          <Cover book={item} style={styles.rowCover} fontSize={13} />
           {isPdf && (
             <>
               <Text style={styles.pdfWatermarkTextRow} pointerEvents="none">
@@ -1186,7 +1176,7 @@ export default function MainScreen() {
           setGenreModalVisible(true);
           break;
         case 'add_book':
-          navigation.navigate('AddBooks');
+          navigation.navigate('SearchBooks');
           break;
         case 'library': {
           const first = allSections?.[0]?.books?.[0];
@@ -1848,7 +1838,7 @@ export default function MainScreen() {
             {/* Atalhos da estante */}
             <View style={styles.quickRow}>
               {[
-                { key: 'add', icon: 'add', label: tr('Adicionar'), onPress: () => navigation.navigate('AddBooks'), primary: true },
+                { key: 'add', icon: 'add', label: tr('Adicionar'), onPress: () => navigation.navigate('SearchBooks'), primary: true }, // mesmo fluxo do + da barra inferior
                 { key: 'loans', icon: 'swap-horizontal', label: tr('Empréstimos'), onPress: () => navigation.navigate('LoanBooksList', { userMongoId }) },
                 { key: 'stats', icon: 'stats-chart', label: tr('Estatísticas'), onPress: () => navigation.navigate('Estatisticas') },
                 { key: 'import', icon: 'download-outline', label: tr('Importar'), onPress: () => navigation.navigate('ImportGoodreads') },
