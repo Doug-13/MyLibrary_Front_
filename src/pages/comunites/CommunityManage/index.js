@@ -19,6 +19,9 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { t } from '../../../i18n';
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅ hook correto
 
 const CommunityManage = () => {
@@ -41,7 +44,7 @@ const CommunityManage = () => {
 
   const ui = useMemo(() => {
     return {
-      headerBorder:   isDarkMode ? '#3A3208'              : '#F6E68B',
+      headerBorder:   pal(isDarkMode).border,
       heroCard:       isDarkMode ? '#2A2410'              : '#FFF6B0',
       heroStatCard:   isDarkMode ? '#332C12'              : 'rgba(255,255,255,0.78)',
       heroIconBg:     isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)',
@@ -157,21 +160,12 @@ const CommunityManage = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
-      <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: ui.headerBorder }]}>
-        <View style={styles.heroRow}>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('CommunitiesHome')}
-            style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
-            accessibilityLabel={t('Voltar')}
-          >
-            <Ionicons name="chevron-back" size={22} color={onPrimary} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Gerenciar')}</Text>
-          <View style={styles.iconBtn} />
-        </View>
-      </View>
+      <ScreenHeader
+        title={t('Gerenciar')}
+        onBack={() => navigation.navigate('CommunitiesHome')}
+      />
 
       <ScrollView
         style={[styles.container, { backgroundColor: theme.bg || theme.background }]}

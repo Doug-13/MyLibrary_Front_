@@ -34,6 +34,9 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { t as tr, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ---------- Utils ----------
 const normalize = (s = '') =>
   s.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -195,10 +198,10 @@ const NotificationDetailModal = memo(function NotificationDetailModal({
   const chipBg      = palette?.chipBg(isDark)    ?? (isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9');
   const chipBorder  = palette?.chipBorder(isDark) ?? theme.border;
   const chipText    = palette?.chipText(isDark)   ?? theme.text;
-  const modalBg     = isDark ? '#1C1C1E' : '#FFFFFF';
+  const modalBg     = pal(isDark).card;
   const handleColor = isDark ? '#3A3A3A' : '#D1D5DB';
   const msgBoxBg    = isDark ? '#252528' : '#F8F9FA';
-  const msgBoxBorder = isDark ? '#333'   : '#E5E7EB';
+  const msgBoxBorder = pal(isDark).border;
   const infoBorder  = isDark ? '#2A2A2A' : '#F0F0F0';
 
   const isBook      = item.messageType === 'bookAdded';
@@ -320,7 +323,7 @@ const NotificationDetailModal = memo(function NotificationDetailModal({
               </View>
 
               <Pressable
-                style={[mdStyles.closeBtn, { backgroundColor: isDark ? '#2A2A2A' : '#F1F5F9' }]}
+                style={[mdStyles.closeBtn, { backgroundColor: pal(isDark).surfaceAlt }]}
                 onPress={onClose}
                 hitSlop={8}
               >
@@ -1109,22 +1112,14 @@ export default function ChatScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]} edges={['top', 'bottom']}>
       <StatusBar
         translucent={false}
-        backgroundColor={theme.primary}
+        backgroundColor={theme.bg}
         barStyle={isDark ? 'light-content' : 'dark-content'}
       />
 
       {/* Top bar */}
-      <View style={[styles.topBar, { backgroundColor: theme.primary }]}>
-        <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: isDark ? 'rgba(0,0,0,0.15)' : 'rgba(0,0,0,0.05)' }]}
-          onPress={() => navigation.goBack()}
-          accessibilityLabel={tr('Voltar')}
-        >
-          <Ionicons name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]} numberOfLines={1}>{tr('Mensagens')}</Text>
-        <View style={{ width: 44 }} />
-      </View>
+      <ScreenHeader
+        title={tr('Mensagens')}
+      />
 
       {/* Busca */}
       <View style={[styles.searchWrap, { backgroundColor: theme.card, borderColor: theme.border }]}>

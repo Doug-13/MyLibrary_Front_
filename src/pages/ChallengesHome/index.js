@@ -33,6 +33,7 @@ import {
 } from '../../config/appConfig.js';
 import { t, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const formatDateBR = (date) => {
   if (!date) return '?';
   return new Intl.DateTimeFormat(getLocale()).format(new Date(date));
@@ -389,7 +390,7 @@ const ChallengesHome = () => {
     <SafeAreaView style={styles.container}>
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={theme?.primary || '#F3D00F'}
+        backgroundColor={theme.bg}
         translucent={false}
       />
 
@@ -419,15 +420,14 @@ const ChallengesHome = () => {
       </View>
 
       {/* Top bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Icon name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topBarTitle}>{t('Desafios')}</Text>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('CreateChallenge')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Icon name="add" size={22} color={onPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={t('Desafios')}
+        right={
+          <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('CreateChallenge')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+            <Icon name="add" size={22} color={theme.text} />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContainer}

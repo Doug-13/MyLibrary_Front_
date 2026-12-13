@@ -25,6 +25,7 @@ import { APP_VERSION } from '../../config/appConfig';
 import AdFreeRewardCard from '../../ads/AdFreeRewardCard';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV = 2;
 const SPACING = { xs: 6, sm: 10, md: 16, lg: 20 };
@@ -192,25 +193,10 @@ export default function SettingsScreen() {
       {/* ✅ iOS: pinta o fundo do notch/status bar como “branco/neutro” */}
       {topSpacerH > 0 ? <View style={{ height: topSpacerH, backgroundColor: statusBg }} /> : null}
 
-      {/* HERO */}
-      <View style={[styles.hero, { paddingHorizontal: sidePad }]}>
-        <View style={styles.heroRow}>
-          <Pressable
-            onPress={() => navigation.goBack()}
-            hitSlop={10}
-            style={[styles.heroIconBtn, styles.backBtn]} // ✅ desce só a seta
-          >
-            <Icon name="arrow-back" size={26} color={theme.newText} />
-          </Pressable>
-
-          <Text style={styles.heroTitle} numberOfLines={1}>{t('Configurações')}</Text>
-
-          <View style={styles.heroIconBtn} />
-        </View>
-        <Text style={styles.heroSubtitle} numberOfLines={2}>
-          {t('Personalize sua experiência no MyLibrary')}
-        </Text>
-      </View>
+      <ScreenHeader
+        title={t('Configurações')}
+        subtitle={t('Personalize sua experiência no MyLibrary')}
+      />
 
       <ScrollView
         style={styles.container}

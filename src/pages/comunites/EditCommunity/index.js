@@ -27,6 +27,9 @@ import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
 import { t } from '../../../i18n';
 
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ── Wrapper garante cor do texto no Android em dark mode ──────────────────────
 const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
   <TextInput
@@ -34,7 +37,7 @@ const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
     style={[
       { borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, backgroundColor: fieldBg, borderColor: fieldBorder },
       style,
-      { color: isDarkMode ? '#FFFFFF' : '#2D3436' },
+      { color: pal(isDarkMode).text },
     ]}
     keyboardAppearance={isDarkMode ? 'dark' : 'light'}
     selectionColor={isDarkMode ? '#FFD700' : '#2D3436'}
@@ -67,16 +70,16 @@ const EditCommunity = () => {
   const [uploadingCover, setUploadingCover] = useState(false);
 
   const ui = useMemo(() => ({
-    headerBorder: isDarkMode ? '#3A3208' : '#F6E68B',
+    headerBorder: pal(isDarkMode).border,
     heroCard: isDarkMode ? '#2A2410' : '#FFF6B0',
     heroStatCard: isDarkMode ? '#332C12' : 'rgba(255,255,255,0.78)',
     heroIconBg: isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)',
     featuredCard: isDarkMode ? '#2A2410' : '#FFFBE5',
     featuredBorder: isDarkMode ? '#5A4D16' : '#F7E38F',
     whiteSoft: isDarkMode ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
-    fieldBg: isDarkMode ? '#1A1A1A' : '#FFFFFF',
-    fieldBorder: isDarkMode ? '#3A3A3A' : '#E0E0E0',
-    pickerText: isDarkMode ? '#FFFFFF' : '#2D3436',
+    fieldBg: pal(isDarkMode).card,
+    fieldBorder: pal(isDarkMode).border,
+    pickerText: pal(isDarkMode).text,
     coverPlaceholderBg: isDarkMode ? '#1A1A1A' : '#F8F9FA',
   }), [isDarkMode]);
 
@@ -197,23 +200,21 @@ const EditCommunity = () => {
 
   // ── Header ─────────────────────────────────────────────────────────────────
   const HeaderBar = () => (
-    <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: ui.headerBorder }]}>
-      <View style={styles.heroRow}>
-        <TouchableOpacity onPress={handleBack} style={[styles.iconBtn, { backgroundColor: 'transparent' }]} accessibilityLabel={t('Voltar')}>
-          <Ionicons name="chevron-back" size={22} color={onPrimary} />
+    <ScreenHeader
+      title={t('Editar comunidade')}
+      onBack={handleBack}
+      right={
+        <TouchableOpacity onPress={handleSave} style={styles.iconBtn} disabled={saving}>
+          {saving ? <ActivityIndicator size="small" color={theme.text} /> : <Ionicons name="checkmark" size={22} color={theme.text} />}
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Editar comunidade')}</Text>
-        <TouchableOpacity onPress={handleSave} style={[styles.iconBtn, { backgroundColor: 'transparent' }]} disabled={saving}>
-          {saving ? <ActivityIndicator size="small" color={onPrimary} /> : <Ionicons name="checkmark" size={22} color={onPrimary} />}
-        </TouchableOpacity>
-      </View>
-    </View>
+      }
+    />
   );
 
   if (loading) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <HeaderBar />
         <View style={styles.centerState}><ActivityIndicator size="large" color={theme.primary || '#F3D00F'} /></View>
       </SafeAreaView>
@@ -225,7 +226,7 @@ const EditCommunity = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
       <HeaderBar />
 
       <ScrollView

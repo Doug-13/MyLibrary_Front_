@@ -22,6 +22,9 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { t as tr } from '../../i18n';
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 import { useDarkMode } from '../../hooks/useDarkMode.js'; // ✅
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -145,18 +148,15 @@ const NewChallengePost = () => {
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primary}
+        backgroundColor={theme.bg}
         translucent={false}
       />
 
       {/* Top bar */}
-      <View style={styles.topBar}>
-        <Pressable onPress={handleBack} hitSlop={10} style={styles.topBarBtn}>
-          <Icon name="arrow-back" size={22} color={theme.newText} />
-        </Pressable>
-        <Text style={styles.topBarTitle}>{tr('Nova publicação')}</Text>
-        <View style={{ width: 38 }} />
-      </View>
+      <ScreenHeader
+        title={tr('Nova publicação')}
+        onBack={handleBack}
+      />
 
       <ScrollView
         style={styles.scroll}
@@ -248,12 +248,12 @@ const NewChallengePost = () => {
             <Pressable
               style={[
                 styles.bubble,
-                { borderColor: isFocused ? selectedType.color + '80' : (isDark ? '#333' : '#E5E7EB') },
+                { borderColor: isFocused ? selectedType.color + '80' : (pal(isDark).border) },
               ]}
               onPress={() => inputRef.current?.focus()}
               activeOpacity={1}
             >
-              <View style={[styles.bubbleTip, { borderRightColor: isDark ? '#1E1E1E' : '#FFFFFF' }]} />
+              <View style={[styles.bubbleTip, { borderRightColor: pal(isDark).card }]} />
               <TextInput
                 ref={inputRef}
                 style={styles.bubbleInput}
@@ -307,14 +307,14 @@ export default NewChallengePost;
 
 // ─── Estilos ───────────────────────────────────────────────────────────────────
 function createStyles(theme, isDark) {
-  const card   = theme.card   || (isDark ? '#1E1E1E' : '#FFFFFF');
-  const bg     = theme.bg     || (isDark ? '#121212' : '#F5F5F5');
+  const card   = theme.card   || (pal(isDark).card);
+  const bg     = theme.bg     || (pal(isDark).bg);
   const border = theme.border || (isDark ? '#2A2A2A' : '#E5E7EB');
 
   return StyleSheet.create({
     safe: { flex: 1, backgroundColor: bg },
 
-    topBar:      { height: 56, backgroundColor: theme.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: isDark ? '#3A3208' : '#F6E68B' },
+    topBar:      { height: 56, backgroundColor: theme.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: pal(isDark).border },
     topBarBtn:   { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
     topBarTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800', color: theme.newText },
 

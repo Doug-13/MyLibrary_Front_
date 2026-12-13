@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useContext } from 'react';
+import { ThemeContext } from '../context/ThemeContext';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import BottomTabsRoutes from './bottomTabsRoutes';
 import CustomDrawerContent from '../src/components/CustomDrawer';
@@ -59,16 +60,18 @@ import { t } from '../src/i18n';
 const Drawer = createDrawerNavigator();
 
 export default function DrawerRoutes() {
+  const { theme } = useContext(ThemeContext);
   return (
     <Drawer.Navigator
       initialRouteName="HomeTabs"
       drawerContent={(props) => <CustomDrawerContent {...props} />}
       screenOptions={{
         headerShown: false,
-        drawerStyle: { backgroundColor: '#fff', width: 280 },
+        drawerStyle: { backgroundColor: theme.surface, width: 304, borderTopRightRadius: 24, borderBottomRightRadius: 24, overflow: 'hidden' },
+        overlayColor: theme.scrim,
         detachInactiveScreens: true,
         swipeEdgeWidth: 50,
-        sceneContainerStyle: { backgroundColor: '#F8F9FA' },
+        sceneStyle: { backgroundColor: theme.bg },
       }}
     >
       <Drawer.Screen name="HomeTabs" component={BottomTabsRoutes} options={{ title: t('Início') }} />

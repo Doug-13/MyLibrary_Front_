@@ -39,7 +39,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import { AuthContext } from '../../../context/AuthContext.js';
 import ModalBook from '../../components/Modal/index.js';
 import GenreOnboardingModal from '../../components/GenreOnboardingModal.js';
-import HomeEngagementCard from '../../components/HomeEngagementCard.js';
+import HomeEngagementCard, { Cover } from '../../components/HomeEngagementCard.js';
 import { redeemInviteCode } from '../InviteFriends/index.js';
 import { fetchSimilarReaders } from '../../components/SimilarReaders.js';
 import { track } from '../../service/analytics';
@@ -48,6 +48,7 @@ import { API_BASE_URL } from '../../config/api.js';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+import { useDarkMode } from '../../hooks/useDarkMode';
 
 // ✅ AdMob
 import {
@@ -189,18 +190,13 @@ const Progress = memo(({ currentPage, pageCount, barColor, trackColor, textColor
 
 const BookCard = memo(
   ({ item, onPress, styles, textColorMuted, starColor, emptyStarColor, barColor, trackColor }) => {
-    const src =
-      item.coverUrl && String(item.coverUrl).trim() !== ''
-        ? { uri: item.coverUrl }
-        : require('../../../assets/noImageAvailable.jpg');
-
     const isPdf = isPdfBook(item);
 
     return (
       <Pressable style={styles.card} onPress={() => onPress(item)}>
         {/* ✅ Capa com watermark */}
         <View style={styles.coverWrap}>
-          <Image source={src} style={styles.cover} />
+          <Cover book={item} style={styles.cover} fontSize={22} />
 
           {isPdf && (
             <>
@@ -245,19 +241,53 @@ const BookCard = memo(
   }
 );
 
+// Card da vitrine (Indicações / Populares): capa 108x162, título, autor e nota.
+// Com `rank`, vira item do ranking: número grande + capa 88x132.
+const ShowcaseCard = memo(({ item, onPress, styles, mutedColor, starColor, emptyStarColor, rank }) => {
+  if (rank) {
+    return (
+      <Pressable style={styles.topItem} onPress={() => onPress(item)}>
+        <Text style={styles.topRank}>{rank}</Text>
+        <View style={styles.topBody}>
+          <Cover book={item} style={styles.topCover} fontSize={16} />
+          <Text style={styles.showTitle} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={[styles.showAuthor, { color: mutedColor }]} numberOfLines={1}>
+            {item.badge || item.author}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable style={styles.showCard} onPress={() => onPress(item)}>
+      <Cover book={item} style={styles.showCover} fontSize={18} />
+      <Text style={styles.showTitle} numberOfLines={1}>
+        {item.title}
+      </Text>
+      <Text style={[styles.showAuthor, { color: mutedColor }]} numberOfLines={1}>
+        {item.author}
+      </Text>
+      {item.badge ? (
+        <Text style={[styles.showAuthor, { color: mutedColor }]} numberOfLines={1}>
+          {item.badge}
+        </Text>
+      ) : (
+        <Rating rating={item.rating} color={starColor} emptyColor={emptyStarColor} />
+      )}
+    </Pressable>
+  );
+});
+
 const BookRow = memo(
   ({ item, onPress, styles, textColorMuted, starColor, emptyStarColor, barColor, trackColor, chevronColor }) => {
-    const src =
-      item.coverUrl && String(item.coverUrl).trim() !== ''
-        ? { uri: item.coverUrl }
-        : require('../../../assets/noImageAvailable.jpg');
-
     const isPdf = isPdfBook(item);
 
     return (
       <Pressable style={styles.row} onPress={() => onPress(item)}>
         <View style={styles.rowCoverWrap}>
-          <Image source={src} style={styles.rowCover} />
+          <Cover book={item} style={styles.rowCover} fontSize={13} />
           {isPdf && (
             <>
               <Text style={styles.pdfWatermarkTextRow} pointerEvents="none">
@@ -336,10 +366,8 @@ const AdShelf = memo(({ styles }) => {
   const enabled = useNativeAdsEnabled();
   if (!enabled) return null;
   return (
-    <View style={styles.section}>
-      <View style={styles.adShelfCard}>
-        <NativeAdvancedAd styles={styles} />
-      </View>
+    <View style={styles.adSection}>
+      <NativeAdvancedAd styles={styles} />
     </View>
   );
 });
@@ -556,6 +584,11 @@ export default function MainScreen() {
   } = useContext(AuthContext);
 
   const { theme } = useContext(ThemeContext);
+  const isDark = useDarkMode();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'lib'
+  const [summary, setSummary] = useState(null); // sequência e livros do ano (vem do HomeEngagementCard)
+  useEffect(() => setAvatarFailed(false), [foto_perfil]);
 
   const insets = useSafeAreaInsets();
   const onPrimary = '#111827';
@@ -1141,7 +1174,7 @@ export default function MainScreen() {
           setGenreModalVisible(true);
           break;
         case 'add_book':
-          navigation.navigate('AddBooks');
+          navigation.navigate('SearchBooks');
           break;
         case 'library': {
           const first = allSections?.[0]?.books?.[0];
@@ -1442,14 +1475,20 @@ export default function MainScreen() {
     if (!showAdShelf) return sections;
     if (!Array.isArray(sections) || sections.length === 0) return sections;
 
-    const adItem = { __type: 'ad', id: 'ad-shelf-1', title: 'Patrocinado' };
-
     // se já tiver, não duplica
     if (sections.some((s) => s?.__type === 'ad')) return sections;
 
-    const copy = [...sections];
-    copy.splice(1, 0, adItem); // depois da primeira seção
-    return copy;
+    // Depois da 1ª prateleira e, em estantes grandes, a cada 4 prateleiras (máx. 3 anúncios)
+    const out = [];
+    let ads = 0;
+    sections.forEach((sec, i) => {
+      out.push(sec);
+      if ((i === 0 || i % 4 === 0) && ads < 3) {
+        ads += 1;
+        out.push({ __type: 'ad', id: `ad-shelf-${ads}`, title: 'Patrocinado' });
+      }
+    });
+    return out;
   }, [sections, showAdShelf]);
 
   const renderSection = useCallback(
@@ -1533,8 +1572,165 @@ export default function MainScreen() {
   const bookKey = (b) => `${String(b?.title || '').toLowerCase().trim()}|${String(b?.author || '').toLowerCase().trim()}`;
   const shownReco = new Set(recoItems.map(bookKey));
   const communityVisible = communityItems.filter((b) => !shownReco.has(bookKey(b)));
-  const isDark = !!theme?.dark || theme?.mode === 'dark';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? tr('Bom dia') : hour < 18 ? tr('Boa tarde') : tr('Boa noite');
+  const summaryLine = summary
+    ? `${summary.streak === 1 ? tr('1 dia seguido') : tr('{{count}} dias seguidos', { count: summary.streak })} · ${
+        summary.goalTarget
+          ? tr('{{done}}/{{target}} livros em {{year}}', { done: summary.completedThisYear, target: summary.goalTarget, year: summary.year })
+          : tr('{{count}} lidos em {{year}}', { count: summary.completedThisYear, year: summary.year })
+      }`
+    : '';
+  const hasPhoto = !!(foto_perfil && String(foto_perfil).trim() !== '' && !avatarFailed);
+  const avatarInitial = String(primeiro_nome || nome_completo || '?').trim().charAt(0).toUpperCase() || '?';
   const barStyle = isDark ? 'light-content' : 'dark-content';
+
+  // Indicações, populares e leitores ("Descobrir")
+  const discoverSections = (
+    <>
+      {/* ✅ Prateleira de indicações */}
+      {showRecoShelf && (
+        <View style={styles.recoSection}>
+          <View style={styles.recoHeaderRow}>
+            <Text style={styles.showSectionTitle}>
+              {allSections.length === 0 || recoColdStart ? tr('Para começar sua estante') : tr('Indicações para você')}
+            </Text>
+            <TouchableOpacity
+              style={styles.recoRefreshBtn}
+              onPress={() => refreshRecommendations({ force: true }).catch(() => { })}
+              accessibilityLabel={tr('Atualizar indicações')}
+            >
+              <Ionicons name="refresh" size={18} color={theme.text} />
+            </TouchableOpacity>
+          </View>
+
+          {recommendationsLoading && (
+            <View style={styles.recoLoadingRow}>
+              <ActivityIndicator size="small" color={theme.primary} />
+              <Text style={[styles.recoHint, { color: textMuted }]}>{tr('Carregando indicações…')}</Text>
+            </View>
+          )}
+
+          {!recommendationsLoading && recoItems.length === 0 && (
+            <Text style={[styles.recoHint, { color: textMuted }]}>
+              {tr('Sem indicações no momento. Toque em atualizar.')}
+            </Text>
+          )}
+
+          {!recommendationsLoading && (recoColdStart || !hasFavoriteGenres) && (
+            <TouchableOpacity style={styles.genreCta} onPress={() => setGenreModalVisible(true)}>
+              <Ionicons name="sparkles" size={16} color={onPrimary} />
+              <Text style={styles.genreCtaTxt}>
+                {hasFavoriteGenres ? tr('Ajustar meus gêneros') : tr('Escolher meus gêneros favoritos')}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {!!recommendationsError && (
+            <Text style={[styles.recoError, { color: theme.error || '#B91C1C', marginTop: 6 }]}>
+              {recommendationsError}
+            </Text>
+          )}
+
+          {!recommendationsLoading && recoItems.length > 0 && (
+            <FlatList
+              data={recoItems}
+              horizontal
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(b) => String(b.id)}
+              contentContainerStyle={styles.recoList}
+              renderItem={({ item }) => (
+                <ShowcaseCard
+                  item={item}
+                  onPress={onRecommendationPress}
+                  styles={styles}
+                  mutedColor={textMuted}
+                  starColor={theme.primary}
+                  emptyStarColor={theme.label}
+                />
+              )}
+            />
+          )}
+        </View>
+      )}
+
+      {/* Anúncio nativo no meio da vitrine */}
+      {showAdShelf && <AdShelf styles={styles} />}
+
+      {/* ✅ Populares no MyLibrary */}
+      {showRecoShelf && communityVisible.length >= 3 && (
+        <View style={styles.recoSection}>
+          <View style={styles.recoHeaderRow}>
+            <Text style={styles.showSectionTitle}>{tr('Populares no MyLibrary')}</Text>
+          </View>
+          <FlatList
+            data={communityVisible}
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(b) => `c-${String(b.id)}`}
+            contentContainerStyle={styles.recoList}
+            renderItem={({ item, index }) => (
+              <ShowcaseCard
+                item={item}
+                rank={index + 1}
+                onPress={onRecommendationPress}
+                styles={styles}
+                mutedColor={textMuted}
+              />
+            )}
+          />
+        </View>
+      )}
+
+      {/* ✅ Leitores com seus gostos */}
+      {readerSuggestions.length > 0 && (
+        <View style={styles.recoSection}>
+          <View style={styles.recoHeaderRow}>
+            <Text style={styles.showSectionTitle}>{tr('Leitores com seus gostos')}</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('SearchFriends')}>
+              <Text style={[styles.recoHint, { color: theme.text, fontWeight: '800' }]}>{tr('Ver mais')}</Text>
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            data={readerSuggestions}
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(u) => `r-${u._id}`}
+            contentContainerStyle={styles.recoList}
+            renderItem={({ item }) => {
+              const shared = Number(item.sharedGenresCount || 0);
+              const mutual = Number(item.mutualFollowingCount || 0);
+              const why = item.reason ? item.reason : mutual > 0 ? (mutual > 1 ? tr('{{count}} amigos em comum', { count: mutual }) : tr('1 amigo em comum')) : shared > 0 ? (shared > 1 ? tr('{{count}} gêneros em comum', { count: shared }) : tr('1 gênero em comum')) : tr('Leitor do MyLibrary');
+              return (
+                <Pressable
+                  style={styles.readerBubble}
+                  onPress={() => {
+                    track('reader_suggestion_open');
+                    navigation.navigate('FriendsProfile', { friendId: item._id });
+                  }}
+                  accessibilityLabel={`${item.nome_completo || item.username || tr('Leitor')}, ${why}`}
+                >
+                  <Image
+                    source={item.foto_perfil ? { uri: item.foto_perfil } : require('../../../assets/perfilLendo.png')}
+                    style={styles.readerRing}
+                  />
+                  <Text style={styles.readerName} numberOfLines={1}>
+                    {String(item.nome_completo || item.username || tr('Leitor')).split(' ')[0]}
+                  </Text>
+                  <Text style={[styles.readerWhy, { color: textMuted }]} numberOfLines={2}>
+                    {why}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
+        </View>
+      )}
+    </>
+  );
 
   const recoCoverSrc =
     selectedReco?.coverUrl && String(selectedReco.coverUrl).trim() !== ''
@@ -1548,41 +1744,70 @@ export default function MainScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <StatusBar translucent backgroundColor="transparent" barStyle={barStyle} />
 
-      {/* Top bar (fixa) */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+      {/* Top bar (fixa): saudação limpa, sem faixa amarela */}
+      <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={() => navigation.openDrawer()}
           accessibilityLabel={tr('Abrir menu')}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <MaterialIcons name="menu" size={26} color={onPrimary} />
+          <MaterialIcons name="menu" size={24} color={theme.text} />
         </TouchableOpacity>
 
-        <Text style={styles.hello}>
-          {tr('Olá,')} <Text style={{ fontWeight: '800', color: onPrimary }}>{primeiro_nome}</Text>
-        </Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.hello} numberOfLines={1}>
+            {tr('Olá, {{name}}', { name: primeiro_nome || '' })}
+          </Text>
+          <Text
+            style={[styles.helloSub, summary?.atRisk && !summary?.readToday && { color: theme.error || '#B91C1C' }]}
+            numberOfLines={1}
+            onPress={summary?.openGoal}
+          >
+            {summary ? summaryLine : greeting}
+          </Text>
+        </View>
 
         <TouchableOpacity
           onPress={() => navigation.navigate('Profile')}
           accessibilityLabel={tr('Abrir perfil')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Image
-            source={
-              foto_perfil && foto_perfil.trim() !== ''
-                ? { uri: foto_perfil }
-                : require('../../../assets/perfilLendo.png')
-            }
-            style={styles.avatar}
-          />
+          {hasPhoto ? (
+            <Image source={{ uri: foto_perfil }} style={styles.avatar} onError={() => setAvatarFailed(true)} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarFallback]}>
+              <Text style={styles.avatarInitial}>{avatarInitial}</Text>
+            </View>
+          )}
         </TouchableOpacity>
+      </View>
+
+      {/* Abas: Início (vitrine) e Minha estante (gestão da biblioteca) */}
+      <View style={styles.tabsRow} accessibilityRole="tablist">
+        {[
+          { key: 'home', label: tr('Início') },
+          { key: 'lib', label: counts.total > 0 ? tr('Minha estante · {{count}}', { count: counts.total }) : tr('Minha estante') },
+        ].map((tb) => {
+          const on = activeTab === tb.key;
+          return (
+            <TouchableOpacity
+              key={tb.key}
+              style={[styles.tabBtn, on && styles.tabBtnOn]}
+              onPress={() => setActiveTab(tb.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+            >
+              <Text style={[styles.tabTxt, on && styles.tabTxtOn]}>{tb.label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* ✅ FlatList principal (com anúncio no meio) */}
       <FlatList
         style={{ flex: 1 }}
-        data={sectionsWithAd}
+        data={activeTab === 'lib' ? sectionsWithAd : []}
         renderItem={renderSection}
         keyExtractor={(s, i) => (s?.__type === 'ad' ? s.id : `${s.title}::${i}`)}
         contentContainerStyle={[
@@ -1598,28 +1823,43 @@ export default function MainScreen() {
         }
         ListHeaderComponent={
           <View>
-            {/* ✅ Streak, meta do ano, lendo agora (+páginas) e primeiros passos */}
-            {debouncedQuery.length === 0 && (
-              <HomeEngagementCard
-                userMongoId={userMongoId}
-                theme={theme}
-                refreshKey={`${engagementKey}-${timeStamp}`}
-                onAction={onEngagementAction}
-                hasBooks={allSections.length > 0}
-              />
-            )}
+            {activeTab === 'home' ? (
+              <View>
+                {/* Continuar lendo (destaque), primeiros passos e convite */}
+                <HomeEngagementCard
+                  userMongoId={userMongoId}
+                  theme={theme}
+                  refreshKey={`${engagementKey}-${timeStamp}`}
+                  onAction={onEngagementAction}
+                  hasBooks={allSections.length > 0}
+                  onSummary={setSummary}
+                />
 
-            {/* Header + toggle */}
-            <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>{tr('Minha Biblioteca')}</Text>
-              <TouchableOpacity style={styles.toggle} onPress={onToggleView} accessibilityLabel={tr('Alternar visualização')}>
-                <Ionicons name={isGridView ? 'list' : 'grid'} size={18} color={theme.text} />
-                <Text style={styles.toggleTxt}>{isGridView ? tr('Lista') : tr('Grade')}</Text>
-              </TouchableOpacity>
+                {/* Vitrine: indicações, populares e leitores */}
+                <View style={styles.discoverWrap}>{discoverSections}</View>
+              </View>
+            ) : (
+            <View>
+            {/* Atalhos da estante */}
+            <View style={styles.quickRow}>
+              {[
+                { key: 'add', icon: 'add', label: tr('Adicionar'), onPress: () => navigation.navigate('SearchBooks'), primary: true }, // mesmo fluxo do + da barra inferior
+                { key: 'loans', icon: 'swap-horizontal', label: tr('Empréstimos'), onPress: () => navigation.navigate('LoanBooksList', { userMongoId }) },
+                { key: 'stats', icon: 'stats-chart', label: tr('Estatísticas'), onPress: () => navigation.navigate('Estatisticas') },
+                { key: 'import', icon: 'download-outline', label: tr('Importar'), onPress: () => navigation.navigate('ImportGoodreads') },
+              ].map((a) => (
+                <TouchableOpacity key={a.key} style={styles.quickBtn} onPress={a.onPress} accessibilityLabel={a.label}>
+                  <View style={[styles.quickIcon, a.primary && styles.quickIconPrimary]}>
+                    <Ionicons name={a.icon} size={18} color={a.primary ? onPrimary : theme.text} />
+                  </View>
+                  <Text style={styles.quickTxt} numberOfLines={1}>{a.label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
-            {/* Busca */}
-            <View style={styles.searchWrap}>
+            {/* Busca + grade/lista */}
+            <View style={styles.searchRow}>
+            <View style={[styles.searchWrap, { flex: 1, marginTop: 0, marginBottom: 0, marginRight: 0 }]}>
               <Ionicons name="search" size={18} color={textMuted} />
               <TextInput
                 value={searchQuery}
@@ -1634,6 +1874,14 @@ export default function MainScreen() {
                   <Ionicons name="close-circle" size={18} color={theme.label} />
                 </TouchableOpacity>
               )}
+            </View>
+              <TouchableOpacity
+                style={styles.toggle}
+                onPress={onToggleView}
+                accessibilityLabel={isGridView ? tr('Ver em lista') : tr('Ver em grade')}
+              >
+                <Ionicons name={isGridView ? 'list' : 'grid-outline'} size={18} color={theme.text} />
+              </TouchableOpacity>
             </View>
 
             {/* ✅ Filtros */}
@@ -1706,152 +1954,6 @@ export default function MainScreen() {
               </View>
             )}
 
-            {/* ✅ Prateleira de indicações */}
-            {showRecoShelf && (
-              <View style={styles.recoSection}>
-                <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>
-                    {allSections.length === 0 || recoColdStart ? tr('Para começar sua estante') : tr('Indicações para você')}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.recoRefreshBtn}
-                    onPress={() => refreshRecommendations({ force: true }).catch(() => { })}
-                    accessibilityLabel={tr('Atualizar indicações')}
-                  >
-                    <Ionicons name="refresh" size={18} color={theme.text} />
-                  </TouchableOpacity>
-                </View>
-
-                {recommendationsLoading && (
-                  <View style={styles.recoLoadingRow}>
-                    <ActivityIndicator size="small" color={theme.primary} />
-                    <Text style={[styles.recoHint, { color: textMuted }]}>{tr('Carregando indicações…')}</Text>
-                  </View>
-                )}
-
-                {!recommendationsLoading && recoItems.length === 0 && (
-                  <Text style={[styles.recoHint, { color: textMuted }]}>
-                    {tr('Sem indicações no momento. Toque em atualizar.')}
-                  </Text>
-                )}
-
-                {!recommendationsLoading && (recoColdStart || !hasFavoriteGenres) && (
-                  <TouchableOpacity style={styles.genreCta} onPress={() => setGenreModalVisible(true)}>
-                    <Ionicons name="sparkles" size={16} color={onPrimary} />
-                    <Text style={styles.genreCtaTxt}>
-                      {hasFavoriteGenres ? tr('Ajustar meus gêneros') : tr('Escolher meus gêneros favoritos')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {!!recommendationsError && (
-                  <Text style={[styles.recoError, { color: theme.error || '#B91C1C', marginTop: 6 }]}>
-                    {recommendationsError}
-                  </Text>
-                )}
-
-                {!recommendationsLoading && recoItems.length > 0 && (
-                  <FlatList
-                    data={recoItems}
-                    horizontal
-                    nestedScrollEnabled
-                    showsHorizontalScrollIndicator={false}
-                    keyExtractor={(b) => String(b.id)}
-                    contentContainerStyle={styles.recoList}
-                    renderItem={({ item }) => (
-                      <BookCard
-                        item={item}
-                        onPress={onRecommendationPress}
-                        styles={styles}
-                        textColorMuted={textMuted}
-                        starColor={theme.primary}
-                        emptyStarColor={theme.label}
-                        barColor={theme.primary}
-                        trackColor={theme.border}
-                      />
-                    )}
-                  />
-                )}
-              </View>
-            )}
-
-            {/* ✅ Populares no MyLibrary */}
-            {showRecoShelf && communityVisible.length >= 3 && debouncedQuery.length === 0 && (
-              <View style={styles.recoSection}>
-                <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>{tr('Populares no MyLibrary')}</Text>
-                </View>
-                <FlatList
-                  data={communityVisible}
-                  horizontal
-                  nestedScrollEnabled
-                  showsHorizontalScrollIndicator={false}
-                  keyExtractor={(b) => `c-${String(b.id)}`}
-                  contentContainerStyle={styles.recoList}
-                  renderItem={({ item }) => (
-                    <BookCard
-                      item={item}
-                      onPress={onRecommendationPress}
-                      styles={styles}
-                      textColorMuted={textMuted}
-                      starColor={theme.primary}
-                      emptyStarColor={theme.label}
-                      barColor={theme.primary}
-                      trackColor={theme.border}
-                    />
-                  )}
-                />
-              </View>
-            )}
-
-            {/* ✅ Leitores com seus gostos */}
-            {readerSuggestions.length > 0 && debouncedQuery.length === 0 && (
-              <View style={styles.recoSection}>
-                <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>{tr('Leitores com seus gostos')}</Text>
-                  <TouchableOpacity onPress={() => navigation.navigate('SearchFriends')}>
-                    <Text style={[styles.recoHint, { color: theme.text, fontWeight: '800' }]}>{tr('Ver mais')}</Text>
-                  </TouchableOpacity>
-                </View>
-                <FlatList
-                  data={readerSuggestions}
-                  horizontal
-                  nestedScrollEnabled
-                  showsHorizontalScrollIndicator={false}
-                  keyExtractor={(u) => `r-${u._id}`}
-                  contentContainerStyle={styles.recoList}
-                  renderItem={({ item }) => {
-                    const shared = Number(item.sharedGenresCount || 0);
-                    const mutual = Number(item.mutualFollowingCount || 0);
-                    const why = item.reason ? item.reason : mutual > 0 ? (mutual > 1 ? tr('{{count}} amigos em comum', { count: mutual }) : tr('1 amigo em comum')) : shared > 0 ? (shared > 1 ? tr('{{count}} gêneros em comum', { count: shared }) : tr('1 gênero em comum')) : tr('Leitor do MyLibrary');
-                    return (
-                      <Pressable
-                        style={styles.readerCard}
-                        onPress={() => {
-                          track('reader_suggestion_open');
-                          navigation.navigate('FriendsProfile', { friendId: item._id });
-                        }}
-                      >
-                        <Image
-                          source={item.foto_perfil ? { uri: item.foto_perfil } : require('../../../assets/perfilLendo.png')}
-                          style={styles.readerAvatar}
-                        />
-                        <Text style={styles.readerName} numberOfLines={1}>
-                          {String(item.nome_completo || item.username || tr('Leitor')).split(' ').slice(0, 2).join(' ')}
-                        </Text>
-                        <Text style={[styles.readerWhy, { color: textMuted }]} numberOfLines={2}>
-                          {why}
-                        </Text>
-                        <View style={styles.readerBtn}>
-                          <Text style={styles.readerBtnTxt}>{tr('Ver perfil')}</Text>
-                        </View>
-                      </Pressable>
-                    );
-                  }}
-                />
-              </View>
-            )}
-
             {/* Sem resultados */}
             {debouncedQuery.length > 0 && sections.length === 0 && (
               <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
@@ -1872,7 +1974,7 @@ export default function MainScreen() {
                 <Text style={styles.emptyHello}>{tr('👋 Olá, {{name}}!', { name: nome_completo })}</Text>
                 <Text style={styles.emptyTitle}>{tr('📚 Sua biblioteca está vazia')}</Text>
                 <Text style={styles.emptyMsg}>
-                  {tr('Toque em um livro das indicações acima e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.')}
+                  {tr('Toque em um livro das indicações na aba Início e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.')}
                 </Text>
                 <TouchableOpacity onPress={() => navigation.navigate('ImportGoodreads')}>
                   <Text style={[styles.emptyMsg, { fontWeight: '800', color: theme.text }]}>
@@ -1883,6 +1985,8 @@ export default function MainScreen() {
             )}
             {/* Biblioteca vazia não tem prateleira para o anúncio entrar no meio: mostra aqui */}
             {showAdShelf && !hasBooks && debouncedQuery.length === 0 && <AdShelf styles={styles} />}
+            </View>
+            )}
           </View>
         }
         extraData={{
@@ -1903,6 +2007,8 @@ export default function MainScreen() {
           recommendationsError,
           showAdShelf,
           showAdFooter,
+          activeTab,
+          summary,
         }}
       />
 
@@ -2089,41 +2195,105 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     container: { flex: 1, backgroundColor: t.bg, paddingBottom: 50 },
 
     topBar: {
-      backgroundColor: t.primary,
+      backgroundColor: t.bg,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
+      paddingHorizontal: 16,
       paddingBottom: 10,
       gap: 12,
       minHeight: 56,
     },
-    iconBtn: { padding: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.05)' },
-    hello: { flex: 1, textAlign: 'center', fontSize: 20, color: onPrimary, fontWeight: '600' },
+    iconBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.card,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    helloSub: { fontSize: 13, color: t.textSecondary },
+    hello: { fontSize: 22, color: t.text, fontWeight: '900' },
     avatar: {
       width: 44,
       height: 44,
       borderRadius: 22,
-      backgroundColor: '#fff',
+      backgroundColor: t.border,
+      borderWidth: 2,
+      borderColor: t.primary,
+    },
+    avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft || t.card },
+    avatarInitial: { fontSize: 18, fontWeight: '900', color: t.primaryText || t.text },
+    discoverWrap: { marginTop: 8 },
+    tabsRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: t.bg },
+    tabBtn: {
+      height: 38,
+      paddingHorizontal: 16,
+      borderRadius: 19,
       borderWidth: 1,
-      borderColor: '#fff',
+      borderColor: t.border,
+      backgroundColor: t.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tabBtnOn: { backgroundColor: t.chipOn || t.text, borderColor: t.chipOn || t.text },
+    tabTxt: { fontSize: 13, fontWeight: '800', color: t.text },
+    tabTxtOn: { color: t.onChipOn || t.bg },
+    showSectionTitle: { fontSize: 20, fontWeight: '900', color: t.text },
+    showCard: { width: 108, marginRight: 12 },
+    showCover: { width: 108, height: 162, borderRadius: 8, backgroundColor: t.border },
+    showTitle: { fontSize: 13, fontWeight: '800', color: t.text, marginTop: 8 },
+    showAuthor: { fontSize: 12, marginTop: 1 },
+    topItem: { flexDirection: 'row', alignItems: 'flex-end', marginRight: 8 },
+    topRank: { fontSize: 64, lineHeight: 64, fontWeight: '900', color: t.label, marginRight: -8, zIndex: 0 },
+    topBody: { width: 88, zIndex: 1 },
+    topCover: { width: 88, height: 132, borderRadius: 8, backgroundColor: t.border },
+    readerBubble: { width: 84, marginRight: 12, alignItems: 'center' },
+    readerRing: { width: 60, height: 60, borderRadius: 30, borderWidth: 3, borderColor: t.primary, backgroundColor: t.border },
+    quickRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 6 },
+    quickBtn: {
+      flex: 1,
+      height: 68,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: t.border,
+      backgroundColor: t.card,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    quickIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' },
+    quickIconPrimary: { backgroundColor: t.primary },
+    quickTxt: { fontSize: 11, fontWeight: '700', color: t.text },
+    searchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, marginRight: 16 },
+    discoverLabel: {
+      paddingHorizontal: 16,
+      fontSize: 12,
+      fontWeight: '800',
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: t.textSecondary,
+      marginBottom: 4,
     },
 
     headerRow: {
       paddingHorizontal: 16,
-      paddingTop: 14,
+      paddingTop: 24,
       paddingBottom: 6,
       flexDirection: 'row',
       alignItems: 'center',
     },
-    headerTitle: { fontSize: 28, color: t.text, fontWeight: '800', flex: 1 },
+    headerTitleWrap: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+    headerTitle: { fontSize: 20, color: t.text, fontWeight: '800' },
+    headerCount: { fontSize: 13, color: t.textSecondary },
     toggle: {
-      flexDirection: 'row',
+      width: 40,
+      height: 40,
       alignItems: 'center',
-      gap: 6,
+      justifyContent: 'center',
       backgroundColor: t.card,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: t.border,
     },
@@ -2161,7 +2331,7 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     },
     chipActive: { backgroundColor: t.primary, borderColor: t.primary },
     chipTxt: { color: t.text, fontWeight: '600' },
-    chipTxtActive: { color: '#111827' },
+    chipTxtActive: { color: t.onPrimary || '#111827' },
 
     badge: {
       minWidth: 22,
@@ -2172,13 +2342,13 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeActive: { backgroundColor: '#111827' },
+    badgeActive: { backgroundColor: t.onPrimary || '#111827' },
     badgeTxt: { color: '#fff', fontSize: 12, fontWeight: '700' },
 
     listContent: { paddingBottom: 24 },
 
     section: { paddingHorizontal: 16, paddingTop: 14 },
-    sectionTitle: { fontSize: 20, fontWeight: '800', color: t.text, marginBottom: 10 },
+    sectionTitle: { fontSize: 18, fontWeight: '800', color: t.text, marginBottom: 10 },
 
     hList: { paddingRight: 8 },
 
@@ -2214,7 +2384,7 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     rowAuthor: { fontSize: 12, marginTop: 2 },
 
     // ✅ Recommendations
-    recoSection: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+    recoSection: { paddingHorizontal: 16, paddingTop: 22, paddingBottom: 4 },
     genreCta: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -2474,13 +2644,16 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       fontWeight: '900',
       color: (t?.dark || t?.mode === 'dark') ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)',
     },
+    adSection: { paddingHorizontal: 16, paddingTop: 24 },
+
+    // Card de anúncio no padrão (card comum: surface + borda, raio 16)
     nativeAdCard: {
       width: '100%',
-      backgroundColor: t.card,
+      backgroundColor: t.surface || t.card,
       borderRadius: 16,
       borderWidth: 1,
       borderColor: t.border,
-      padding: 12,
+      padding: 14,
       overflow: 'hidden',
     },
 
@@ -2491,13 +2664,14 @@ function mkStyles(t, onPrimary, recoCardHeight) {
 
     nativeAdBadge: {
       alignSelf: 'flex-start',
-      backgroundColor: t.primary,
-      color: '#111827',
+      backgroundColor: t.surfaceAlt || t.border,
+      color: t.textSecondary,
       fontSize: 11,
-      fontWeight: '900',
+      fontWeight: '700',
       paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 999,
+      paddingVertical: 2,
+      borderRadius: 8,
+      overflow: 'hidden',
       marginBottom: 10,
     },
 
@@ -2518,21 +2692,21 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       width: 48,
       height: 48,
       borderRadius: 12,
-      backgroundColor: '#E5E7EB',
+      backgroundColor: t.surfaceAlt || t.border,
     },
 
     nativeAdIconFallback: {
       width: 48,
       height: 48,
       borderRadius: 12,
-      backgroundColor: '#4E8CFF',
+      backgroundColor: t.ink || '#2D3436',
       alignItems: 'center',
       justifyContent: 'center',
     },
 
     nativeAdHeadline: {
       color: t.text,
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: '800',
     },
 
@@ -2545,8 +2719,8 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     nativeAdMedia: {
       width: '100%',
       height: 180,
-      borderRadius: 14,
-      backgroundColor: '#E5E7EB',
+      borderRadius: 12,
+      backgroundColor: t.surfaceAlt || t.border,
       marginBottom: 10,
     },
 
@@ -2557,15 +2731,18 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       marginBottom: 10,
     },
 
+    // Botão principal do padrão: pílula amarela, 44 de altura
     nativeAdCta: {
-      alignSelf: 'flex-start',
+      alignSelf: 'stretch',
       backgroundColor: t.primary,
-      color: '#111827',
-      fontSize: 13,
+      color: t.onPrimary || '#111827',
+      fontSize: 14,
       fontWeight: '900',
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 12,
+      textAlign: 'center',
+      height: 44,
+      lineHeight: 44,
+      paddingHorizontal: 20,
+      borderRadius: 22,
       overflow: 'hidden',
     },
 

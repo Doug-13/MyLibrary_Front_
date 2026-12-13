@@ -18,6 +18,9 @@ import AdBanner from '../../ads/AdBanner';
 import { t } from '../../i18n';
 
 
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
 const pct     = (part, total) => (total > 0 ? Math.round((part / total) * 100) : 0);
@@ -103,8 +106,8 @@ const RingProgress = ({ percent, color, size = 72, stroke = 7, bg, label, valueS
 
 // ─── StatHero — número grande com faixa lateral colorida ──────────────────────
 const StatHero = ({ value, label, sub, color, icon, isDark, onPress }) => {
-  const bg     = isDark ? '#1E1E1E' : '#FFFFFF';
-  const border = isDark ? '#2C2C2C' : '#EBEBEB';
+  const bg     = pal(isDark).card;
+  const border = pal(isDark).border;
   return (
     <TouchableOpacity
       activeOpacity={onPress ? 0.85 : 1}
@@ -116,8 +119,8 @@ const StatHero = ({ value, label, sub, color, icon, isDark, onPress }) => {
         <View style={[sh.iconCircle, { backgroundColor: color + '20' }]}>
           <Icon name={icon} size={18} color={color} />
         </View>
-        <Text style={[sh.value, { color: isDark ? '#FFF' : '#111' }]}>{value}</Text>
-        <Text style={[sh.label, { color: isDark ? '#CCC' : '#4A5568' }]}>{label}</Text>
+        <Text style={[sh.value, { color: pal(isDark).text }]}>{value}</Text>
+        <Text style={[sh.label, { color: pal(isDark).textSecondary }]}>{label}</Text>
         {!!sub && <Text style={[sh.sub, { color: isDark ? '#777' : '#94A3B8' }]}>{sub}</Text>}
         {!!onPress && (
           <View style={[sh.arrow, { backgroundColor: color + '20' }]}>
@@ -156,11 +159,11 @@ const SegBar = ({ read, progress, unread, total, colors }) => {
 
 // ─── LegendChip ───────────────────────────────────────────────────────────────
 const LegendChip = ({ color, label, value, percent, isDark }) => (
-  <View style={[lc.wrap, { backgroundColor: isDark ? '#1E1E1E' : '#F8F9FA', borderColor: isDark ? '#2C2C2C' : '#EBEBEB', borderLeftColor: color }]}>
+  <View style={[lc.wrap, { backgroundColor: isDark ? '#1E1E1E' : '#F8F9FA', borderColor: pal(isDark).border, borderLeftColor: color }]}>
     <View style={[lc.dot, { backgroundColor: color }]} />
     <View>
-      <Text style={[lc.label, { color: isDark ? '#AAA' : '#636E72' }]}>{label}</Text>
-      <Text style={[lc.value, { color: isDark ? '#FFF' : '#111' }]}>
+      <Text style={[lc.label, { color: pal(isDark).textSecondary }]}>{label}</Text>
+      <Text style={[lc.value, { color: pal(isDark).text }]}>
         {value} <Text style={{ fontSize: 10, fontWeight: '600', color: isDark ? '#666' : '#94A3B8' }}>({percent}%)</Text>
       </Text>
     </View>
@@ -181,12 +184,12 @@ const GenreBar = ({ item, max, rank, isDark }) => {
       <Text style={[gb.rank, { color: isDark ? '#555' : '#CBD5E0' }]}>#{rank}</Text>
       <View style={gb.main}>
         <View style={gb.top}>
-          <Text style={[gb.name, { color: isDark ? '#FFF' : '#1A202C' }]} numberOfLines={1}>{t(item.name)}</Text>
+          <Text style={[gb.name, { color: pal(isDark).text }]} numberOfLines={1}>{t(item.name)}</Text>
           <View style={[gb.badge, { backgroundColor: item.color + '22' }]}>
             <Text style={[gb.badgeText, { color: item.color }]}>{item.count}</Text>
           </View>
         </View>
-        <View style={[gb.bg, { backgroundColor: isDark ? '#2C2C2C' : '#E5E7EB' }]}>
+        <View style={[gb.bg, { backgroundColor: pal(isDark).border }]}>
           <View style={[gb.fill, { width: `${Math.round(w * 100)}%`, backgroundColor: item.color }]} />
         </View>
       </View>
@@ -207,7 +210,7 @@ const gb = StyleSheet.create({
 
 // ─── SectionCard ──────────────────────────────────────────────────────────────
 const SectionCard = ({ title, icon, accent = '#4E8CFF', children, isDark, trailing }) => (
-  <View style={[sc.wrap, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF', borderColor: isDark ? '#2C2C2C' : '#EBEBEB' }]}>
+  <View style={[sc.wrap, { backgroundColor: pal(isDark).card, borderColor: pal(isDark).border }]}>
     <View style={sc.head}>
       <View style={[sc.pill, { backgroundColor: accent + '18' }]}>
         <Icon name={icon} size={14} color={accent} />
@@ -239,12 +242,12 @@ const Statiscs = () => {
   const sidePad  = isSmall ? 12 : 16;
   const chartW   = Math.max(100, width - sidePad * 2 - 32);
 
-  const bg     = isDark ? '#111111' : '#F4F5F7';
-  const text   = isDark ? '#FFFFFF' : '#1A202C';
-  const sub    = isDark ? '#AAAAAA' : '#636E72';
-  const border = isDark ? '#2C2C2C' : '#EBEBEB';
-  const card   = isDark ? '#1E1E1E' : '#FFFFFF';
-  const headerBorder = isDark ? '#3A3208' : '#F6E68B';
+  const bg     = pal(isDark).bg;
+  const text   = pal(isDark).text;
+  const sub    = pal(isDark).textSecondary;
+  const border = pal(isDark).border;
+  const card   = pal(isDark).card;
+  const headerBorder = pal(isDark).border;
 
   const STATUS_COLORS = useMemo(() => ({
     read:     '#28A745',
@@ -348,8 +351,8 @@ const Statiscs = () => {
 
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary || '#F3D00F' }} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary || '#F3D00F'} translucent={false} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       <SafeAreaView style={{ flex: 1, backgroundColor: bg }} edges={['bottom']}>
         <ScrollView
@@ -358,16 +361,10 @@ const Statiscs = () => {
           showsVerticalScrollIndicator={false}
         >
           {/* ── HEADER ──────────────────────────────────────────────────────── */}
-          <View style={[styles.header, { backgroundColor: theme.primary || '#F3D00F', borderBottomColor: headerBorder, paddingHorizontal: sidePad }]}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel={t('Voltar')}>
-              <Icon name="arrow-back" size={22} color="#2D3436" />
-            </TouchableOpacity>
-            <View style={{ flex: 1, alignItems: 'center' }}>
-              <Text style={[styles.headerTitle, { fontSize: isSmall ? 17 : 20 }]}>{t('Estatísticas')}</Text>
-              <Text style={styles.headerSub}>{t('Acervo · Progresso · Gêneros')}</Text>
-            </View>
-            <View style={styles.iconBtn} />
-          </View>
+          <ScreenHeader
+            title={t('Estatísticas')}
+            subtitle={t('Acervo · Progresso · Gêneros')}
+          />
 
           <View style={{ paddingHorizontal: sidePad, paddingTop: 16 }}>
 

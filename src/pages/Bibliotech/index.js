@@ -22,6 +22,7 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -74,16 +75,18 @@ export default function AboutScreen() {
     const softTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
     return StyleSheet.create({
       // ✅ topo (status bar) amarelo + corpo normal
-      topSafe: { flex: 1, backgroundColor: theme.primary },
+      topSafe: { flex: 1, backgroundColor: theme.bg },
       bodySafe: { flex: 1, backgroundColor: theme.bg },
 
+      // Cartão da marca (único lugar onde o amarelo ocupa uma área grande)
       hero: {
         backgroundColor: theme.primary,
         alignItems: 'center',
+        marginHorizontal: 16,
+        marginTop: 4,
+        borderRadius: 20,
         paddingTop: isSmall ? 14 : 18,
-        paddingBottom: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F6E68B',
+        paddingBottom: 16,
       },
 
       // ✅ seta não “some” no status bar e pode descer um pouco
@@ -121,12 +124,12 @@ export default function AboutScreen() {
         marginTop: 10,
         fontSize: isSmall ? 22 : 24,
         fontWeight: '800',
-        color: theme.text,
+        color: theme.onPrimary,
       },
       appTagline: {
         marginTop: 2,
         fontSize: isSmall ? 14 : 16,
-        color: theme.text,
+        color: theme.onPrimary,
         opacity: 0.9,
         textAlign: 'center',
         paddingHorizontal: 16,
@@ -262,16 +265,14 @@ export default function AboutScreen() {
     <SafeAreaView style={styles.topSafe} edges={['top']}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primary}
+        backgroundColor={theme.bg}
         translucent={false}
       />
 
       <SafeAreaView style={styles.bodySafe} edges={['bottom']}>
         {/* Faixa superior */}
+        <ScreenHeader title="Bibliotech" />
         <View style={styles.hero}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <Icon name="arrow-back" size={24} color={theme.text} />
-          </TouchableOpacity>
 
           <View style={styles.logoWrap}>
             <Image

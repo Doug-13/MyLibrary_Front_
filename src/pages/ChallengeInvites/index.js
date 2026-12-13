@@ -19,6 +19,9 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { t } from '../../i18n';
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 import { useDarkMode } from '../../hooks/useDarkMode.js'; // ✅
 
 const ChallengeInvites = () => {
@@ -90,22 +93,13 @@ const ChallengeInvites = () => {
     <SafeAreaView style={styles.container}>
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primary}
+        backgroundColor={theme.bg}
         translucent={false}
       />
 
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.iconBtn}
-          accessibilityLabel={t('Voltar')}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Icon name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topBarTitle}>{t('Convites')}</Text>
-        <View style={styles.iconBtnPlaceholder} />
-      </View>
+      <ScreenHeader
+        title={t('Convites')}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
@@ -214,7 +208,7 @@ const createStyles = (theme, isDarkMode) =>
     topBar: {
       backgroundColor:    theme.primary,
       borderBottomWidth:  1,
-      borderBottomColor:  isDarkMode ? '#3A3208' : '#F6E68B',
+      borderBottomColor:  pal(isDarkMode).border,
       paddingHorizontal:  16,
       paddingVertical:    12,
       flexDirection:      'row',

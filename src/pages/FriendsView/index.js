@@ -37,6 +37,7 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 16;
 const ELEV = 4;
 
@@ -415,7 +416,8 @@ const FriendsView = () => {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
+        <StatusBar barStyle={barStyle} backgroundColor={theme.bg} />
+        <ScreenHeader title={t('Amigos')} left="menu" statusBar={false} />
 
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
           <View style={{ flex: 1 }}>
@@ -452,8 +454,8 @@ const FriendsView = () => {
                   style={styles.tabBar}
                   indicatorStyle={styles.indicator}
                   tabStyle={styles.tabStyle}
-                  activeColor="#111827"
-                  inactiveColor="rgba(0,0,0,0.45)"
+                  activeColor={theme.text}
+                  inactiveColor={theme.textSecondary}
                   pressColor="transparent"
                   renderLabel={({ route, focused, color }) => (
                     <Text
@@ -559,17 +561,14 @@ const createStyles = (theme, opts) => {
 
     // TabBar
     tabBar: {
-      backgroundColor: theme.primary,
-      borderBottomWidth: 1,
+      backgroundColor: theme.bg,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.border,
-      elevation: ELEV,
-      shadowColor: '#000',
-      shadowOpacity: 0.08,
-      shadowRadius: 6,
-      shadowOffset: { width: 0, height: 2 },
+      elevation: 0,
+      shadowOpacity: 0,
     },
     indicator: {
-      backgroundColor: '#111827',
+      backgroundColor: theme.primary,
       height: 3,
       borderRadius: 2,
     },

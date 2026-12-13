@@ -20,6 +20,9 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { t } from '../../../i18n';
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅
 
 const MyCommunities = () => {
@@ -33,9 +36,9 @@ const MyCommunities = () => {
   const [communities, setCommunities] = useState([]);
 
   const onPrimary    = '#2D3436';
-  const headerBorder = isDarkMode ? '#3A3208'                : '#F6E68B';
+  const headerBorder = pal(isDarkMode).border;
   const heroBg       = isDarkMode ? '#1C1600'                : '#FFF6B0';
-  const heroText     = isDarkMode ? '#FFFFFF'                : '#2D3436';
+  const heroText     = pal(isDarkMode).text;
   const heroTextSub  = isDarkMode ? '#CCCCCC'                : '#636E72';
   const statCardBg   = isDarkMode ? '#2C2200'                : 'rgba(255,255,255,0.78)';
   const statBorder   = isDarkMode ? '#5A4A00'                : 'transparent';
@@ -79,35 +82,29 @@ const MyCommunities = () => {
   };
 
   const Header = ({ showAdd = false }) => (
-    <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-      <View style={styles.heroRow}>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('CommunitiesHome')}
-          style={styles.iconBtn}
-          accessibilityLabel={t('Voltar')}
-        >
-          <Ionicons name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Minhas comunidades')}</Text>
-        {showAdd ? (
-          <TouchableOpacity
-            onPress={() => navigation.navigate('CreateCommunity')}
-            style={styles.iconBtn}
-            accessibilityLabel={t('Criar comunidade')}
-          >
-            <Ionicons name="add" size={22} color={onPrimary} />
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.iconBtn} />
-        )}
-      </View>
-    </View>
+    <ScreenHeader
+      title={t('Minhas comunidades')}
+      onBack={() => navigation.navigate('CommunitiesHome')}
+      right={
+        showAdd ? (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('CreateCommunity')}
+              style={styles.iconBtn}
+              accessibilityLabel={t('Criar comunidade')}
+            >
+              <Ionicons name="add" size={22} color={theme.text} />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.iconBtn} />
+          )
+      }
+    />
   );
 
   if (loading) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <Header />
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color={theme.primary || '#F3D00F'} />
@@ -118,7 +115,7 @@ const MyCommunities = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
       <Header showAdd />
 
       <ScrollView

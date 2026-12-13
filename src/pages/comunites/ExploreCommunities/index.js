@@ -23,6 +23,9 @@ import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
 import { t } from '../../../i18n';
 
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 const CARD_HEIGHT = 100;
 
 // ── Detecta se o usuário já é membro da comunidade ───────────────────────────
@@ -51,17 +54,17 @@ const ExploreCommunities = () => {
   const [loading, setLoading]         = useState(true);
   const [refreshing, setRefreshing]   = useState(false);
 
-  const inputTextColor = isDarkMode ? '#FFFFFF' : '#2D3436';
+  const inputTextColor = pal(isDarkMode).text;
 
   const ui = useMemo(() => ({
-    headerBorder:      isDarkMode ? '#3A3208'                : '#F6E68B',
+    headerBorder:      pal(isDarkMode).border,
     heroCard:          isDarkMode ? '#1C1600'                : '#FFF6B0',
     heroIconBg:        isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)',
     softBlue:          isDarkMode ? '#1E2C42'                : '#EEF4FF',
     whiteSoft:         isDarkMode ? 'rgba(255,255,255,0.10)' : '#FFFFFF',
-    searchBg:          isDarkMode ? '#1A1A1A'                : '#FFFFFF',
-    searchBorder:      isDarkMode ? '#3A3A3A'                : '#E0E0E0',
-    heroTextPrimary:   isDarkMode ? '#FFFFFF'                : '#2D3436',
+    searchBg:          pal(isDarkMode).card,
+    searchBorder:      pal(isDarkMode).border,
+    heroTextPrimary:   pal(isDarkMode).text,
     heroTextSecondary: isDarkMode ? '#CCCCCC'                : '#636E72',
     memberBg:          isDarkMode ? '#0D1F18'                : '#ECFDF5',
     memberBorder:      isDarkMode ? '#1A4A35'                : '#A7F3D0',
@@ -203,31 +206,25 @@ const ExploreCommunities = () => {
   };
 
   const HeaderBar = () => (
-    <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: ui.headerBorder }]}>
-      <View style={styles.topBar}>
+    <ScreenHeader
+      title={t('Explorar')}
+      onBack={() => navigation.navigate('CommunitiesHome')}
+      right={
         <TouchableOpacity
           onPress={() => navigation.navigate('CommunitiesHome')}
-          style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
-          accessibilityLabel={t('Voltar')}
-        >
-          <Ionicons name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Explorar')}</Text>
-        <TouchableOpacity
-          onPress={() => navigation.navigate('CommunitiesHome')}
-          style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
+          style={styles.iconBtn}
           accessibilityLabel={t('Ir para comunidades')}
         >
-          <Ionicons name="home-outline" size={20} color={onPrimary} />
+          <Ionicons name="home-outline" size={20} color={theme.text} />
         </TouchableOpacity>
-      </View>
-    </View>
+      }
+    />
   );
 
   if (loading) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <HeaderBar />
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color={theme.primary || '#F3D00F'} />
@@ -238,7 +235,7 @@ const ExploreCommunities = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
       <HeaderBar />
 
       <ScrollView
@@ -321,7 +318,7 @@ const ExploreCommunities = () => {
                     <Text style={[styles.sectionTitle, { color: theme.text }]}>
                       {memberCommunities.length > 0 ? t('Outras comunidades') : t('Comunidades disponíveis')}
                     </Text>
-                    <View style={[styles.sectionCount, { backgroundColor: isDarkMode ? '#2A2A2A' : '#F4F5F7', borderColor: theme.border }]}>
+                    <View style={[styles.sectionCount, { backgroundColor: pal(isDarkMode).surfaceAlt, borderColor: theme.border }]}>
                       <Text style={[styles.sectionCountText, { color: theme.textSecondary }]}>{otherCommunities.length}</Text>
                     </View>
                   </View>

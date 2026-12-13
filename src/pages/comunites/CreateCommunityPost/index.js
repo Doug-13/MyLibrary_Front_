@@ -24,6 +24,9 @@ import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
 import { t as tr } from '../../../i18n';
 
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ── Tipos de post com identidade visual ───────────────────────────────────────
 const POST_TYPES = [
   {
@@ -83,7 +86,7 @@ const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
         borderColor: fieldBorder,
       },
       style,
-      { color: isDarkMode ? '#FFFFFF' : '#2D3436' },
+      { color: pal(isDarkMode).text },
     ]}
     keyboardAppearance={isDarkMode ? 'dark' : 'light'}
     selectionColor={isDarkMode ? '#FFD700' : '#2D3436'}
@@ -127,9 +130,9 @@ const CreateCommunityPost = () => {
 
   // ── Cores base ──
   const onPrimary     = '#2D3436';
-  const fieldBg       = isDarkMode ? '#1A1A1A' : '#FFFFFF';
-  const fieldBorder   = isDarkMode ? '#3A3A3A' : '#E0E0E0';
-  const headerBorder  = isDarkMode ? '#3A3208' : '#F6E68B';
+  const fieldBg       = pal(isDarkMode).card;
+  const fieldBorder   = pal(isDarkMode).border;
+  const headerBorder  = pal(isDarkMode).border;
   const heroIconBg    = isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)';
   const featuredBg    = isDarkMode ? '#141000' : '#FFFBE5';
   const featuredBorder = isDarkMode ? '#5A4D16' : '#F7E38F';
@@ -314,22 +317,20 @@ const CreateCommunityPost = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       {/* HEADER */}
-      <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => navigation.navigate('MyCommunities')} style={styles.iconBtn}>
-            <Ionicons name="chevron-back" size={22} color={onPrimary} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>{tr('Novo post')}</Text>
+      <ScreenHeader
+        title={tr('Novo post')}
+        onBack={() => navigation.navigate('MyCommunities')}
+        right={
           <TouchableOpacity onPress={handleCreatePost} style={styles.iconBtn} disabled={saving}>
             {saving
-              ? <ActivityIndicator size="small" color={onPrimary} />
-              : <Ionicons name="checkmark" size={22} color={onPrimary} />}
+              ? <ActivityIndicator size="small" color={theme.text} />
+              : <Ionicons name="checkmark" size={22} color={theme.text} />}
           </TouchableOpacity>
-        </View>
-      </View>
+        }
+      />
 
       <ScrollView
         style={[styles.container, { backgroundColor: theme.bg || theme.background }]}

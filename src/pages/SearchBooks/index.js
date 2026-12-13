@@ -403,7 +403,7 @@
 //     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
 //       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
 //         {/* ✅ evita “cortar” em alguns aparelhos */}
-//         <StatusBar translucent={false} backgroundColor={theme.primary} barStyle="dark-content" />
+//         <StatusBar translucent={false} backgroundColor={theme.bg} barStyle={theme.dark ? 'light-content' : 'dark-content'} />
 
 //         {/* Header */}
 //         <View style={styles.hero}>
@@ -693,6 +693,7 @@ import { t as tr } from '../../i18n';
 
 
 
+import { ScreenHeader } from '../../components/ui';
 // ===== Constantes =====
 const RADIUS = 12;
 const ELEV = 2;
@@ -1413,7 +1414,7 @@ const SearchBooks = () => {
             onPress={() => setMode(m.key)}
             activeOpacity={0.9}
           >
-            <Icon name={m.icon} size={16} color={active ? onPrimary : theme.textSecondary} />
+            <Icon name={m.icon} size={16} color={active ? theme.onChipOn : theme.textSecondary} />
             <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{tr(m.label)}</Text>
           </TouchableOpacity>
         );
@@ -1465,24 +1466,11 @@ const SearchBooks = () => {
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <StatusBar translucent={false} backgroundColor={theme.primary} barStyle="dark-content" />
+        <StatusBar translucent={false} backgroundColor={theme.bg} barStyle={theme.dark ? 'light-content' : 'dark-content'} />
 
         {/* Header */}
+        <ScreenHeader title={tr('Buscar Livros')} onBack={goBackToMain} />
         <View style={styles.hero}>
-          <View style={styles.heroRow}>
-            <TouchableOpacity
-              onPress={goBackToMain}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Icon name="arrow-back" size={26} color={onPrimary} />
-            </TouchableOpacity>
-
-            <Text style={styles.heroTitle} numberOfLines={1}>
-              {tr('Buscar Livros')}
-            </Text>
-
-            <View style={{ width: 26 }} />
-          </View>
 
           <ModeChips />
 
@@ -1593,12 +1581,10 @@ function mkStyles(t, numColumns) {
     root: { flex: 1, backgroundColor: t.bg },
 
     hero: {
-      backgroundColor: t.primary,
+      backgroundColor: t.bg,
       paddingHorizontal: 16,
-      paddingTop: 12,
+      paddingTop: 0,
       paddingBottom: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: '#F6E68B',
     },
     heroRow: {
       flexDirection: 'row',
@@ -1617,19 +1603,19 @@ function mkStyles(t, numColumns) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-      borderRadius: 999,
-      backgroundColor: 'rgba(0,0,0,0.06)',
+      paddingHorizontal: 12,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: t.surface ?? t.card,
       borderWidth: 1,
-      borderColor: 'rgba(0,0,0,0.08)',
+      borderColor: t.border,
     },
     chipActive: {
-      backgroundColor: '#FDE68A',
-      borderColor: '#FACC15',
+      backgroundColor: t.chipOn ?? t.text,
+      borderColor: t.chipOn ?? t.text,
     },
-    chipTxt: { color: t.textSecondary, fontWeight: '800', fontSize: 12 },
-    chipTxtActive: { color: onPrimary },
+    chipTxt: { color: t.text, fontWeight: '700', fontSize: 12 },
+    chipTxtActive: { color: t.onChipOn ?? t.bg },
 
     searchWrap: {
       marginTop: 10,

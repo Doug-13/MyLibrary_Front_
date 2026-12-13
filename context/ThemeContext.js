@@ -34,43 +34,18 @@ const legacyFonts = {
 };
 
 // Fallbacks seguros caso os imports de tema de cores não existam
-const FALLBACK_LIGHT = ColorsLight ?? {
-  primary: '#F3D00F',
-  secondary: '#4E8CFF',
-  bg: '#F8F9FA',
-  card: '#FFFFFF',
-  text: '#2D3436',
-  textSecondary: '#636E72',
-  label: '#B2BEC3',
-  border: '#E0E0E0',
-  error: '#DC3545',
-  success: '#28A745',
-};
-const FALLBACK_DARK = ColorsDark ?? {
-  primary: '#F3D00F',
-  secondary: '#4E8CFF',
-  bg: '#121212',
-  card: '#1E1E1E',
-  text: '#FFFFFF',
-  textSecondary: '#B0B0B0',
-  label: '#888888',
-  border: '#2C2C2C',
-  error: '#DC3545',
-  success: '#28A745',
-};
+const FALLBACK_LIGHT = ColorsLight ?? { primary: '#F3D00F', bg: '#F8F9FA', card: '#FFFFFF', text: '#2D3436', textSecondary: '#636E72', border: '#E0E0E0' };
+const FALLBACK_DARK = ColorsDark ?? { primary: '#F3D00F', bg: '#101214', card: '#1A1D20', text: '#F1F3F4', textSecondary: '#A9B2B7', border: '#2E3337' };
 
 // Valor inicial do contexto (evita undefined em usos fora do Provider)
 export const ThemeContext = createContext({
   mode: 'system',                     // 'light' | 'dark' | 'system'
+  isDark: false,                      // modo efetivo (já resolve 'system')
   theme: FALLBACK_LIGHT,              // paleta para StyleSheet
   navTheme: { dark: false, colors: {}, fonts: legacyFonts }, // NavigationContainer
   paperTheme: PaperLightTheme,        // react-native-paper
   setMode: (_next) => { },
 });
-
-useEffect(() => {
-  console.log('[ThemeContext] Tema carregado');
-}, []);
 
 const resolveSystem = () =>
   (Appearance.getColorScheme?.() === 'dark' ? 'dark' : 'light');
@@ -116,7 +91,7 @@ export function ThemeProvider({ children }) {
       colors: {
         primary: theme.primary,
         background: theme.bg,
-        card: theme.card,
+        card: theme.surface ?? theme.card,
         text: theme.text,
         border: theme.border,
         notification: theme.primary,
@@ -138,12 +113,13 @@ export function ThemeProvider({ children }) {
   const value = useMemo(
     () => ({
       mode,
+      isDark,      // true quando o tema efetivo é escuro
       theme,       // use em StyleSheet.create
       navTheme,    // passe no <NavigationContainer theme={navTheme} />
       paperTheme,  // passe no <PaperProvider theme={paperTheme} />
       setMode: setModePersist,
     }),
-    [mode, theme, navTheme, paperTheme, setModePersist]
+    [mode, isDark, theme, navTheme, paperTheme, setModePersist]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

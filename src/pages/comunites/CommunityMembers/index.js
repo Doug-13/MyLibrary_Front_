@@ -22,6 +22,9 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { t } from '../../../i18n';
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅ hook correto
 
 const PAGE_SIZE = 10;
@@ -43,9 +46,9 @@ const CommunityMembers = () => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const onPrimary      = '#2D3436';
-  const headerBorder   = isDarkMode ? '#3A3208'                : '#F6E68B';
+  const headerBorder   = pal(isDarkMode).border;
   const heroBg         = isDarkMode ? '#1C1600'                : '#FFF6B0';
-  const heroText       = isDarkMode ? '#FFFFFF'                : '#2D3436';
+  const heroText       = pal(isDarkMode).text;
   const heroTextSub    = isDarkMode ? '#CCCCCC'                : '#636E72';
   const statCardBg     = isDarkMode ? '#2C2200'                : 'rgba(255,255,255,0.78)';
   const statBorder     = isDarkMode ? '#5A4A00'                : 'transparent';
@@ -53,7 +56,7 @@ const CommunityMembers = () => {
   const softBlue       = isDarkMode ? '#1E2C42'                : '#EEF4FF';
   const whiteSoft      = isDarkMode ? 'rgba(255,255,255,0.10)' : '#FFFFFF';
   const searchBg       = isDarkMode ? '#1A1A1A'                : '#F5F5F5';
-  const searchBorder   = isDarkMode ? '#3A3A3A'                : '#E0E0E0';
+  const searchBorder   = pal(isDarkMode).border;
   const dangerSoft     = isDarkMode ? '#3A1F24'                : '#FFF1F3';
   const dangerBorder   = isDarkMode ? '#6B2C35'                : '#F1C0C6';
 
@@ -65,7 +68,7 @@ const CommunityMembers = () => {
   const removeButtonBorder  = isDarkMode ? '#5A2030' : '#F1C0C6';
 
   // ✅ cor do texto dos inputs
-  const inputTextColor = isDarkMode ? '#FFFFFF' : '#2D3436';
+  const inputTextColor = pal(isDarkMode).text;
 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
@@ -283,16 +286,11 @@ const CommunityMembers = () => {
   if (loading) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
-        <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-          <View style={styles.heroRow}>
-            <TouchableOpacity onPress={() => navigation.navigate('CommunityDetail', { communityId })} style={styles.iconBtn}>
-              <Ionicons name="chevron-back" size={22} color={onPrimary} />
-            </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Membros')}</Text>
-            <View style={styles.iconBtn} />
-          </View>
-        </View>
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
+        <ScreenHeader
+          title={t('Membros')}
+          onBack={() => navigation.navigate('CommunityDetail', { communityId })}
+        />
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color={theme.primary || '#F3D00F'} />
         </View>
@@ -302,19 +300,17 @@ const CommunityMembers = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
-      <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-        <View style={styles.heroRow}>
-          <TouchableOpacity onPress={() => navigation.navigate('CommunityDetail', { communityId })} style={styles.iconBtn} accessibilityLabel={t('Voltar')}>
-            <Ionicons name="chevron-back" size={22} color={onPrimary} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Membros')}</Text>
+      <ScreenHeader
+        title={t('Membros')}
+        onBack={() => navigation.navigate('CommunityDetail', { communityId })}
+        right={
           <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn} accessibilityLabel={t('Ir para comunidades')}>
-            <Ionicons name="home-outline" size={20} color={onPrimary} />
+            <Ionicons name="home-outline" size={20} color={theme.text} />
           </TouchableOpacity>
-        </View>
-      </View>
+        }
+      />
 
       <ScrollView
         style={[styles.container, { backgroundColor: theme.bg || theme.background }]}

@@ -5,6 +5,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV = 2;
 const SPACING = { xs: 6, sm: 10, md: 16, lg: 20 };
@@ -79,14 +80,11 @@ export default function HelpCenterScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.hero}>
-        <View style={styles.heroRow}>
-          <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>{t('Central de Ajuda')}</Text>
-          <View style={{ width: 26 }} />
-        </View>
-        <Text style={styles.heroSubtitle}>{t('Tire dúvidas e fale com a gente')}</Text>
-      </View>
+      <ScreenHeader
+        title={t('Central de Ajuda')}
+        subtitle={t('Tire dúvidas e fale com a gente')}
+        onBack={goBackToSettings}
+      />
 
       <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
         {/* Dúvidas rápidas */}

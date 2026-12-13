@@ -40,6 +40,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { t, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const ELEV = 2;
 const REQUEST_TIMEOUT = 15000;
 
@@ -1046,23 +1047,20 @@ export default function FriendsProfile({ route }) {
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
+      <StatusBar barStyle={barStyle} backgroundColor={theme.bg} />
 
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Icon name="arrow-back" size={26} color={theme.newText} />
-        </TouchableOpacity>
-
-        <Text style={styles.heroTitle} numberOfLines={1}>{t('Perfil do Amigo')}</Text>
-
-        {activeTab === 'books' ? (
-          <TouchableOpacity onPress={() => setShowSearch((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Icon name={showSearch ? 'close' : 'search'} size={24} color={theme.newText} />
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 26 }} />
-        )}
-      </View>
+      <ScreenHeader
+        title={t('Perfil do Amigo')}
+        right={
+          activeTab === 'books' ? (
+              <TouchableOpacity onPress={() => setShowSearch((s) => !s)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Icon name={showSearch ? 'close' : 'search'} size={24} color={theme.text} />
+              </TouchableOpacity>
+            ) : (
+              <View style={{ width: 26 }} />
+            )
+        }
+      />
 
       <ScrollView
         style={{ flex: 1 }}
