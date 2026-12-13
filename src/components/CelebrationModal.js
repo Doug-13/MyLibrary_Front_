@@ -1,7 +1,7 @@
 // src/components/CelebrationModal.js — comemoração rápida (livro concluído, streak, passo concluído)
 import React, { memo, useEffect, useRef } from 'react';
 import { Modal, View, Text, TouchableOpacity, StyleSheet, Animated, Easing } from 'react-native';
-import { t } from '../i18n';
+import { t as tr } from '../i18n';
 
 function CelebrationModal({ visible, theme: t, emoji = '🎉', title = '', message = '', onClose }) {
   const scale = useRef(new Animated.Value(0.3)).current;
@@ -32,7 +32,7 @@ function CelebrationModal({ visible, theme: t, emoji = '🎉', title = '', messa
           <Text style={[s.title, { color: t.text }]}>{title}</Text>
           {!!message && <Text style={[s.msg, { color: t.textSecondary }]}>{message}</Text>}
           <TouchableOpacity style={[s.btn, { backgroundColor: t.primary }]} onPress={onClose}>
-            <Text style={s.btnTxt}>{t('Continuar')}</Text>
+            <Text style={s.btnTxt}>{tr('Continuar')}</Text>
           </TouchableOpacity>
         </View>
       </View>
