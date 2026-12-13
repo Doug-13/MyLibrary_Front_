@@ -1399,5 +1399,15 @@
   "Descobrir": "Discover",
   "Definir meta {{year}}": "Set {{year}} goal",
   "Ver em lista": "Show as list",
-  "Ver em grade": "Show as grid"
+  "Ver em grade": "Show as grid",
+  "Registrar páginas": "Log pages",
+  "Adicionar": "Add",
+  "Importar": "Import",
+  "Minha estante": "My shelf",
+  "Minha estante · {{count}}": "My shelf · {{count}}",
+  "1 dia seguido": "1-day streak",
+  "{{count}} dias seguidos": "{{count}}-day streak",
+  "{{done}}/{{target}} livros em {{year}}": "{{done}}/{{target}} books in {{year}}",
+  "{{count}} lidos em {{year}}": "{{count}} read in {{year}}",
+  "Toque em um livro das indicações na aba Início e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.": "Tap a book in the recommendations on the Home tab and then “Want to read” to get started, or use “+” to add a book you already own."
 }

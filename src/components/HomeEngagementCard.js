@@ -54,7 +54,7 @@ function ProgressBar({ pct, color, track: trackColor }) {
   );
 }
 
-function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks }) {
+function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks, onSummary }) {
   const styles = useMemo(() => mk(theme), [theme]);
   const { width: screenW } = useWindowDimensions();
   const [data, setData] = useState(null);
@@ -64,6 +64,8 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
   const [celebration, setCelebration] = useState(null);
   const [collapsed, setCollapsed] = useState(true);
   const prevStepsDone = useRef(null);
+  const [page, setPage] = useState(0);
+  const [logFor, setLogFor] = useState('');
 
   const load = useCallback(async () => {
     if (!userMongoId) return;
@@ -71,6 +73,15 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
     try {
       const json = await api(`/engagement/${encodeURIComponent(userMongoId)}/home`);
       setData(json);
+      onSummary?.({
+        streak: json?.streak?.current || 0,
+        readToday: !!json?.streak?.readToday,
+        atRisk: !!json?.streak?.atRisk,
+        completedThisYear: json?.goal?.completed ?? json?.completedThisYear ?? 0,
+        goalTarget: json?.goal?.target || 0,
+        year: json?.year,
+        openGoal: () => setGoalVisible(true),
+      });
 
       // comemora quando um passo novo dos "primeiros passos" é concluído
       const done = json?.gettingStarted?.done ?? 0;
@@ -179,118 +190,85 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
   }
   if (!data) return null;
 
-  const { streak, goal, reading = [], gettingStarted, pagesToday, year, completedThisYear } = data;
+  const { goal, reading = [], gettingStarted, year } = data;
   const steps = gettingStarted?.steps || [];
   const pending = steps.filter((s) => !s.done);
   const allDone = pending.length === 0;
   const nextStep = pending[0];
   const multiReading = reading.length > 1;
-  const readingCardW = multiReading ? Math.min(340, screenW - 56) : screenW - 32;
+  const readingCardW = multiReading ? Math.min(360, screenW - 48) : screenW - 32;
 
   return (
     <View style={styles.wrap}>
-      {/* Resumo do dia: sequência · meta · páginas hoje (uma faixa só) */}
-      <View style={[styles.card, styles.stats, styles.hPad]}>
-        <TouchableOpacity style={styles.stat} activeOpacity={0.7} onPress={() => runAction('library')}>
-          <Text style={styles.statValue}>🔥 {streak?.current || 0}</Text>
-          <Text
-            style={[styles.statLabel, streak?.atRisk && !streak?.readToday && { color: theme.error || '#B91C1C', fontWeight: '800' }]}
-            numberOfLines={1}
-          >
-            {streak?.atRisk && !streak?.readToday
-              ? tr('Leia hoje para não perder!')
-              : streak?.current === 1
-                ? tr('dia seguido')
-                : tr('dias seguidos')}
-          </Text>
-        </TouchableOpacity>
-
-        <View style={styles.statDivider} />
-
-        <TouchableOpacity style={styles.stat} activeOpacity={0.7} onPress={() => setGoalVisible(true)}>
-          {goal ? (
-            <>
-              <Text style={styles.statValue}>
-                {goal.completed}
-                <Text style={styles.statValueSoft}>/{goal.target}</Text>
-              </Text>
-              <Text style={styles.statLabel} numberOfLines={1}>
-                {tr('livros em {{year}}', { year: goal.year })}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.statValue}>🎯 {completedThisYear || 0}</Text>
-              <Text style={[styles.statLabel, styles.statLink]} numberOfLines={1}>
-                {tr('Definir meta {{year}}', { year })}
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
-
-        <View style={styles.statDivider} />
-
-        <View style={styles.stat}>
-          <Text style={styles.statValue}>
-            {pagesToday || 0}
-            {streak?.readToday ? <Text style={{ color: theme.success || '#28A745' }}> ✓</Text> : null}
-          </Text>
-          <Text style={styles.statLabel} numberOfLines={1}>
-            {tr('páginas hoje')}
-          </Text>
-        </View>
-      </View>
-
-      {/* Continuar lendo: carrossel, +páginas discretos */}
+      {/* Continuar lendo: destaque escuro, um livro por página */}
       {reading.length > 0 && (
         <View>
-          <View style={[styles.sectionHead, styles.hPad]}>
-            <Text style={styles.sectionTitle}>{tr('Continuar lendo')}</Text>
-            {multiReading && <Text style={styles.sectionMeta}>{tr('{{count}} livros', { count: reading.length })}</Text>}
-          </View>
+          <Text style={[styles.kicker, styles.hPad]}>{tr('Continuar lendo')}</Text>
           <ScrollView
             horizontal
             nestedScrollEnabled
+            pagingEnabled={false}
             scrollEnabled={multiReading}
             showsHorizontalScrollIndicator={false}
-            snapToInterval={multiReading ? readingCardW + 12 : undefined}
+            snapToInterval={readingCardW + 12}
             decelerationRate="fast"
             contentContainerStyle={styles.readingList}
+            onScroll={(e) => {
+              const i = Math.round(e.nativeEvent.contentOffset.x / (readingCardW + 12));
+              if (i !== page) setPage(i);
+            }}
+            scrollEventThrottle={32}
           >
             {reading.map((b) => {
               const pct = b.page_count > 0 ? Math.min(1, b.currentPage / b.page_count) : 0;
+              const open = logFor === b._id;
               return (
-                <View key={b._id} style={[styles.card, styles.readingCard, { width: readingCardW }]}>
-                  <Cover book={b} style={styles.cover} />
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.bookTitle} numberOfLines={2}>
-                      {b.title}
-                    </Text>
-                    <Text style={styles.hint} numberOfLines={1}>
-                      {b.page_count > 0
-                        ? `${tr('pág. {{current}} de {{total}}', { current: b.currentPage, total: b.page_count })} · ${Math.round(pct * 100)}%`
-                        : tr('pág. {{current}}', { current: b.currentPage })}
-                    </Text>
-                    {b.page_count > 0 && (
-                      <View style={{ marginVertical: 8 }}>
-                        <ProgressBar pct={pct} color={theme.primary} track={theme.border} />
-                      </View>
-                    )}
-                    <View style={styles.pagesRow}>
+                <View key={b._id} style={[styles.hero, { width: readingCardW }]}>
+                  <Cover book={b} style={styles.heroCover} fontSize={18} />
+                  <View style={styles.heroBody}>
+                    <View>
+                      <Text style={styles.heroTitle} numberOfLines={2}>
+                        {b.title}
+                      </Text>
+                      {!!b.author && (
+                        <Text style={styles.heroAuthor} numberOfLines={1}>
+                          {b.author}
+                        </Text>
+                      )}
+                    </View>
+                    <View>
+                      <Text style={styles.heroMeta} numberOfLines={1}>
+                        {b.page_count > 0
+                          ? `${tr('pág. {{current}} de {{total}}', { current: b.currentPage, total: b.page_count })} · ${Math.round(pct * 100)}%`
+                          : tr('pág. {{current}}', { current: b.currentPage })}
+                      </Text>
+                      {b.page_count > 0 && (
+                        <View style={{ marginTop: 6, marginBottom: 10 }}>
+                          <ProgressBar pct={pct} color={theme.primary} track="rgba(255,255,255,0.2)" />
+                        </View>
+                      )}
                       {busyBook === b._id ? (
-                        <ActivityIndicator size="small" color={theme.primary} />
+                        <ActivityIndicator color={theme.primary} style={{ height: 40 }} />
+                      ) : open ? (
+                        <View style={styles.pagesRow}>
+                          {[5, 10, 20].map((n) => (
+                            <TouchableOpacity
+                              key={n}
+                              style={styles.pageBtn}
+                              onPress={() => {
+                                setLogFor('');
+                                addPages(b, n);
+                              }}
+                              accessibilityLabel={tr('Adicionar {{count}} páginas', { count: n })}
+                            >
+                              <Text style={styles.pageBtnTxt}>+{n}</Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
                       ) : (
-                        [5, 10, 20].map((n) => (
-                          <TouchableOpacity
-                            key={n}
-                            style={styles.pageBtn}
-                            onPress={() => addPages(b, n)}
-                            accessibilityLabel={tr('Adicionar {{count}} páginas', { count: n })}
-                            hitSlop={{ top: 6, bottom: 6 }}
-                          >
-                            <Text style={styles.pageBtnTxt}>+{n}</Text>
-                          </TouchableOpacity>
-                        ))
+                        <TouchableOpacity style={styles.logBtn} onPress={() => setLogFor(b._id)}>
+                          <Text style={styles.logBtnTxt}>{tr('Registrar páginas')}</Text>
+                        </TouchableOpacity>
                       )}
                     </View>
                   </View>
@@ -298,6 +276,13 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
               );
             })}
           </ScrollView>
+          {multiReading && (
+            <View style={styles.dots}>
+              {reading.map((b, i) => (
+                <View key={b._id} style={[styles.dot, i === page && styles.dotOn]} />
+              ))}
+            </View>
+          )}
         </View>
       )}
 
@@ -391,9 +376,10 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
 // Capa do livro; sem imagem (ou se falhar), mostra as iniciais sobre uma cor
 // estável derivada do título, em vez de um retângulo cinza vazio.
 const COVER_COLORS = ['#7A2E2E', '#3D4A5C', '#2F6B4F', '#5B4636', '#2B5C8A', '#6B3F8A', '#A0662B', '#1E3A4C'];
-function Cover({ book, style }) {
+export function Cover({ book, style, fontSize = 15 }) {
   const [failed, setFailed] = useState(false);
-  const uri = book?.image_url ? String(book.image_url).replace('http://', 'https://') : '';
+  const raw = book?.image_url || book?.coverUrl || '';
+  const uri = raw ? String(raw).trim().replace('http://', 'https://') : '';
   if (uri && !failed) {
     return <Image source={{ uri }} style={style} onError={() => setFailed(true)} />;
   }
@@ -406,7 +392,7 @@ function Cover({ book, style }) {
     : words.slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   return (
     <View style={[style, { backgroundColor: COVER_COLORS[h % COVER_COLORS.length], alignItems: 'center', justifyContent: 'center' }]}>
-      <Text style={{ color: '#fff', fontWeight: '900', fontSize: 15 }} numberOfLines={1}>
+      <Text style={{ color: '#fff', fontWeight: '900', fontSize }} numberOfLines={1}>
         {initials}
       </Text>
     </View>
@@ -424,31 +410,23 @@ function mk(t) {
       borderColor: t.border,
       padding: 14,
     },
-    stats: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 6 },
-    stat: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-    statDivider: { width: 1, alignSelf: 'stretch', backgroundColor: t.border },
-    statValue: { fontSize: 20, fontWeight: '900', color: t.text },
-    statValueSoft: { fontSize: 14, fontWeight: '700', color: t.textSecondary },
-    statLabel: { fontSize: 12, color: t.textSecondary, marginTop: 2, textAlign: 'center' },
-    statLink: { color: t.secondary, fontWeight: '800' },
-    sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
-    sectionTitle: { fontSize: 18, fontWeight: '800', color: t.text },
-    sectionMeta: { fontSize: 13, color: t.textSecondary },
+    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', color: t.textSecondary, marginBottom: 10 },
     readingList: { paddingHorizontal: 16, gap: 12 },
-    readingCard: { flexDirection: 'row', gap: 12, padding: 12 },
-    hint: { fontSize: 12, color: t.textSecondary, marginTop: 4 },
-    cover: { width: 60, height: 90, borderRadius: 6, backgroundColor: t.border },
-    bookTitle: { fontSize: 14, fontWeight: '800', color: t.text },
+    hero: { flexDirection: 'row', gap: 16, padding: 16, borderRadius: 20, backgroundColor: '#2D3436' },
+    heroCover: { width: 84, height: 126, borderRadius: 8, backgroundColor: '#3D4A5C' },
+    heroBody: { flex: 1, minWidth: 0, justifyContent: 'space-between' },
+    heroTitle: { fontSize: 18, fontWeight: '900', color: '#FFFFFF' },
+    heroAuthor: { fontSize: 13, color: 'rgba(255,255,255,0.7)', marginTop: 2 },
+    heroMeta: { fontSize: 12, color: 'rgba(255,255,255,0.85)' },
+    logBtn: { height: 40, borderRadius: 20, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
+    logBtnTxt: { color: ON_PRIMARY, fontWeight: '900', fontSize: 14 },
     pagesRow: { flexDirection: 'row', gap: 8 },
-    pageBtn: {
-      borderWidth: 1,
-      borderColor: t.border,
-      backgroundColor: t.bg,
-      borderRadius: 999,
-      paddingHorizontal: 12,
-      paddingVertical: 5,
-    },
-    pageBtnTxt: { color: t.text, fontWeight: '800', fontSize: 12 },
+    pageBtn: { flex: 1, height: 40, borderRadius: 20, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
+    pageBtnTxt: { color: ON_PRIMARY, fontWeight: '900', fontSize: 14 },
+    dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
+    dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.label },
+    dotOn: { width: 18, backgroundColor: t.text },
+    hint: { fontSize: 12, color: t.textSecondary, marginTop: 4 },
     stepsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
     stepsTitle: { fontSize: 14, fontWeight: '800', color: t.text },
     stepsToggle: { fontSize: 13, fontWeight: '700', color: t.secondary },
