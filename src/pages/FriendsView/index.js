@@ -38,6 +38,7 @@ import AdBanner from '../../ads/AdBanner';
 import { t } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
+import NativeAdCard from '../../ads/NativeAdCard';
 const RADIUS = 16;
 const ELEV = 4;
 
@@ -53,13 +54,7 @@ function useMaybeTabBarHeight() {
 // ✅ "Item" de anúncio (para inserir no meio da FlatList)
 const AdItem = React.memo(function AdItem({ styles }) {
   return (
-    <View style={styles.adItemWrap}>
-      <AdBanner
-        size={BannerAdSize.LARGE_BANNER}
-        onAdLoaded={() => console.log('[AdMob] FriendsView mid loaded')}
-        onAdFailedToLoad={(e) => console.log('[AdMob] FriendsView mid failed:', e)}
-      />
-    </View>
+    <NativeAdCard style={{ marginBottom: 12 }} />
   );
 });
 

@@ -23,6 +23,7 @@ import AdBanner from '../../ads/AdBanner';
 import { t } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
+import NativeAdCard from '../../ads/NativeAdCard';
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -297,13 +298,7 @@ export default function AboutScreen() {
 
           {/* ✅ AdMob (meio do conteúdo) */}
           {showAdMid && (
-            <View style={styles.adMidWrap}>
-              <AdBanner
-                size={BannerAdSize.LARGE_BANNER}
-                onAdLoaded={() => console.log('[AdMob] About mid loaded')}
-                onAdFailedToLoad={(e) => console.log('[AdMob] About mid failed:', e)}
-              />
-            </View>
+            <NativeAdCard style={{ marginBottom: 12 }} />
           )}
 
           {/* Funcionalidades */}
