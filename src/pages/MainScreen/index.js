@@ -1531,8 +1531,6 @@ export default function MainScreen() {
   }
 
   const hasBooks = sections.length > 0;
-  // "Descobrir" fica no rodapé quando a estante já tem livros (mesmo com filtro sem resultado)
-  const libraryHasBooks = allSections.length > 0;
 
   // ✅ "Populares" sem repetir o que já está em "Indicações" (quando o Google falha,
   // as indicações caem nos populares e as duas prateleiras ficavam iguais)
@@ -1758,14 +1756,6 @@ export default function MainScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
         }
-        ListFooterComponent={
-          libraryHasBooks && debouncedQuery.length === 0 ? (
-            <View style={styles.discoverWrap}>
-              <Text style={styles.discoverLabel}>{tr('Descobrir')}</Text>
-              {discoverSections}
-            </View>
-          ) : null
-        }
         ListHeaderComponent={
           <View>
             {/* ✅ Streak, meta do ano, lendo agora (+páginas) e primeiros passos */}
@@ -1777,6 +1767,14 @@ export default function MainScreen() {
                 onAction={onEngagementAction}
                 hasBooks={allSections.length > 0}
               />
+            )}
+
+            {/* Descobrir: indicações, populares e leitores logo depois do resumo */}
+            {debouncedQuery.length === 0 && (
+              <View style={styles.discoverWrap}>
+                <Text style={styles.discoverLabel}>{tr('Descobrir')}</Text>
+                {discoverSections}
+              </View>
             )}
 
             {/* Header + toggle */}
@@ -1883,9 +1881,6 @@ export default function MainScreen() {
                 </ScrollView>
               </View>
             )}
-
-            {/* Sem livros ainda: indicações no topo para começar a estante */}
-            {!libraryHasBooks && discoverSections}
 
             {/* Sem resultados */}
             {debouncedQuery.length > 0 && sections.length === 0 && (
@@ -2154,7 +2149,7 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     },
     avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: t.card },
     avatarInitial: { fontSize: 18, fontWeight: '800', color: t.text },
-    discoverWrap: { marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: t.border },
+    discoverWrap: { marginTop: 20 },
     discoverLabel: {
       paddingHorizontal: 16,
       fontSize: 12,
