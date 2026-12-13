@@ -1387,5 +1387,17 @@
   "📚 Sua biblioteca está vazia": "📚 Your library is empty",
   "📚 Você foi convidado para participar de \"{{name}}\" no {{app}}!": "📚 You've been invited to join \"{{name}}\" on {{app}}!",
   "🙌 1 amigo entrou com seu convite": "🙌 1 friend joined with your invite",
-  "🙌 {{count}} amigos entraram com seu convite": "🙌 {{count}} friends joined with your invite"
+  "🙌 {{count}} amigos entraram com seu convite": "🙌 {{count}} friends joined with your invite",
+  "Bom dia": "Good morning",
+  "Boa tarde": "Good afternoon",
+  "Boa noite": "Good evening",
+  "Continuar lendo": "Continue reading",
+  "{{count}} livros": "{{count}} books",
+  "Ver todos": "See all",
+  "Ocultar": "Hide",
+  "Fazer": "Do it",
+  "Descobrir": "Discover",
+  "Definir meta {{year}}": "Set {{year}} goal",
+  "Ver em lista": "Show as list",
+  "Ver em grade": "Show as grid"
 }

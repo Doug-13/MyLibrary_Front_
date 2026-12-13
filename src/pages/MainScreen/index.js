@@ -48,6 +48,7 @@ import { API_BASE_URL } from '../../config/api.js';
 
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemeContext } from '../../../context/ThemeContext.js';
+import { useDarkMode } from '../../hooks/useDarkMode';
 
 // ✅ AdMob
 import {
@@ -556,6 +557,9 @@ export default function MainScreen() {
   } = useContext(AuthContext);
 
   const { theme } = useContext(ThemeContext);
+  const isDark = useDarkMode();
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => setAvatarFailed(false), [foto_perfil]);
 
   const insets = useSafeAreaInsets();
   const onPrimary = '#111827';
@@ -1527,14 +1531,170 @@ export default function MainScreen() {
   }
 
   const hasBooks = sections.length > 0;
+  // "Descobrir" fica no rodapé quando a estante já tem livros (mesmo com filtro sem resultado)
+  const libraryHasBooks = allSections.length > 0;
 
   // ✅ "Populares" sem repetir o que já está em "Indicações" (quando o Google falha,
   // as indicações caem nos populares e as duas prateleiras ficavam iguais)
   const bookKey = (b) => `${String(b?.title || '').toLowerCase().trim()}|${String(b?.author || '').toLowerCase().trim()}`;
   const shownReco = new Set(recoItems.map(bookKey));
   const communityVisible = communityItems.filter((b) => !shownReco.has(bookKey(b)));
-  const isDark = !!theme?.dark || theme?.mode === 'dark';
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? tr('Bom dia') : hour < 18 ? tr('Boa tarde') : tr('Boa noite');
+  const hasPhoto = !!(foto_perfil && String(foto_perfil).trim() !== '' && !avatarFailed);
+  const avatarInitial = String(primeiro_nome || nome_completo || '?').trim().charAt(0).toUpperCase() || '?';
   const barStyle = isDark ? 'light-content' : 'dark-content';
+
+  // Indicações, populares e leitores ("Descobrir")
+  const discoverSections = (
+    <>
+      {/* ✅ Prateleira de indicações */}
+      {showRecoShelf && (
+        <View style={styles.recoSection}>
+          <View style={styles.recoHeaderRow}>
+            <Text style={styles.sectionTitle}>
+              {allSections.length === 0 || recoColdStart ? tr('Para começar sua estante') : tr('Indicações para você')}
+            </Text>
+            <TouchableOpacity
+              style={styles.recoRefreshBtn}
+              onPress={() => refreshRecommendations({ force: true }).catch(() => { })}
+              accessibilityLabel={tr('Atualizar indicações')}
+            >
+              <Ionicons name="refresh" size={18} color={theme.text} />
+            </TouchableOpacity>
+          </View>
+
+          {recommendationsLoading && (
+            <View style={styles.recoLoadingRow}>
+              <ActivityIndicator size="small" color={theme.primary} />
+              <Text style={[styles.recoHint, { color: textMuted }]}>{tr('Carregando indicações…')}</Text>
+            </View>
+          )}
+
+          {!recommendationsLoading && recoItems.length === 0 && (
+            <Text style={[styles.recoHint, { color: textMuted }]}>
+              {tr('Sem indicações no momento. Toque em atualizar.')}
+            </Text>
+          )}
+
+          {!recommendationsLoading && (recoColdStart || !hasFavoriteGenres) && (
+            <TouchableOpacity style={styles.genreCta} onPress={() => setGenreModalVisible(true)}>
+              <Ionicons name="sparkles" size={16} color={onPrimary} />
+              <Text style={styles.genreCtaTxt}>
+                {hasFavoriteGenres ? tr('Ajustar meus gêneros') : tr('Escolher meus gêneros favoritos')}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {!!recommendationsError && (
+            <Text style={[styles.recoError, { color: theme.error || '#B91C1C', marginTop: 6 }]}>
+              {recommendationsError}
+            </Text>
+          )}
+
+          {!recommendationsLoading && recoItems.length > 0 && (
+            <FlatList
+              data={recoItems}
+              horizontal
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(b) => String(b.id)}
+              contentContainerStyle={styles.recoList}
+              renderItem={({ item }) => (
+                <BookCard
+                  item={item}
+                  onPress={onRecommendationPress}
+                  styles={styles}
+                  textColorMuted={textMuted}
+                  starColor={theme.primary}
+                  emptyStarColor={theme.label}
+                  barColor={theme.primary}
+                  trackColor={theme.border}
+                />
+              )}
+            />
+          )}
+        </View>
+      )}
+
+      {/* ✅ Populares no MyLibrary */}
+      {showRecoShelf && communityVisible.length >= 3 && debouncedQuery.length === 0 && (
+        <View style={styles.recoSection}>
+          <View style={styles.recoHeaderRow}>
+            <Text style={styles.sectionTitle}>{tr('Populares no MyLibrary')}</Text>
+          </View>
+          <FlatList
+            data={communityVisible}
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(b) => `c-${String(b.id)}`}
+            contentContainerStyle={styles.recoList}
+            renderItem={({ item }) => (
+              <BookCard
+                item={item}
+                onPress={onRecommendationPress}
+                styles={styles}
+                textColorMuted={textMuted}
+                starColor={theme.primary}
+                emptyStarColor={theme.label}
+                barColor={theme.primary}
+                trackColor={theme.border}
+              />
+            )}
+          />
+        </View>
+      )}
+
+      {/* ✅ Leitores com seus gostos */}
+      {readerSuggestions.length > 0 && debouncedQuery.length === 0 && (
+        <View style={styles.recoSection}>
+          <View style={styles.recoHeaderRow}>
+            <Text style={styles.sectionTitle}>{tr('Leitores com seus gostos')}</Text>
+            <TouchableOpacity onPress={() => navigation.navigate('SearchFriends')}>
+              <Text style={[styles.recoHint, { color: theme.text, fontWeight: '800' }]}>{tr('Ver mais')}</Text>
+            </TouchableOpacity>
+          </View>
+          <FlatList
+            data={readerSuggestions}
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            keyExtractor={(u) => `r-${u._id}`}
+            contentContainerStyle={styles.recoList}
+            renderItem={({ item }) => {
+              const shared = Number(item.sharedGenresCount || 0);
+              const mutual = Number(item.mutualFollowingCount || 0);
+              const why = item.reason ? item.reason : mutual > 0 ? (mutual > 1 ? tr('{{count}} amigos em comum', { count: mutual }) : tr('1 amigo em comum')) : shared > 0 ? (shared > 1 ? tr('{{count}} gêneros em comum', { count: shared }) : tr('1 gênero em comum')) : tr('Leitor do MyLibrary');
+              return (
+                <Pressable
+                  style={styles.readerCard}
+                  onPress={() => {
+                    track('reader_suggestion_open');
+                    navigation.navigate('FriendsProfile', { friendId: item._id });
+                  }}
+                >
+                  <Image
+                    source={item.foto_perfil ? { uri: item.foto_perfil } : require('../../../assets/perfilLendo.png')}
+                    style={styles.readerAvatar}
+                  />
+                  <Text style={styles.readerName} numberOfLines={1}>
+                    {String(item.nome_completo || item.username || tr('Leitor')).split(' ').slice(0, 2).join(' ')}
+                  </Text>
+                  <Text style={[styles.readerWhy, { color: textMuted }]} numberOfLines={2}>
+                    {why}
+                  </Text>
+                  <View style={styles.readerBtn}>
+                    <Text style={styles.readerBtnTxt}>{tr('Ver perfil')}</Text>
+                  </View>
+                </Pressable>
+              );
+            }}
+          />
+        </View>
+      )}
+    </>
+  );
 
   const recoCoverSrc =
     selectedReco?.coverUrl && String(selectedReco.coverUrl).trim() !== ''
@@ -1548,34 +1708,36 @@ export default function MainScreen() {
     <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
       <StatusBar translucent backgroundColor="transparent" barStyle={barStyle} />
 
-      {/* Top bar (fixa) */}
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+      {/* Top bar (fixa): saudação limpa, sem faixa amarela */}
+      <View style={[styles.topBar, { paddingTop: insets.top + 10 }]}>
         <TouchableOpacity
           style={styles.iconBtn}
           onPress={() => navigation.openDrawer()}
           accessibilityLabel={tr('Abrir menu')}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <MaterialIcons name="menu" size={26} color={onPrimary} />
+          <MaterialIcons name="menu" size={24} color={theme.text} />
         </TouchableOpacity>
 
-        <Text style={styles.hello}>
-          {tr('Olá,')} <Text style={{ fontWeight: '800', color: onPrimary }}>{primeiro_nome}</Text>
-        </Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.helloSub} numberOfLines={1}>{greeting}</Text>
+          <Text style={styles.hello} numberOfLines={1}>
+            {tr('Olá, {{name}}', { name: primeiro_nome || '' })}
+          </Text>
+        </View>
 
         <TouchableOpacity
           onPress={() => navigation.navigate('Profile')}
           accessibilityLabel={tr('Abrir perfil')}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Image
-            source={
-              foto_perfil && foto_perfil.trim() !== ''
-                ? { uri: foto_perfil }
-                : require('../../../assets/perfilLendo.png')
-            }
-            style={styles.avatar}
-          />
+          {hasPhoto ? (
+            <Image source={{ uri: foto_perfil }} style={styles.avatar} onError={() => setAvatarFailed(true)} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarFallback]}>
+              <Text style={styles.avatarInitial}>{avatarInitial}</Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -1596,6 +1758,14 @@ export default function MainScreen() {
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
         }
+        ListFooterComponent={
+          libraryHasBooks && debouncedQuery.length === 0 ? (
+            <View style={styles.discoverWrap}>
+              <Text style={styles.discoverLabel}>{tr('Descobrir')}</Text>
+              {discoverSections}
+            </View>
+          ) : null
+        }
         ListHeaderComponent={
           <View>
             {/* ✅ Streak, meta do ano, lendo agora (+páginas) e primeiros passos */}
@@ -1611,10 +1781,18 @@ export default function MainScreen() {
 
             {/* Header + toggle */}
             <View style={styles.headerRow}>
-              <Text style={styles.headerTitle}>{tr('Minha Biblioteca')}</Text>
-              <TouchableOpacity style={styles.toggle} onPress={onToggleView} accessibilityLabel={tr('Alternar visualização')}>
-                <Ionicons name={isGridView ? 'list' : 'grid'} size={18} color={theme.text} />
-                <Text style={styles.toggleTxt}>{isGridView ? tr('Lista') : tr('Grade')}</Text>
+              <View style={styles.headerTitleWrap}>
+                <Text style={styles.headerTitle}>{tr('Minha Biblioteca')}</Text>
+                {counts.total > 0 && (
+                  <Text style={styles.headerCount}>{tr('{{count}} livros', { count: counts.total })}</Text>
+                )}
+              </View>
+              <TouchableOpacity
+                style={styles.toggle}
+                onPress={onToggleView}
+                accessibilityLabel={isGridView ? tr('Ver em lista') : tr('Ver em grade')}
+              >
+                <Ionicons name={isGridView ? 'list' : 'grid-outline'} size={18} color={theme.text} />
               </TouchableOpacity>
             </View>
 
@@ -1706,151 +1884,8 @@ export default function MainScreen() {
               </View>
             )}
 
-            {/* ✅ Prateleira de indicações */}
-            {showRecoShelf && (
-              <View style={styles.recoSection}>
-                <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>
-                    {allSections.length === 0 || recoColdStart ? tr('Para começar sua estante') : tr('Indicações para você')}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.recoRefreshBtn}
-                    onPress={() => refreshRecommendations({ force: true }).catch(() => { })}
-                    accessibilityLabel={tr('Atualizar indicações')}
-                  >
-                    <Ionicons name="refresh" size={18} color={theme.text} />
-                  </TouchableOpacity>
-                </View>
-
-                {recommendationsLoading && (
-                  <View style={styles.recoLoadingRow}>
-                    <ActivityIndicator size="small" color={theme.primary} />
-                    <Text style={[styles.recoHint, { color: textMuted }]}>{tr('Carregando indicações…')}</Text>
-                  </View>
-                )}
-
-                {!recommendationsLoading && recoItems.length === 0 && (
-                  <Text style={[styles.recoHint, { color: textMuted }]}>
-                    {tr('Sem indicações no momento. Toque em atualizar.')}
-                  </Text>
-                )}
-
-                {!recommendationsLoading && (recoColdStart || !hasFavoriteGenres) && (
-                  <TouchableOpacity style={styles.genreCta} onPress={() => setGenreModalVisible(true)}>
-                    <Ionicons name="sparkles" size={16} color={onPrimary} />
-                    <Text style={styles.genreCtaTxt}>
-                      {hasFavoriteGenres ? tr('Ajustar meus gêneros') : tr('Escolher meus gêneros favoritos')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {!!recommendationsError && (
-                  <Text style={[styles.recoError, { color: theme.error || '#B91C1C', marginTop: 6 }]}>
-                    {recommendationsError}
-                  </Text>
-                )}
-
-                {!recommendationsLoading && recoItems.length > 0 && (
-                  <FlatList
-                    data={recoItems}
-                    horizontal
-                    nestedScrollEnabled
-                    showsHorizontalScrollIndicator={false}
-                    keyExtractor={(b) => String(b.id)}
-                    contentContainerStyle={styles.recoList}
-                    renderItem={({ item }) => (
-                      <BookCard
-                        item={item}
-                        onPress={onRecommendationPress}
-                        styles={styles}
-                        textColorMuted={textMuted}
-                        starColor={theme.primary}
-                        emptyStarColor={theme.label}
-                        barColor={theme.primary}
-                        trackColor={theme.border}
-                      />
-                    )}
-                  />
-                )}
-              </View>
-            )}
-
-            {/* ✅ Populares no MyLibrary */}
-            {showRecoShelf && communityVisible.length >= 3 && debouncedQuery.length === 0 && (
-              <View style={styles.recoSection}>
-                <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>{tr('Populares no MyLibrary')}</Text>
-                </View>
-                <FlatList
-                  data={communityVisible}
-                  horizontal
-                  nestedScrollEnabled
-                  showsHorizontalScrollIndicator={false}
-                  keyExtractor={(b) => `c-${String(b.id)}`}
-                  contentContainerStyle={styles.recoList}
-                  renderItem={({ item }) => (
-                    <BookCard
-                      item={item}
-                      onPress={onRecommendationPress}
-                      styles={styles}
-                      textColorMuted={textMuted}
-                      starColor={theme.primary}
-                      emptyStarColor={theme.label}
-                      barColor={theme.primary}
-                      trackColor={theme.border}
-                    />
-                  )}
-                />
-              </View>
-            )}
-
-            {/* ✅ Leitores com seus gostos */}
-            {readerSuggestions.length > 0 && debouncedQuery.length === 0 && (
-              <View style={styles.recoSection}>
-                <View style={styles.recoHeaderRow}>
-                  <Text style={styles.sectionTitle}>{tr('Leitores com seus gostos')}</Text>
-                  <TouchableOpacity onPress={() => navigation.navigate('SearchFriends')}>
-                    <Text style={[styles.recoHint, { color: theme.text, fontWeight: '800' }]}>{tr('Ver mais')}</Text>
-                  </TouchableOpacity>
-                </View>
-                <FlatList
-                  data={readerSuggestions}
-                  horizontal
-                  nestedScrollEnabled
-                  showsHorizontalScrollIndicator={false}
-                  keyExtractor={(u) => `r-${u._id}`}
-                  contentContainerStyle={styles.recoList}
-                  renderItem={({ item }) => {
-                    const shared = Number(item.sharedGenresCount || 0);
-                    const mutual = Number(item.mutualFollowingCount || 0);
-                    const why = item.reason ? item.reason : mutual > 0 ? (mutual > 1 ? tr('{{count}} amigos em comum', { count: mutual }) : tr('1 amigo em comum')) : shared > 0 ? (shared > 1 ? tr('{{count}} gêneros em comum', { count: shared }) : tr('1 gênero em comum')) : tr('Leitor do MyLibrary');
-                    return (
-                      <Pressable
-                        style={styles.readerCard}
-                        onPress={() => {
-                          track('reader_suggestion_open');
-                          navigation.navigate('FriendsProfile', { friendId: item._id });
-                        }}
-                      >
-                        <Image
-                          source={item.foto_perfil ? { uri: item.foto_perfil } : require('../../../assets/perfilLendo.png')}
-                          style={styles.readerAvatar}
-                        />
-                        <Text style={styles.readerName} numberOfLines={1}>
-                          {String(item.nome_completo || item.username || tr('Leitor')).split(' ').slice(0, 2).join(' ')}
-                        </Text>
-                        <Text style={[styles.readerWhy, { color: textMuted }]} numberOfLines={2}>
-                          {why}
-                        </Text>
-                        <View style={styles.readerBtn}>
-                          <Text style={styles.readerBtnTxt}>{tr('Ver perfil')}</Text>
-                        </View>
-                      </Pressable>
-                    );
-                  }}
-                />
-              </View>
-            )}
+            {/* Sem livros ainda: indicações no topo para começar a estante */}
+            {!libraryHasBooks && discoverSections}
 
             {/* Sem resultados */}
             {debouncedQuery.length > 0 && sections.length === 0 && (
@@ -2089,41 +2124,64 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     container: { flex: 1, backgroundColor: t.bg, paddingBottom: 50 },
 
     topBar: {
-      backgroundColor: t.primary,
+      backgroundColor: t.bg,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 14,
+      paddingHorizontal: 16,
       paddingBottom: 10,
       gap: 12,
       minHeight: 56,
     },
-    iconBtn: { padding: 6, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.05)' },
-    hello: { flex: 1, textAlign: 'center', fontSize: 20, color: onPrimary, fontWeight: '600' },
+    iconBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.card,
+      borderWidth: 1,
+      borderColor: t.border,
+    },
+    helloSub: { fontSize: 13, color: t.textSecondary },
+    hello: { fontSize: 22, color: t.text, fontWeight: '800' },
     avatar: {
       width: 44,
       height: 44,
       borderRadius: 22,
-      backgroundColor: '#fff',
-      borderWidth: 1,
-      borderColor: '#fff',
+      backgroundColor: t.border,
+      borderWidth: 2,
+      borderColor: t.primary,
+    },
+    avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: t.card },
+    avatarInitial: { fontSize: 18, fontWeight: '800', color: t.text },
+    discoverWrap: { marginTop: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: t.border },
+    discoverLabel: {
+      paddingHorizontal: 16,
+      fontSize: 12,
+      fontWeight: '800',
+      letterSpacing: 1,
+      textTransform: 'uppercase',
+      color: t.textSecondary,
+      marginBottom: 4,
     },
 
     headerRow: {
       paddingHorizontal: 16,
-      paddingTop: 14,
+      paddingTop: 24,
       paddingBottom: 6,
       flexDirection: 'row',
       alignItems: 'center',
     },
-    headerTitle: { fontSize: 28, color: t.text, fontWeight: '800', flex: 1 },
+    headerTitleWrap: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+    headerTitle: { fontSize: 20, color: t.text, fontWeight: '800' },
+    headerCount: { fontSize: 13, color: t.textSecondary },
     toggle: {
-      flexDirection: 'row',
+      width: 40,
+      height: 40,
       alignItems: 'center',
-      gap: 6,
+      justifyContent: 'center',
       backgroundColor: t.card,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 999,
+      borderRadius: 12,
       borderWidth: 1,
       borderColor: t.border,
     },
@@ -2178,7 +2236,7 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     listContent: { paddingBottom: 24 },
 
     section: { paddingHorizontal: 16, paddingTop: 14 },
-    sectionTitle: { fontSize: 20, fontWeight: '800', color: t.text, marginBottom: 10 },
+    sectionTitle: { fontSize: 18, fontWeight: '800', color: t.text, marginBottom: 10 },
 
     hList: { paddingRight: 8 },
 
