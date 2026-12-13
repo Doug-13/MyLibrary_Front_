@@ -58,11 +58,11 @@ const SectionLabel = ({ children, theme }) => (
 
 const CustomDrawerContent = (props) => {
   const navigation = useNavigation();
-  const { logout, user } = useContext(AuthContext);
+  const { logout, user, nome_completo, foto_perfil } = useContext(AuthContext);
   const { theme } = useContext(ThemeContext);
 
-  const userName = user?.data?.nome || '';
-  const fotoUrl = user?.data?.foto_url;
+  const userName = nome_completo || user?.data?.nome || '';
+  const fotoUrl = foto_perfil || user?.data?.foto_url;
   const initial = (userName.trim()[0] || 'M').toUpperCase();
 
   // Rota ativa (considera a rota aninhada nas abas de baixo)

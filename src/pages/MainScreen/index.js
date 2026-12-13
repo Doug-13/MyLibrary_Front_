@@ -2219,7 +2219,7 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       borderColor: t.border,
     },
     helloSub: { fontSize: 13, color: t.textSecondary },
-    hello: { fontSize: 22, color: t.text, fontWeight: '800' },
+    hello: { fontSize: 22, color: t.text, fontWeight: '900' },
     avatar: {
       width: 44,
       height: 44,
@@ -2228,8 +2228,8 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       borderWidth: 2,
       borderColor: t.primary,
     },
-    avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: t.card },
-    avatarInitial: { fontSize: 18, fontWeight: '800', color: t.text },
+    avatarFallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: t.primarySoft || t.card },
+    avatarInitial: { fontSize: 18, fontWeight: '900', color: t.primaryText || t.text },
     discoverWrap: { marginTop: 8 },
     tabsRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: t.bg },
     tabBtn: {
@@ -2242,9 +2242,9 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    tabBtnOn: { backgroundColor: t.text, borderColor: t.text },
+    tabBtnOn: { backgroundColor: t.chipOn || t.text, borderColor: t.chipOn || t.text },
     tabTxt: { fontSize: 13, fontWeight: '800', color: t.text },
-    tabTxtOn: { color: t.bg },
+    tabTxtOn: { color: t.onChipOn || t.bg },
     showSectionTitle: { fontSize: 20, fontWeight: '900', color: t.text },
     showCard: { width: 108, marginRight: 12 },
     showCover: { width: 108, height: 162, borderRadius: 8, backgroundColor: t.border },
@@ -2336,7 +2336,7 @@ function mkStyles(t, onPrimary, recoCardHeight) {
     },
     chipActive: { backgroundColor: t.primary, borderColor: t.primary },
     chipTxt: { color: t.text, fontWeight: '600' },
-    chipTxtActive: { color: '#111827' },
+    chipTxtActive: { color: t.onPrimary || '#111827' },
 
     badge: {
       minWidth: 22,
@@ -2347,7 +2347,7 @@ function mkStyles(t, onPrimary, recoCardHeight) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeActive: { backgroundColor: '#111827' },
+    badgeActive: { backgroundColor: t.onPrimary || '#111827' },
     badgeTxt: { color: '#fff', fontSize: 12, fontWeight: '700' },
 
     listContent: { paddingBottom: 24 },
