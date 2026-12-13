@@ -28,6 +28,9 @@ import { AuthContext } from '../../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../../config/api.js';
 import { t } from '../../../i18n';
 
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─── Wrapper que garante cor do texto no Android ──────────────────────────────
 const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
   <TextInput
@@ -43,7 +46,7 @@ const StyledInput = ({ isDarkMode, fieldBg, fieldBorder, style, ...props }) => (
         borderColor: fieldBorder,
       },
       style,
-      { color: isDarkMode ? '#FFFFFF' : '#2D3436' }, // sempre último — prioridade no Android
+      { color: pal(isDarkMode).text }, // sempre último — prioridade no Android
     ]}
     keyboardAppearance={isDarkMode ? 'dark' : 'light'}
     selectionColor={isDarkMode ? '#FFD700' : '#2D3436'}
@@ -80,14 +83,14 @@ const CreateCommunity = () => {
 
   // ── Cores calculadas diretamente ──
   const onPrimary = '#2D3436';
-  const headerBorder = isDarkMode ? '#3A3208' : '#F6E68B';
+  const headerBorder = pal(isDarkMode).border;
   const heroBg = isDarkMode ? '#1C1600' : '#FFF6B0';
-  const heroText = isDarkMode ? '#FFFFFF' : '#2D3436';
+  const heroText = pal(isDarkMode).text;
   const heroTextSub = isDarkMode ? '#CCCCCC' : '#636E72';
   const heroIconBg = isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)';
-  const fieldBg = isDarkMode ? '#1A1A1A' : '#FFFFFF';
-  const fieldBorder = isDarkMode ? '#3A3A3A' : '#E0E0E0';
-  const pickerText = isDarkMode ? '#FFFFFF' : '#2D3436';
+  const fieldBg = pal(isDarkMode).card;
+  const fieldBorder = pal(isDarkMode).border;
+  const pickerText = pal(isDarkMode).text;
   const coverPlaceholderBg = isDarkMode ? '#1A1A1A' : '#F8F9FA';
 
 
@@ -186,21 +189,13 @@ const CreateCommunity = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       {/* HEADER */}
-      <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-        <View style={styles.heroRow}>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('CommunitiesHome')}
-            style={styles.iconBtn}
-            accessibilityLabel={t('Voltar')}
-          >
-            <Ionicons name="chevron-back" size={22} color={onPrimary} />
-          </TouchableOpacity>
-
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Criar comunidade')}</Text>
-
+      <ScreenHeader
+        title={t('Criar comunidade')}
+        onBack={() => navigation.navigate('CommunitiesHome')}
+        right={
           <TouchableOpacity
             onPress={handleCreate}
             style={styles.iconBtn}
@@ -208,11 +203,11 @@ const CreateCommunity = () => {
             disabled={saving}
           >
             {saving
-              ? <ActivityIndicator size="small" color={onPrimary} />
-              : <Ionicons name="checkmark" size={22} color={onPrimary} />}
+              ? <ActivityIndicator size="small" color={theme.text} />
+              : <Ionicons name="checkmark" size={22} color={theme.text} />}
           </TouchableOpacity>
-        </View>
-      </View>
+        }
+      />
 
       <ScrollView
         style={[styles.container, { backgroundColor: theme.bg || theme.background }]}

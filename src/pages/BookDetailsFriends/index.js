@@ -25,6 +25,7 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -132,36 +133,17 @@ export default function BookDetailsFriends({ route }) {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]} edges={['top', 'bottom']}>
-      <StatusBar barStyle={barStyle} backgroundColor={theme.primary} />
+      <StatusBar barStyle={barStyle} backgroundColor={theme.bg} />
 
       {/* AppBar */}
-      <View
-        style={[
-          styles.appbar,
-          {
-            backgroundColor: theme.primary,
-            borderBottomColor: '#F6E68B',
-            paddingLeft: 12 + insets.left,
-            paddingRight: 12 + insets.right,
-          },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => {
-            if (backFriendId) navigation.navigate('FriendsProfile', { friendId: backFriendId });
-            else navigation.goBack();
-          }}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Icon name="arrow-back" size={24} color={theme.text} />
-        </TouchableOpacity>
-
-        <Text style={[styles.appbarTitle, { color: theme.text }]} numberOfLines={1}>
-          {book?.title || t('Detalhes')}
-        </Text>
-
-        <View style={{ width: 24 }} />
-      </View>
+      <ScreenHeader
+        title={book?.title || t('Detalhes')}
+        onBack={() => {
+          if (backFriendId) navigation.navigate('FriendsProfile', { friendId: backFriendId });
+          else navigation.goBack();
+        }}
+        style={{ paddingLeft: 8 + insets.left, paddingRight: 8 + insets.right }}
+      />
 
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: scrollPadBottom }]}

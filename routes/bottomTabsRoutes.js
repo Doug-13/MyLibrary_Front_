@@ -12,6 +12,7 @@ import ChatScreen from '../src/pages/ChatScreen';
 import FriendsView from '../src/pages/FriendsView';
 
 import { AuthContext } from '../context/AuthContext.js';
+import { ThemeContext } from '../context/ThemeContext';
 import { API_BASE_URL } from '../src/config/api.js';
 import { t } from '../src/i18n';
 
@@ -40,11 +41,17 @@ async function loadReadSet(userId) {
 const EmptyScreen = memo(() => null);
 
 // ✅ Botão central agora fica RELATIVO ao TabBar (sem position absolute na tela)
-function CustomAddButton({ onPress }) {
+function CustomAddButton({ onPress, theme }) {
   return (
     <View style={styles.customButtonSlot} pointerEvents="box-none">
-      <TouchableOpacity activeOpacity={0.9} style={styles.customButton} onPress={onPress}>
-        <MaterialIcons name="add" size={28} color="#111827" />
+      <TouchableOpacity
+        activeOpacity={0.9}
+        style={[styles.customButton, { backgroundColor: theme.primary, borderColor: theme.surface }]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={t('Adicionar livro')}
+      >
+        <MaterialIcons name="add" size={28} color={theme.onPrimary} />
       </TouchableOpacity>
     </View>
   );
@@ -52,6 +59,7 @@ function CustomAddButton({ onPress }) {
 
 function BottomTabsRoutes({ navigation }) {
   const { userMongoId } = useContext(AuthContext);
+  const { theme } = useContext(ThemeContext);
   const insets = useSafeAreaInsets();
 
   const bottomInset = Math.max(insets.bottom, 8);
@@ -99,9 +107,8 @@ function BottomTabsRoutes({ navigation }) {
     }, [fetchUnreadCount])
   );
 
-  const TAB_BASE_HEIGHT = 60;
+  const TAB_BASE_HEIGHT = 64;
   const TAB_HEIGHT = TAB_BASE_HEIGHT + bottomInset;
-  const onPrimary = '#111827';
 
   return (
     <Tab.Navigator
@@ -109,10 +116,10 @@ function BottomTabsRoutes({ navigation }) {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarActiveTintColor: '#f3d00f',
-        tabBarInactiveTintColor: 'gray',
+        tabBarActiveTintColor: theme.text,
+        tabBarInactiveTintColor: theme.textSecondary,
 
-        tabBarIcon: ({ color }) => {
+        tabBarIcon: ({ color, focused }) => {
           // ✅ não renderiza ícone no “botão central”
           if (route.name === 'AddBookButton') return null;
 
@@ -122,23 +129,20 @@ function BottomTabsRoutes({ navigation }) {
           else if (route.name === 'Chat') iconName = 'chat';
           else if (route.name === 'Amigos') iconName = 'group';
 
-          const IconEl = <MaterialIcons name={iconName} size={28} color={color} />;
-
-          if (route.name !== 'Chat') return IconEl;
-
-          const showDot = unreadCount > 0;
+          // Padrão: ícone dentro de uma pílula amarela clara quando a aba está ativa
+          const showDot = route.name === 'Chat' && unreadCount > 0;
           return (
-            <View style={{ width: 28, height: 28 }}>
-              {IconEl}
-              {showDot && <View style={styles.redDot} />}
+            <View style={[styles.iconPill, focused && { backgroundColor: theme.primarySoft }]}>
+              <MaterialIcons name={iconName} size={24} color={focused ? theme.primaryText : color} />
+              {showDot && <View style={[styles.redDot, { backgroundColor: theme.error, borderColor: theme.surface }]} />}
             </View>
           );
         },
 
         tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopWidth: 1,
-          borderTopColor: '#E0E0E0',
+          backgroundColor: theme.surface,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.border,
 
           height: TAB_HEIGHT,
           paddingBottom: bottomInset,
@@ -159,6 +163,7 @@ function BottomTabsRoutes({ navigation }) {
 
         tabBarLabelStyle: {
           fontSize: 12,
+          fontWeight: '700',
           marginBottom: Platform.OS === 'android' ? 2 : 0,
         },
 
@@ -191,6 +196,7 @@ function BottomTabsRoutes({ navigation }) {
           tabBarButton: (props) => (
             <CustomAddButton
               {...props}
+              theme={theme}
               onPress={() => navigation.navigate('SearchBooks')}
             />
           ),
@@ -235,7 +241,7 @@ const styles = StyleSheet.create({
     width: FAB_SIZE,
     height: FAB_SIZE,
     borderRadius: FAB_SIZE / 2,
-    backgroundColor: '#f3d00f',
+    borderWidth: 4,
     alignItems: 'center',
     justifyContent: 'center',
 
@@ -249,16 +255,22 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
   },
 
+  iconPill: {
+    width: 56,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
   redDot: {
     position: 'absolute',
-    right: -2,
-    top: -2,
+    right: 12,
+    top: 2,
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#DC2626',
     borderWidth: 1.5,
-    borderColor: '#fff',
   },
 });
 

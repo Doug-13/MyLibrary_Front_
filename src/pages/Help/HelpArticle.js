@@ -5,6 +5,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const SPACING = { md: 16 };
 const RADIUS = 12;
 const ELEV = 2;
@@ -50,14 +51,11 @@ export default function HelpArticle() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.hero}>
-        <View style={styles.heroRow}>
-          <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>{t('Ajuda')}</Text>
-          <View style={{ width: 26 }} />
-        </View>
-        <Text style={styles.heroSubtitle}>{t(article.title)}</Text>
-      </View>
+      <ScreenHeader
+        title={t('Ajuda')}
+        subtitle={t(article.title)}
+        onBack={goBackToSettings}
+      />
 
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         <View style={styles.card}>

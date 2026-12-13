@@ -22,6 +22,9 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { t, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 const INITIAL_RANKING_LIMIT = 10;
 const FULL_RANKING_LIMIT = 100;
 const DAILY_READING_GOAL = 20;
@@ -150,7 +153,7 @@ export default function RankingChallengesScreen() {
       listRowBg: 'transparent',
       currentRow: isDark ? '#2B2613' : '#FFFBE5',
       currentRowBorder: theme.primary,
-      currentRowText: isDark ? '#FFFFFF' : '#2D3436',
+      currentRowText: pal(isDark).text,
       currentRowSubtext: isDark ? '#D9C97F' : '#636E72',
       currentRowValue: theme.primary,
       featuredCard: isDark ? '#221E10' : '#FFFBE5',
@@ -352,37 +355,16 @@ export default function RankingChallengesScreen() {
   );
 
   const Header = (
-    <View
-      style={[
-        styles.header,
-        {
-          backgroundColor: theme.primary || '#F3D00F',
-          borderBottomColor: ui.headerBorder,
-        },
-      ]}
-    >
-      <TouchableOpacity
-        onPress={() => navigation.goBack()}
-        style={styles.iconBtn}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        accessibilityLabel={t('Voltar')}
-      >
-        <Icon name="arrow-back" size={22} color={ui.onPrimary} />
-      </TouchableOpacity>
-
-      <View style={{ flex: 1, alignItems: 'center' }}>
-        <Text style={styles.headerTitle}>{t('Ranking')}</Text>
-        <Text style={styles.headerSub}>{t('Classificação · Leiturômetro')}</Text>
-      </View>
-
-      <View style={styles.iconBtn} />
-    </View>
+    <ScreenHeader
+      title={t('Ranking')}
+      subtitle={t('Classificação · Leiturômetro')}
+    />
   );
 
   if (isLoading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary || '#F3D00F' }} edges={['top']}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary || '#F3D00F'} translucent={false} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['bottom']}>
           {Header}
           <View style={styles.loaderWrap}>
@@ -394,8 +376,8 @@ export default function RankingChallengesScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary || '#F3D00F' }} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary || '#F3D00F'} translucent={false} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['bottom']}>
         {Header}

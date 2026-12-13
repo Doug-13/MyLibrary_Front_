@@ -32,6 +32,9 @@ import { useDarkMode } from '../../../hooks/useDarkMode.js';
 import { APP_NAME, APP_VERSION, APP_LINK, APP_LOGO, SHARE_CONFIG } from '../../../config/appConfig.js';
 import { t as tr, getLocale } from '../../../i18n';
 
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const normalizeId = value => {
   if (!value) return null;
@@ -297,27 +300,27 @@ const CommunityDetail = () => {
   const commentInputRef = useRef(null);
 
   const onPrimary = '#2D3436';
-  const headerBorder = isDarkMode ? '#3A3208' : '#F6E68B';
+  const headerBorder = pal(isDarkMode).border;
   const searchBg = isDarkMode ? '#2A2A2A' : '#F5F5F5';
-  const searchBorder = isDarkMode ? '#3A3A3A' : '#E0E0E0';
-  const modalBg = isDarkMode ? '#1E1E1E' : '#FFFFFF';
-  const modalText = isDarkMode ? '#FFFFFF' : '#2D3436';
-  const modalTextSub = isDarkMode ? '#B0B0B0' : '#636E72';
-  const modalCloseBg = isDarkMode ? '#2A2A2A' : '#F4F5F7';
+  const searchBorder = pal(isDarkMode).border;
+  const modalBg = pal(isDarkMode).card;
+  const modalText = pal(isDarkMode).text;
+  const modalTextSub = pal(isDarkMode).textSecondary;
+  const modalCloseBg = pal(isDarkMode).surfaceAlt;
   const userRowBg = isDarkMode ? '#2A2A2A' : '#FAFAFA';
   const userRowBgSel = isDarkMode ? '#3A3A2A' : '#FFF8D6';
-  const userNameColor = isDarkMode ? '#FFFFFF' : '#2D3436';
-  const userSubColor = isDarkMode ? '#AAAAAA' : '#636E72';
-  const inputTextColor = isDarkMode ? '#FFFFFF' : '#2D3436';
+  const userNameColor = pal(isDarkMode).text;
+  const userSubColor = pal(isDarkMode).textSecondary;
+  const inputTextColor = pal(isDarkMode).text;
   const commentBg = isDarkMode ? '#252525' : '#F8F9FA';
-  const commentBorder = isDarkMode ? '#333' : '#EBEBEB';
-  const tabBarBg = isDarkMode ? '#1A1A1A' : '#FFFFFF';
+  const commentBorder = pal(isDarkMode).border;
+  const tabBarBg = pal(isDarkMode).card;
   const tabBarBorder = isDarkMode ? '#2A2A2A' : '#F0F0F0';
   const statCardBg = isDarkMode ? '#1E1E1E' : '#FAFAFA';
   const statCardBorder = isDarkMode ? '#2A2A2A' : '#F0F0F0';
 
   const pollBg = isDarkMode ? '#1A1500' : '#FFFBEB';
-  const pollBorder = isDarkMode ? '#4A3A00' : '#FDE68A';
+  const pollBorder = pal(isDarkMode).primarySoft;
   const pollOptBg = isDarkMode ? '#2A2000' : '#FFFFFF';
   const pollOptBorder = isDarkMode ? '#5A4A00' : '#E0E0E0';
   const bookBg = isDarkMode ? '#1A1230' : '#F5F3FF';
@@ -1371,16 +1374,11 @@ const CommunityDetail = () => {
   if (loading) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
-        <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-          <View style={styles.headerRow}>
-            <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn}>
-              <Ionicons name="chevron-back" size={22} color={onPrimary} />
-            </TouchableOpacity>
-            <Text style={[styles.headerTitle, { color: onPrimary }]}>{tr('Comunidade')}</Text>
-            <View style={styles.iconBtn} />
-          </View>
-        </View>
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
+        <ScreenHeader
+          title={tr('Comunidade')}
+          onBack={() => navigation.navigate('CommunitiesHome')}
+        />
         <View style={styles.centerState}><ActivityIndicator size="large" color={theme.primary || '#F3D00F'} /></View>
       </SafeAreaView>
     );
@@ -1390,7 +1388,7 @@ const CommunityDetail = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       {/* ViewShot oculto para compartilhamento */}
       <View pointerEvents="none" style={styles.shareCaptureRoot}>
@@ -1417,17 +1415,15 @@ const CommunityDetail = () => {
         </ViewShot>
       </View>
 
-      <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-        <View style={styles.headerRow}>
-          <TouchableOpacity onPress={() => navigation.navigate('CommunitiesHome')} style={styles.iconBtn}>
-            <Ionicons name="chevron-back" size={22} color={onPrimary} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>{tr('Comunidade')}</Text>
+      <ScreenHeader
+        title={tr('Comunidade')}
+        onBack={() => navigation.navigate('CommunitiesHome')}
+        right={
           <TouchableOpacity onPress={() => setOverflowMenuVisible(true)} style={styles.iconBtn}>
-            <Icon name="more-vert" size={22} color={onPrimary} />
+            <Icon name="more-vert" size={22} color={theme.text} />
           </TouchableOpacity>
-        </View>
-      </View>
+        }
+      />
 
       <ScrollView
         style={[styles.container, { backgroundColor: theme.bg || theme.background }]}
@@ -1440,7 +1436,7 @@ const CommunityDetail = () => {
           <Image source={{ uri: community.coverImage }} style={styles.coverImage} />
         ) : (
           <View style={[styles.coverFallback, { backgroundColor: isDarkMode ? '#1C1600' : '#FFF6B0' }]}>
-            <Icon name="groups" size={40} color={isDarkMode ? '#FFFFFF' : '#2D3436'} />
+            <Icon name="groups" size={40} color={pal(isDarkMode).text} />
           </View>
         )}
 
@@ -1451,7 +1447,7 @@ const CommunityDetail = () => {
           )}
           <View style={styles.metaChipsRow}>
             {[getTypeLabel(community.type), getVisibilityLabel(community.visibility), community.category].filter(Boolean).map((label, i) => (
-              <View key={i} style={[styles.metaChip, { backgroundColor: isDarkMode ? '#2A2A2A' : '#F4F5F7', borderColor: theme.border }]}>
+              <View key={i} style={[styles.metaChip, { backgroundColor: pal(isDarkMode).surfaceAlt, borderColor: theme.border }]}>
                 <Text style={[styles.metaChipText, { color: theme.textSecondary }]}>{label}</Text>
               </View>
             ))}
@@ -1499,7 +1495,7 @@ const CommunityDetail = () => {
                 padding: 12,
                 marginTop: 12,
                 backgroundColor: isDarkMode ? '#1C1500' : '#FFFBEB',
-                borderColor: isDarkMode ? '#4A3A00' : '#FDE68A',
+                borderColor: pal(isDarkMode).primarySoft,
               }}
               onPress={() => navigation.navigate('CommunityPendingRequests', {
                 communityId,
@@ -1746,7 +1742,7 @@ const CommunityDetail = () => {
               <View
                 style={[
                   styles.overflowIconWrap,
-                  { backgroundColor: isDarkMode ? '#2A2A2A' : '#F4F5F7' },
+                  { backgroundColor: pal(isDarkMode).surfaceAlt },
                 ]}
               >
                 <Icon name="close" size={18} color={modalTextSub} />
@@ -1822,7 +1818,7 @@ const CommunityDetail = () => {
               </View>
               <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 130 }]} placeholder={tr('Digite o comentário...')} placeholderTextColor={modalTextSub} multiline value={editingCommentText} onChangeText={setEditingCommentText} maxLength={1000} textAlignVertical="top" keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
               <View style={styles.modalActions}>
-                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditComment} disabled={editCommentSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
+                <Pressable style={[styles.modalSecBtn, { borderColor: pal(isDarkMode).border, backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditComment} disabled={editCommentSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
                 <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSaveEditedComment} disabled={editCommentSaving}>
                   {editCommentSaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Salvar')}</Text></>}
                 </Pressable>
@@ -1843,7 +1839,7 @@ const CommunityDetail = () => {
               </View>
               <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 130 }]} placeholder={tr('Digite o conteúdo do post...')} placeholderTextColor={modalTextSub} multiline value={editingPostText} onChangeText={setEditingPostText} maxLength={3000} textAlignVertical="top" keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
               <View style={styles.modalActions}>
-                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditPost} disabled={editPostSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
+                <Pressable style={[styles.modalSecBtn, { borderColor: pal(isDarkMode).border, backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={handleCloseEditPost} disabled={editPostSaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
                 <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSaveEditedPost} disabled={editPostSaving}>
                   {editPostSaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Salvar')}</Text></>}
                 </Pressable>
@@ -1877,7 +1873,7 @@ const CommunityDetail = () => {
                   const username = user?.username || user?.userName || '';
                   const photo = extractPhotoUrl(user);
                   return (
-                    <View key={userId} style={[styles.userRow, { backgroundColor: userRowBg, borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0' }]}>
+                    <View key={userId} style={[styles.userRow, { backgroundColor: userRowBg, borderColor: pal(isDarkMode).border }]}>
                       {photo ? <Image source={{ uri: photo }} style={styles.userAvatarImg} /> : (
                         <View style={[styles.userAvatar, { backgroundColor: theme.primary }]}>
                           <Text style={[styles.userAvatarText, { color: '#2D3436' }]}>{getInitials(name)}</Text>
@@ -1940,7 +1936,7 @@ const CommunityDetail = () => {
                   const photo = extractPhotoUrl(user);
                   const isSel = selectedInviteUsers.some(i => normalizeId(i?._id || i?.id || i?.userId) === uid);
                   return (
-                    <Pressable key={uid} style={[styles.userRow, { backgroundColor: userRowBg, borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0' }, isSel && { borderColor: theme.primary, backgroundColor: userRowBgSel }]} onPress={() => toggleUserSelection(user)}>
+                    <Pressable key={uid} style={[styles.userRow, { backgroundColor: userRowBg, borderColor: pal(isDarkMode).border }, isSel && { borderColor: theme.primary, backgroundColor: userRowBgSel }]} onPress={() => toggleUserSelection(user)}>
                       {photo ? <Image source={{ uri: photo }} style={styles.userAvatarImg} /> : <View style={[styles.userAvatar, { backgroundColor: theme.primary }]}><Text style={[styles.userAvatarText, { color: '#2D3436' }]}>{getInitials(name)}</Text></View>}
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.userName, { color: userNameColor }]}>{name}</Text>
@@ -1955,7 +1951,7 @@ const CommunityDetail = () => {
               )}
             </ScrollView>
             <View style={styles.modalActions}>
-              <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeInviteModal} disabled={inviteSending}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
+              <Pressable style={[styles.modalSecBtn, { borderColor: pal(isDarkMode).border, backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeInviteModal} disabled={inviteSending}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
               <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSendInvites} disabled={inviteSending}>
                 {inviteSending ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="send" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Enviar')}{selectedInviteUsers.length > 0 ? ` (${selectedInviteUsers.length})` : ''}</Text></>}
               </Pressable>
@@ -2014,7 +2010,7 @@ const CommunityDetail = () => {
                 <TextInput style={[styles.communityTextArea, { color: inputTextColor, borderColor: searchBorder, backgroundColor: searchBg, minHeight: 120 }]} placeholder={tr('Uma regra por linha')} placeholderTextColor={modalTextSub} value={communityForm.rulesText} onChangeText={v => updateCommunityField('rulesText', v)} multiline keyboardAppearance={isDarkMode ? 'dark' : 'light'} />
               </ScrollView>
               <View style={styles.modalActions}>
-                <Pressable style={[styles.modalSecBtn, { borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0', backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeEditCommunityModal} disabled={communitySaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
+                <Pressable style={[styles.modalSecBtn, { borderColor: pal(isDarkMode).border, backgroundColor: isDarkMode ? '#2A2A2A' : '#FFFFFF' }]} onPress={closeEditCommunityModal} disabled={communitySaving}><Text style={[styles.modalSecBtnText, { color: modalText }]}>{tr('Cancelar')}</Text></Pressable>
                 <Pressable style={[styles.modalPriBtn, { backgroundColor: theme.primary }]} onPress={handleSaveCommunity} disabled={communitySaving}>
                   {communitySaving ? <ActivityIndicator size="small" color="#2D3436" /> : <><Icon name="save" size={15} color="#2D3436" /><Text style={[styles.modalPriBtnText, { color: '#2D3436' }]}>{tr('Salvar')}</Text></>}
                 </Pressable>
@@ -2207,7 +2203,7 @@ const createStyles = (theme, isDarkMode) =>
     replyBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1 },
     replyBannerText: { flex: 1, fontSize: 12, fontWeight: '600' },
     commentInputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1 },
-    commentInput: { flex: 1, fontSize: 14, lineHeight: 20, minHeight: 46, maxHeight: 110, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: isDarkMode ? '#3A3A3A' : '#E0E0E0' },
+    commentInput: { flex: 1, fontSize: 14, lineHeight: 20, minHeight: 46, maxHeight: 110, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: pal(isDarkMode).border },
     commentSendBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
 
     // Share

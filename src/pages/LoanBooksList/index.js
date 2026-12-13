@@ -24,6 +24,9 @@ import AdBanner from '../../ads/AdBanner';
 import { t, getLocale } from '../../i18n';
 
 
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmt = (d) => {
   const v = d ? new Date(d) : null;
@@ -61,7 +64,7 @@ const LoanRow = ({ loan, type, isDark }) => {
           <View style={[loanRowStyles.avatar, { backgroundColor: overdue ? '#DC354520' : accent + '22' }]}>
             <Icon name="person" size={14} color={overdue ? '#DC3545' : accent} />
           </View>
-          <Text style={[loanRowStyles.name, { color: isDark ? '#FFFFFF' : '#1A202C' }]} numberOfLines={1}>
+          <Text style={[loanRowStyles.name, { color: pal(isDark).text }]} numberOfLines={1}>
             {name}
           </Text>
           {type === 'active' && (
@@ -83,13 +86,13 @@ const LoanRow = ({ loan, type, isDark }) => {
           <View style={loanRowStyles.dateItem}>
             <Icon name="calendar-today" size={11} color={isDark ? '#888' : '#94A3B8'} />
             <Text style={[loanRowStyles.dateLabel, { color: isDark ? '#888' : '#94A3B8' }]}>{t('Saída')}</Text>
-            <Text style={[loanRowStyles.dateValue, { color: isDark ? '#CCC' : '#4A5568' }]}>{loanDate}</Text>
+            <Text style={[loanRowStyles.dateValue, { color: pal(isDark).textSecondary }]}>{loanDate}</Text>
           </View>
           <View style={loanRowStyles.dateDivider} />
           <View style={loanRowStyles.dateItem}>
             <Icon name="event-available" size={11} color={overdue ? '#DC3545' : (isDark ? '#888' : '#94A3B8')} />
             <Text style={[loanRowStyles.dateLabel, { color: overdue ? '#DC3545' : (isDark ? '#888' : '#94A3B8') }]}>{t('Devolução')}</Text>
-            <Text style={[loanRowStyles.dateValue, { color: overdue ? '#DC3545' : (isDark ? '#CCC' : '#4A5568') }]}>{returnDate}</Text>
+            <Text style={[loanRowStyles.dateValue, { color: overdue ? '#DC3545' : (pal(isDark).textSecondary) }]}>{returnDate}</Text>
           </View>
         </View>
       </View>
@@ -120,10 +123,10 @@ const BookCard = ({ item, isDark, theme }) => {
   const returnedCount = item.returnedLoans?.length  || 0;
   const hasOverdue    = (item.activeLoans || []).some(l => isOverdue(l.returnDate ?? l.return_date));
 
-  const cardBg     = isDark ? '#1E1E1E' : '#FFFFFF';
+  const cardBg     = pal(isDark).card;
   const cardBorder = hasOverdue
     ? (isDark ? '#DC354540' : '#FECACA')
-    : (isDark ? '#2C2C2C'   : '#E5E7EB');
+    : (pal(isDark).border);
 
   return (
     <TouchableOpacity
@@ -141,11 +144,11 @@ const BookCard = ({ item, isDark, theme }) => {
         </View>
 
         <View style={bookCardStyles.meta}>
-          <Text style={[bookCardStyles.title, { color: isDark ? '#FFFFFF' : '#1A202C' }]} numberOfLines={2}>
+          <Text style={[bookCardStyles.title, { color: pal(isDark).text }]} numberOfLines={2}>
             {item.title}
           </Text>
           {!!item.author && (
-            <Text style={[bookCardStyles.author, { color: isDark ? '#B0B0B0' : '#636E72' }]} numberOfLines={1}>
+            <Text style={[bookCardStyles.author, { color: pal(isDark).textSecondary }]} numberOfLines={1}>
               {item.author}
             </Text>
           )}
@@ -153,12 +156,12 @@ const BookCard = ({ item, isDark, theme }) => {
           <View style={bookCardStyles.pillsRow}>
             {!!item.genre && (
               <View style={[bookCardStyles.pill, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' }]}>
-                <Text style={[bookCardStyles.pillText, { color: isDark ? '#B0B0B0' : '#636E72' }]}>{item.genre}</Text>
+                <Text style={[bookCardStyles.pillText, { color: pal(isDark).textSecondary }]}>{item.genre}</Text>
               </View>
             )}
             {!!item.status && (
               <View style={[bookCardStyles.pill, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9' }]}>
-                <Text style={[bookCardStyles.pillText, { color: isDark ? '#B0B0B0' : '#636E72' }]}>{item.status}</Text>
+                <Text style={[bookCardStyles.pillText, { color: pal(isDark).textSecondary }]}>{item.status}</Text>
               </View>
             )}
           </View>
@@ -248,12 +251,12 @@ const LoanBooksList = () => {
   const isDark          = useDarkMode();
   const navigation      = useNavigation();
 
-  const bg     = isDark ? '#121212' : '#F8F9FA';
-  const card   = isDark ? '#1E1E1E' : '#FFFFFF';
-  const border = isDark ? '#2C2C2C' : '#E5E7EB';
-  const text   = isDark ? '#FFFFFF' : '#1A202C';
-  const sub    = isDark ? '#B0B0B0' : '#636E72';
-  const headerBorder = isDark ? '#3A3208' : '#F6E68B';
+  const bg     = pal(isDark).bg;
+  const card   = pal(isDark).card;
+  const border = pal(isDark).border;
+  const text   = pal(isDark).text;
+  const sub    = pal(isDark).textSecondary;
+  const headerBorder = pal(isDark).border;
 
   const [loanedBooks, setLoanedBooks] = useState([]);
   const [loading, setLoading]         = useState(true);
@@ -324,18 +327,15 @@ const LoanBooksList = () => {
     <SafeAreaView style={[styles.root, { backgroundColor: bg }]}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primary || '#F3D00F'}
+        backgroundColor={theme.bg}
         translucent={false}
       />
 
       {/* ── HEADER ── */}
-      <View style={[styles.header, { backgroundColor: theme.primary || '#F3D00F', borderBottomColor: headerBorder }]}>
-        <TouchableOpacity onPress={() => navigation.navigate('Estatisticas')} style={styles.iconBtn} accessibilityLabel={t('Voltar')}>
-          <Icon name="arrow-back" size={22} color="#2D3436" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{t('Livros Emprestados')}</Text>
-        <View style={styles.iconBtn} />
-      </View>
+      <ScreenHeader
+        title={t('Livros Emprestados')}
+        onBack={() => navigation.navigate('Estatisticas')}
+      />
 
       <FlatList
         data={filteredBooks}
@@ -352,12 +352,12 @@ const LoanBooksList = () => {
             </View>
 
             {/* Hero card */}
-            <View style={[styles.heroCard, { backgroundColor: isDark ? '#1C1600' : '#FFF6B0', borderColor: isDark ? '#3A3208' : '#F6E68B' }]}>
+            <View style={[styles.heroCard, { backgroundColor: isDark ? '#1C1600' : '#FFF6B0', borderColor: pal(isDark).border }]}>
               <View style={styles.heroIconWrap}>
-                <Icon name="swap-horiz" size={24} color={isDark ? '#FFFFFF' : '#2D3436'} />
+                <Icon name="swap-horiz" size={24} color={pal(isDark).text} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.heroTitle, { color: isDark ? '#FFFFFF' : '#2D3436' }]}>
+                <Text style={[styles.heroTitle, { color: pal(isDark).text }]}>
                   {t('Controle de empréstimos')}
                 </Text>
                 <Text style={[styles.heroSub, { color: isDark ? '#CCCCCC' : '#636E72' }]}>

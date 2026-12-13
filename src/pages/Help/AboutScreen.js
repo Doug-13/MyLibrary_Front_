@@ -7,6 +7,7 @@ import { ThemeContext } from '../../../context/ThemeContext';
 import { APP_VERSION } from '../../config/appConfig';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV = 2;
 const SPACING = { xs: 6, sm: 10, md: 16, lg: 20 };
@@ -41,14 +42,11 @@ export default function AboutScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.hero}>
-        <View style={styles.heroRow}>
-          <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>{t('Sobre o App')}</Text>
-          <View style={{ width: 26 }} />
-        </View>
-        <Text style={styles.heroSubtitle}>{t('Saiba mais sobre o MyLibrary')}</Text>
-      </View>
+      <ScreenHeader
+        title={t('Sobre o App')}
+        subtitle={t('Saiba mais sobre o MyLibrary')}
+        onBack={goBackToSettings}
+      />
 
       <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
         <Card>

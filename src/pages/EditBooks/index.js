@@ -34,6 +34,7 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { t as tr, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV = 2;
 
@@ -616,31 +617,21 @@ const EditBooks = ({ route }) => {
   const tile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary }} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       <SafeAreaView style={[styles.root, { backgroundColor: theme.bg }]} edges={['left', 'right', 'bottom']}>
-        <View style={[styles.hero, { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' }]}>
-          <View style={styles.heroRow}>
-            <TouchableOpacity
-              onPress={() => navigation.goBack()}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Icon name="arrow-back" size={26} color="#111827" />
-            </TouchableOpacity>
-
-            <Text style={[styles.heroTitle, { color: '#111827' }]} numberOfLines={1}>
-              {bookId ? tr('Editar Livro') : tr('Novo Livro')}
-            </Text>
-
+        <ScreenHeader
+          title={bookId ? tr('Editar Livro') : tr('Novo Livro')}
+          right={
             <TouchableOpacity
               onPress={handleSubmit(handleSaveChanges)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Icon name="save" size={24} color="#111827" />
+              <Icon name="save" size={24} color={theme.text} />
             </TouchableOpacity>
-          </View>
-        </View>
+          }
+        />
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}

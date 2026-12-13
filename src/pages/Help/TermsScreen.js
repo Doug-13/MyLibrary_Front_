@@ -5,6 +5,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import { ThemeContext } from '../../../context/ThemeContext';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV = 2;
 const SPACING = { xs: 6, sm: 10, md: 16, lg: 20 };
@@ -36,14 +37,11 @@ export default function TermsScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.hero}>
-        <View style={styles.heroRow}>
-          <Icon name="arrow-back" size={26} color={theme.text} onPress={goBackToSettings} />
-          <Text style={styles.heroTitle}>{t('Termos de Uso')}</Text>
-          <View style={{ width: 26 }} />
-        </View>
-        <Text style={styles.heroSubtitle}>{t('Regras e responsabilidades ao usar o MyLibrary')}</Text>
-      </View>
+      <ScreenHeader
+        title={t('Termos de Uso')}
+        subtitle={t('Regras e responsabilidades ao usar o MyLibrary')}
+        onBack={goBackToSettings}
+      />
 
       <ScrollView style={styles.container} contentContainerStyle={{ padding: SPACING.md }} showsVerticalScrollIndicator={false}>
         <Section title={t('Aceitação dos termos')}>

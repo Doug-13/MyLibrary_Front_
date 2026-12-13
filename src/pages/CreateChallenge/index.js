@@ -28,6 +28,9 @@ import { useDarkMode } from '../../hooks/useDarkMode.js';
 import { maybeShowInterstitial } from '../../ads/adsManager';
 import { t, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ── Input com cor garantida em dark mode ──────────────────────────────────────
 const StyledInput = ({ isDarkMode, bgColor, borderColor, style, ...props }) => (
   <TextInput
@@ -43,7 +46,7 @@ const StyledInput = ({ isDarkMode, bgColor, borderColor, style, ...props }) => (
         borderColor: borderColor,
       },
       style,
-      { color: isDarkMode ? '#FFFFFF' : '#2D3436' },
+      { color: pal(isDarkMode).text },
     ]}
     keyboardAppearance={isDarkMode ? 'dark' : 'light'}
     selectionColor={isDarkMode ? '#FFD700' : '#2D3436'}
@@ -349,20 +352,14 @@ const CreateChallenge = () => {
     <SafeAreaView style={styles.container}>
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primary}
+        backgroundColor={theme.bg}
         translucent={false}
       />
 
       {/* HEADER */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Icon name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.topBarTitle}>
-          {isEdit ? t('Editar Desafio') : t('Criar Desafio')}
-        </Text>
-        <View style={styles.iconBtnPlaceholder} />
-      </View>
+      <ScreenHeader
+        title={isEdit ? t('Editar Desafio') : t('Criar Desafio')}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
 
@@ -467,7 +464,7 @@ const CreateChallenge = () => {
                       </View>
                     )}
                     <View style={styles.selectedBookInfo}>
-                      <Text style={[styles.selectedBookTitle, { color: isDarkMode ? '#FFFFFF' : '#2D3436' }]} numberOfLines={1}>
+                      <Text style={[styles.selectedBookTitle, { color: pal(isDarkMode).text }]} numberOfLines={1}>
                         {selectedBook.title || t('Livro sem título')}
                       </Text>
                       <Text style={[styles.selectedBookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
@@ -514,7 +511,7 @@ const CreateChallenge = () => {
             onPress={() => setShowStartPicker(true)}
             activeOpacity={0.9}
           >
-            <Text style={[styles.dateSelectorText, { color: isDarkMode ? '#FFFFFF' : '#2D3436' }, !startDateValue && styles.datePlaceholder]}>
+            <Text style={[styles.dateSelectorText, { color: pal(isDarkMode).text }, !startDateValue && styles.datePlaceholder]}>
               {startDateValue ? formatDateBR(parseISODate(startDateValue)) : t('Selecionar data')}
             </Text>
             <Icon name="calendar-outline" size={20} color={theme.textSecondary} />
@@ -527,7 +524,7 @@ const CreateChallenge = () => {
             onPress={() => setShowEndPicker(true)}
             activeOpacity={0.9}
           >
-            <Text style={[styles.dateSelectorText, { color: isDarkMode ? '#FFFFFF' : '#2D3436' }, !endDateValue && styles.datePlaceholder]}>
+            <Text style={[styles.dateSelectorText, { color: pal(isDarkMode).text }, !endDateValue && styles.datePlaceholder]}>
               {endDateValue ? formatDateBR(parseISODate(endDateValue)) : t('Selecionar data')}
             </Text>
             <Icon name="calendar-outline" size={20} color={theme.textSecondary} />
@@ -581,7 +578,7 @@ const CreateChallenge = () => {
                               <Icon name="person-outline" size={18} color={theme.textSecondary} />
                             </View>
                           )}
-                          <Text style={[styles.friendName, { color: isDarkMode ? '#FFFFFF' : '#2D3436' }]}>
+                          <Text style={[styles.friendName, { color: pal(isDarkMode).text }]}>
                             {friend.name}
                           </Text>
                           <Icon
@@ -672,7 +669,7 @@ const CreateChallenge = () => {
                         </View>
                       )}
                       <View style={styles.bookInfo}>
-                        <Text style={[styles.bookTitle, { color: isDarkMode ? '#FFFFFF' : '#2D3436' }]} numberOfLines={1}>
+                        <Text style={[styles.bookTitle, { color: pal(isDarkMode).text }]} numberOfLines={1}>
                           {book.title || t('Livro sem título')}
                         </Text>
                         <Text style={[styles.bookAuthor, { color: theme.textSecondary }]} numberOfLines={1}>
@@ -705,7 +702,7 @@ const createStyles = (theme, isDarkMode) =>
     topBar: {
       backgroundColor:   theme.primary,
       borderBottomWidth: 1,
-      borderBottomColor: isDarkMode ? '#3A3208' : '#F6E68B',
+      borderBottomColor: pal(isDarkMode).border,
       paddingHorizontal: 16,
       paddingVertical:   12,
       flexDirection:     'row',

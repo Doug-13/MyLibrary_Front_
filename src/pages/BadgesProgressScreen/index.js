@@ -19,6 +19,7 @@ import { AuthContext } from '../../../context/AuthContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { t } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 // ─────────────────────────────────────────────
 // Cores
 // ─────────────────────────────────────────────
@@ -586,7 +587,7 @@ export default function BadgesProgressScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <ActivityIndicator size="large" color={theme.primary} />
       </SafeAreaView>
     );
@@ -594,19 +595,16 @@ export default function BadgesProgressScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Icon name="arrow-back" size={24} color={ui.onPrimary} />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle}>{t('Progresso dos Selos')}</Text>
-
-        <TouchableOpacity onPress={fetchBadgesProgress} style={styles.iconBtn}>
-          <Icon name="refresh" size={22} color={ui.onPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={t('Progresso dos Selos')}
+        right={
+          <TouchableOpacity onPress={fetchBadgesProgress} style={styles.iconBtn}>
+            <Icon name="refresh" size={22} color={theme.text} />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.heroCard}>

@@ -28,6 +28,9 @@ import { API_BASE_URL } from '../../../config/api.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
 import { t, getLocale } from '../../../i18n';
 
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getInitials = name => {
   if (!name) return '?';
@@ -71,19 +74,19 @@ const CommunityInfoScreen = () => {
 
   // ── Cores ─────────────────────────────────────────────────────────────────
   const ui = useMemo(() => ({
-    headerBorder:   isDarkMode ? '#3A3208'                : '#F6E68B',
+    headerBorder:   pal(isDarkMode).border,
     heroCard:       isDarkMode ? '#2A2410'                : '#FFF6B0',
     heroStatCard:   isDarkMode ? '#332C12'                : 'rgba(255,255,255,0.78)',
     heroIconBg:     isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)',
     answerBg:       isDarkMode ? '#2A2A2A'                : '#F8F9FA',
-    answerBorder:   isDarkMode ? '#3A3A3A'                : '#EBEBEB',
-    modalBg:        isDarkMode ? '#1E1E1E'                : '#FFFFFF',
-    modalText:      isDarkMode ? '#FFFFFF'                : '#2D3436',
-    modalSub:       isDarkMode ? '#AAAAAA'                : '#636E72',
-    modalCloseBg:   isDarkMode ? '#2A2A2A'                : '#F4F5F7',
-    requestCardBg:  isDarkMode ? '#1E1E1E'                : '#FFFFFF',
+    answerBorder:   pal(isDarkMode).border,
+    modalBg:        pal(isDarkMode).card,
+    modalText:      pal(isDarkMode).text,
+    modalSub:       pal(isDarkMode).textSecondary,
+    modalCloseBg:   pal(isDarkMode).surfaceAlt,
+    requestCardBg:  pal(isDarkMode).card,
     pendingBg:      isDarkMode ? '#1C1500'                : '#FFFBEB',
-    pendingBorder:  isDarkMode ? '#4A3A00'                : '#FDE68A',
+    pendingBorder:  pal(isDarkMode).primarySoft,
   }), [isDarkMode]);
 
   const onPrimary = theme.newText || '#2D3436';
@@ -309,26 +312,23 @@ const CommunityInfoScreen = () => {
 
   // ── Header ────────────────────────────────────────────────────────────────
   const HeaderBar = ({ showRefresh = false }) => (
-    <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: ui.headerBorder }]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={handleBack} style={styles.iconBtn}>
-          <Ionicons name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Informações')}</Text>
-        {showRefresh
+    <ScreenHeader
+      title={t('Informações')}
+      onBack={handleBack}
+      right={
+        showRefresh
           ? <TouchableOpacity onPress={onRefresh} style={styles.iconBtn}>
-              <Ionicons name="refresh-outline" size={20} color={onPrimary} />
+              <Ionicons name="refresh-outline" size={20} color={theme.text} />
             </TouchableOpacity>
           : <View style={styles.iconBtn} />
-        }
-      </View>
-    </View>
+      }
+    />
   );
 
   if (loading) {
     return (
       <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <HeaderBar />
         <View style={styles.centerState}>
           <ActivityIndicator size="large" color={theme.primary || '#F3D00F'} />
@@ -339,7 +339,7 @@ const CommunityInfoScreen = () => {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
       <HeaderBar showRefresh />
 
       <ScrollView

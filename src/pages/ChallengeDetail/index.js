@@ -37,6 +37,9 @@ import { API_BASE_URL } from '../../config/api.js';
 import { useDarkMode } from '../../hooks/useDarkMode.js';
 import { t as tr, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 const RADIUS = 14;
 const SPACING = { xs: 4, sm: 8, md: 16, lg: 24 };
 
@@ -476,7 +479,7 @@ const ChallengeDetail = () => {
   if (isLoading) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.primary} translucent={false} />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <View style={styles.loaderWrap}>
           <ActivityIndicator size="large" color={theme.primary} />
           <Text style={styles.loaderText}>{tr('Carregando desafio...')}</Text>
@@ -487,7 +490,7 @@ const ChallengeDetail = () => {
   if (!challenge) {
     return (
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.primary} translucent={false} />
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <View style={styles.loaderWrap}>
           <Icon name="search-off" size={34} color={theme.label} />
           <Text style={styles.errorText}>{tr('Desafio não encontrado.')}</Text>
@@ -502,18 +505,18 @@ const ChallengeDetail = () => {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       {/* TOP BAR */}
-      <View style={styles.topBar}>
-        <Pressable onPress={() => navigation.navigate('ChallengesHome')} hitSlop={10} style={styles.topBarBtn}>
-          <Icon name="arrow-back" size={22} color={theme.newText} />
-        </Pressable>
-        <Text style={styles.topBarTitle} numberOfLines={1}>{challenge.title}</Text>
-        <Pressable onPress={() => navigation.navigate('NewChallengePost', { challengeId })} hitSlop={8} style={[styles.topBarBtn, styles.topBarBtnAccent]}>
-          <Icon name="add-comment" size={18} color={theme.primary} />
-        </Pressable>
-      </View>
+      <ScreenHeader
+        title={challenge.title}
+        onBack={() => navigation.navigate('ChallengesHome')}
+        right={
+          <Pressable onPress={() => navigation.navigate('NewChallengePost', { challengeId })} hitSlop={8} style={[styles.topBarBtn, { backgroundColor: theme.primarySoft }]}>
+            <Icon name="add-comment" size={18} color={theme.primaryText} />
+          </Pressable>
+        }
+      />
 
       {/* CHALLENGE HEADER */}
       <View style={styles.challengeHeader}>
@@ -1099,8 +1102,8 @@ export default ChallengeDetail;
 
 // ─── Estilos ───────────────────────────────────────────────────────────────────
 function createStyles(theme, isDark) {
-  const card = theme.card || (isDark ? '#1E1E1E' : '#FFFFFF');
-  const bg = theme.bg || (isDark ? '#121212' : '#F5F5F5');
+  const card = theme.card || (pal(isDark).card);
+  const bg = theme.bg || (pal(isDark).bg);
   const border = theme.border || (isDark ? '#2A2A2A' : '#E8E8E8');
 
   return StyleSheet.create({
@@ -1111,8 +1114,8 @@ function createStyles(theme, isDark) {
     outlineBtn: { marginTop: 14, height: 44, borderRadius: 12, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: border, backgroundColor: card },
     outlineBtnText: { color: theme.text, fontSize: 14, fontWeight: '700' },
 
-    topBar: { height: 56, backgroundColor: theme.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, gap: SPACING.sm, borderBottomWidth: 1, borderBottomColor: isDark ? '#3A3208' : '#F6E68B' },
-    topBarBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+    topBar: { height: 56, backgroundColor: theme.primary, flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.md, gap: SPACING.sm, borderBottomWidth: 1, borderBottomColor: pal(isDark).border },
+    topBarBtn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
     topBarBtnAccent: { backgroundColor: isDark ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.35)' },
     topBarTitle: { flex: 1, fontSize: 16, fontWeight: '800', color: theme.newText },
 
@@ -1281,7 +1284,7 @@ function createStyles(theme, isDark) {
     modalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
     modalTitle: { fontSize: 20, fontWeight: '800', color: theme.text },
     modalSubtitle: { fontSize: 13, color: theme.textSecondary, marginBottom: 14, lineHeight: 20 },
-    modalCloseBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#2A2A2A' : '#F4F5F7' },
+    modalCloseBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pal(isDark).surfaceAlt },
     searchBox: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: border, backgroundColor: isDark ? bg : '#FFFFFF', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
     searchInput: { flex: 1, color: theme.text, fontSize: 14, paddingVertical: 10 },
     editPostInput: { minHeight: 130, borderRadius: 12, borderWidth: 1, borderColor: border, backgroundColor: isDark ? bg : '#FAFAFA', paddingHorizontal: 12, paddingVertical: 12, fontSize: 14, color: theme.text, marginBottom: 16, textAlignVertical: 'top' }, // ← novo

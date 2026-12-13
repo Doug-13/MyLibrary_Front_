@@ -33,6 +33,9 @@ import { AuthContext } from '../../../../context/AuthContext.js';
 import { useDarkMode } from '../../../hooks/useDarkMode.js';
 import { API_BASE_URL } from '../../../config/api.js';
 
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─────────────────────────────────────────────────────────────────────────────
 // CommunityPendingRequests — tela completa navegável via
 //   navigation.navigate('CommunityPendingRequests', { communityId, communityName })
@@ -47,20 +50,20 @@ export default function CommunityPendingRequests() {
     const isDarkMode = useDarkMode();
 
     const onPrimary = '#2D3436';
-    const headerBorder = isDarkMode ? '#3A3208' : '#F6E68B';
+    const headerBorder = pal(isDarkMode).border;
 
     const ui = useMemo(() => ({
-        cardBg:        isDarkMode ? '#1E1E1E' : '#FFFFFF',
-        cardBorder:    isDarkMode ? '#2E2E2E' : '#EBEBEB',
+        cardBg:        pal(isDarkMode).card,
+        cardBorder:    pal(isDarkMode).border,
         avatarFallBg:  isDarkMode ? '#333'    : '#E8E8E8',
         pendingBadgeBg:isDarkMode ? '#2C2200' : '#FFF8E1',
         pendingBadgeFg:isDarkMode ? '#FFD54F' : '#F57F17',
         emptyBg:       isDarkMode ? '#1A1A1A' : '#F8F9FA',
         emptyBorder:   isDarkMode ? '#2E2E2E' : '#E9ECEF',
-        modalBg:       isDarkMode ? '#1E1E1E' : '#FFFFFF',
+        modalBg:       pal(isDarkMode).card,
         modalHandle:   isDarkMode ? '#444'    : '#DDD',
         answerBg:      isDarkMode ? '#252525' : '#F8F9FA',
-        answerBorder:  isDarkMode ? '#333'    : '#E5E7EB',
+        answerBorder:  pal(isDarkMode).border,
         answerNumBg:   isDarkMode ? '#333'    : '#E8EDF5',
         answerNumFg:   isDarkMode ? '#AAC4FF' : '#1A56DB',
         divider:       isDarkMode ? '#2A2A2A' : '#F0F0F0',
@@ -419,16 +422,10 @@ export default function CommunityPendingRequests() {
     if (loading) {
         return (
             <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-                <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
-                <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-                    <View style={styles.headerRow}>
-                        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-                            <MIcon name="chevron-left" size={26} color={onPrimary} />
-                        </TouchableOpacity>
-                        <Text style={[styles.headerTitle, { color: onPrimary }]}>Solicitações pendentes</Text>
-                        <View style={styles.iconBtn} />
-                    </View>
-                </View>
+                <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
+                <ScreenHeader
+                  title="Solicitações pendentes"
+                />
                 <View style={styles.center}>
                     <ActivityIndicator size="large" color={theme.primary} />
                     <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Carregando solicitações…</Text>
@@ -440,18 +437,12 @@ export default function CommunityPendingRequests() {
     // ── Render principal ──────────────────────────────────────────────────────
     return (
         <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-            <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+            <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
             {/* Header */}
-            <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: headerBorder }]}>
-                <View style={styles.headerRow}>
-                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-                        <MIcon name="chevron-left" size={26} color={onPrimary} />
-                    </TouchableOpacity>
-                    <Text style={[styles.headerTitle, { color: onPrimary }]}>Solicitações pendentes</Text>
-                    <View style={styles.iconBtn} />
-                </View>
-            </View>
+            <ScreenHeader
+              title="Solicitações pendentes"
+            />
 
             {/* Cabeçalho da lista */}
             <View style={[styles.listHeader, { borderBottomColor: ui.divider }]}>

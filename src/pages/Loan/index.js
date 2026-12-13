@@ -23,6 +23,7 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { t, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 /* ========================= HELPERS ========================= */
 
 const formatDate = (date) => {
@@ -143,17 +144,14 @@ const LoanForm = ({ navigation, route }) => {
         />
 
         {/* APP BAR */}
-        <View style={styles.appbar}>
-          <TouchableOpacity onPress={() => navigation.goBack()}>
-            <Icon name="arrow-back" size={24} color={theme.text} />
-          </TouchableOpacity>
-
-          <Text style={styles.appbarTitle}>{t('Registrar Empréstimo')}</Text>
-
-          <TouchableOpacity onPress={handleSubmit}>
-            <Icon name="check" size={22} color={theme.text} />
-          </TouchableOpacity>
-        </View>
+        <ScreenHeader
+          title={t('Registrar Empréstimo')}
+          right={
+            <TouchableOpacity onPress={handleSubmit} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={t('Salvar')}>
+              <Icon name="check" size={24} color={theme.text} />
+            </TouchableOpacity>
+          }
+        />
 
         {/* ✅ AdMob Banner */}
         <View style={styles.adWrap}>
@@ -272,7 +270,7 @@ const createStyles = (theme) =>
       alignItems: 'center',
       marginTop: 20,
     },
-    buttonText: { fontSize: 16, fontWeight: '800', color: theme.text },
+    buttonText: { fontSize: 16, fontWeight: '800', color: theme.onPrimary },
 
     bookImage: {
       width: 150,

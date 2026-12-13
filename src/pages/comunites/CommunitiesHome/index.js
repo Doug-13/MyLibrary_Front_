@@ -13,6 +13,9 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { t } from '../../../i18n';
+import { ScreenHeader } from '../../../components/ui';
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅
 
 export default function CommunitiesHome() {
@@ -21,22 +24,22 @@ export default function CommunitiesHome() {
   const isDarkMode = useDarkMode();             // ✅ derivado corretamente
 
   const ui = useMemo(() => ({
-    headerBorder:       isDarkMode ? '#3A3208'                : '#F6E68B',
+    headerBorder:       pal(isDarkMode).border,
     heroCard:           isDarkMode ? '#1C1600'                : '#FFF6B0',
     heroStatCard:       isDarkMode ? '#2C2200'                : 'rgba(255,255,255,0.78)',
     heroStatBorder:     isDarkMode ? '#5A4A00'                : 'transparent',
     heroIconBg:         isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)',
-    sectionCard:        isDarkMode ? '#1F1F1F'                : '#FFFFFF',
+    sectionCard:        pal(isDarkMode).card,
     featuredCard:       isDarkMode ? '#141000'                : '#FFFBE5',
     featuredBorder:     isDarkMode ? '#5A4D16'                : '#F7E38F',
     softBlue:           isDarkMode ? '#1E2C42'                : '#EEF4FF',
     softChip:           isDarkMode ? '#2A2A2A'                : '#F2F4F5',
     currentRow:         isDarkMode ? '#2C2815'                : '#FFFBE5',
     whiteSoft:          isDarkMode ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
-    heroTextPrimary:    isDarkMode ? '#FFFFFF'                : '#2D3436',
+    heroTextPrimary:    pal(isDarkMode).text,
     heroTextSecondary:  isDarkMode ? '#CCCCCC'                : '#636E72',
-    heroStatText:       isDarkMode ? '#FFFFFF'                : '#2D3436',
-    heroStatSubText:    isDarkMode ? '#BBBBBB'                : '#636E72',
+    heroStatText:       pal(isDarkMode).text,
+    heroStatSubText:    pal(isDarkMode).textSecondary,
   }), [isDarkMode]);
 
   const onPrimary = '#2D3436';
@@ -68,23 +71,12 @@ export default function CommunitiesHome() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       {/* HEADER */}
-      <View style={[styles.header, { backgroundColor: theme.primary, borderBottomColor: ui.headerBorder }]}>
-        <View style={styles.heroRow}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={[styles.iconBtn, { backgroundColor: 'transparent' }]}
-            accessibilityLabel={t('Voltar')}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <Icon name="arrow-back" size={22} color={onPrimary} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: onPrimary }]}>{t('Comunidades')}</Text>
-          <View style={styles.iconBtn} />
-        </View>
-      </View>
+      <ScreenHeader
+        title={t('Comunidades')}
+      />
 
       <ScrollView
         style={[styles.container, { backgroundColor: theme.bg || theme.background }]}

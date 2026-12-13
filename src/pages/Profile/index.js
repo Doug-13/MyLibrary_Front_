@@ -32,6 +32,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { t as tr, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 // ---------- Helpers (DATA pt-BR + parse seguro) ----------
 const normalizeDateOnlyUTCNoon = (value) => {
   const d = value instanceof Date ? value : new Date(value);
@@ -304,30 +305,21 @@ export default function ProfileEditScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {/* ✅ StatusBar na mesma cor do topo */}
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary} translucent={false} />
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       {/* Top bar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.iconBtn}
-          accessibilityLabel={tr('Voltar')}
-        >
-          <Ionicons name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle} numberOfLines={1}>
-          {tr('Editar Perfil')}
-        </Text>
-
-        <TouchableOpacity
-          onPress={handleSubmit(onSubmit)}
-          style={[styles.iconBtn, styles.saveBtn]}
-          disabled={isSaving}
-        >
-          <Ionicons name="checkmark" size={22} color={onPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={tr('Editar Perfil')}
+        right={
+          <TouchableOpacity
+            onPress={handleSubmit(onSubmit)}
+            style={[styles.iconBtn, styles.saveBtn]}
+            disabled={isSaving}
+          >
+            <Ionicons name="checkmark" size={22} color={theme.primaryText} />
+          </TouchableOpacity>
+        }
+      />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -583,7 +575,7 @@ function mkStyles(t, onPrimary, ctx, insets) {
       justifyContent: 'center',
       backgroundColor: 'rgba(0,0,0,0.05)',
     },
-    saveBtn: { backgroundColor: '#FDE68A' },
+    saveBtn: { backgroundColor: t.primarySoft },
     topTitle: {
       flex: 1,
       textAlign: 'center',

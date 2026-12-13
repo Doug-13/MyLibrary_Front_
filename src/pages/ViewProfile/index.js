@@ -27,6 +27,7 @@ import AdBanner from '../../ads/AdBanner';
 import { initAds } from '../../ads/adsManager';
 import { t as tr, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 // ---------- Helpers ----------
 const translateVisibility = (v) =>
   v === 'public' ? tr('Pública') : v === 'private' ? tr('Privada') : v === 'friends' ? tr('Somente amigos') : '—';
@@ -166,25 +167,22 @@ export default function ProfilePage() {
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
       <StatusBar
         barStyle={isDark ? 'dark-content' : 'dark-content'}
-        backgroundColor={theme.primary}
+        backgroundColor={theme.bg}
         translucent={false}
       />
 
-      <View style={styles.topBar}>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()} accessibilityLabel={tr('Voltar')}>
-          <Ionicons name="chevron-back" size={22} color={onPrimary} />
-        </TouchableOpacity>
-
-        <Text style={styles.topTitle}>{tr('Meu Perfil')}</Text>
-
-        <TouchableOpacity
-          style={[styles.iconBtn, styles.editBtn]}
-          onPress={handleEditProfile}
-          accessibilityLabel={tr('Editar perfil')}
-        >
-          <Ionicons name="pencil" size={18} color={onPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader
+        title={tr('Meu Perfil')}
+        right={
+          <TouchableOpacity
+            style={[styles.iconBtn, styles.editBtn]}
+            onPress={handleEditProfile}
+            accessibilityLabel={tr('Editar perfil')}
+          >
+            <Ionicons name="pencil" size={18} color={theme.primaryText} />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         contentContainerStyle={styles.container}
@@ -324,7 +322,7 @@ function mkStyles(t, insets) {
       justifyContent: 'center',
       backgroundColor: 'rgba(0,0,0,0.05)',
     },
-    editBtn: { backgroundColor: '#FDE68A' },
+    editBtn: { backgroundColor: t.primarySoft },
     topTitle: { flex: 1, textAlign: 'center', fontSize: 18, color: onPrimary, fontWeight: '800' },
 
     container: {

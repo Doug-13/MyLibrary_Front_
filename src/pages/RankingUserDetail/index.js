@@ -21,6 +21,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
 import { t, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const AWARD_COLORS = {
   gold: '#D4AF37',
   goldSoft: '#F7E7A8',
@@ -738,29 +739,17 @@ export default function RankingUserDetail() {
   }, [navigation, returnRouteName]);
 
   const Header = (
-    <View style={[styles.topBar, { borderBottomColor: ui.topBarBorder }]}>
-      <TouchableOpacity
-        onPress={handleBackPress}
-        style={styles.iconBtn}
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        accessibilityLabel={t('Voltar')}
-      >
-        <Icon name="arrow-back" size={22} color={ui.onPrimary} />
-      </TouchableOpacity>
-
-      <View style={{ flex: 1, alignItems: 'center' }}>
-        <Text style={styles.topTitle}>{t('Conquistas')}</Text>
-        <Text style={styles.topSub}>{t('Pontos · Selos')}</Text>
-      </View>
-
-      <View style={styles.iconBtn} />
-    </View>
+    <ScreenHeader
+      title={t('Conquistas')}
+      subtitle={t('Pontos · Selos')}
+      onBack={handleBackPress}
+    />
   );
 
   if (isLoading) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary || '#F3D00F' }} edges={['top']}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary || '#F3D00F'} translucent={false} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['bottom']}>
           {Header}
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -773,8 +762,8 @@ export default function RankingUserDetail() {
 
   if (!data) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary || '#F3D00F' }} edges={['top']}>
-        <StatusBar barStyle="dark-content" backgroundColor={theme.primary || '#F3D00F'} translucent={false} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+        <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
         <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['bottom']}>
           {Header}
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -840,8 +829,8 @@ export default function RankingUserDetail() {
   const commonCount = getBadgeCountByRarity(safeBadges.featured, 'common');
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary || '#F3D00F' }} edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor={theme.primary || '#F3D00F'} translucent={false} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
+      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
 
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['bottom']}>
         {Header}

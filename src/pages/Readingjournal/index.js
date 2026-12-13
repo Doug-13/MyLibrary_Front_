@@ -37,6 +37,8 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import IconCommunity from 'react-native-vector-icons/MaterialCommunityIcons';
 import { t as tr, getLocale } from '../../i18n';
 
+import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ENTRY_TYPES = [
@@ -131,7 +133,7 @@ function EntryCard({ entry, isDark, theme, onDelete, onToggleVisibility }) {
   const isLong    = entry.content.length > 160;
   const isPrivate = (entry.visibility || 'private') === 'private';
   const accentColor = isPrivate ? (isDark ? '#4B5563' : '#CBD5E1') : cfg.color;
-  const textColor   = isPrivate ? (isDark ? '#9CA3AF' : '#6B7280') : theme.text;
+  const textColor   = isPrivate ? (pal(isDark).textSecondary) : theme.text;
 
   return (
     <View style={[
@@ -462,7 +464,7 @@ function Filters({ activeType, activeVis, onTypeChange, onVisChange, isDark, the
     { key: 'private', label: tr('Privado'), icon: 'lock-outline' },
   ];
 
-  const visColor = { null: isDark ? '#fff' : '#1A1A1A', public: '#2F9E74', private: '#6B7280' };
+  const visColor = { null: pal(isDark).text, public: '#2F9E74', private: '#6B7280' };
   const visBg    = {
     null:    isDark ? 'rgba(255,255,255,0.15)' : '#1A1A1A',
     public:  isDark ? '#0D2B20' : '#EDFAF4',

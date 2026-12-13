@@ -38,6 +38,7 @@ import AdBanner from '../../ads/AdBanner';
 import ReadingJournal from './../Readingjournal';
 import { t, getLocale } from '../../i18n';
 
+import { ScreenHeader } from '../../components/ui';
 const RADIUS = 12;
 const ELEV   = 2;
 
@@ -89,10 +90,10 @@ const toApiDate = (date) => {
 // ─── Shell ────────────────────────────────────────────────────────────────────
 const ScreenShell = React.memo(function ScreenShell({ children, theme, isDark }) {
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.primary }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['top']}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={theme.primary}
+        backgroundColor={theme.bg}
         translucent={false}
       />
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }} edges={['left','right','bottom']}>
@@ -485,19 +486,14 @@ const BooksView = () => {
     <ScreenShell theme={theme} isDark={isDark}>
 
       {/* Top bar */}
-      <View style={[styles.hero, { backgroundColor: theme.primary, borderBottomColor: '#F6E68B' }]}>
-        <View style={styles.heroRow}>
-          <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Icon name="arrow-back" size={26} color={onPrimary} />
-          </TouchableOpacity>
-          <Text style={[styles.heroTitle, { color: onPrimary }]} numberOfLines={1}>
-            {bookDetails.title || t('Detalhes do Livro')}
-          </Text>
+      <ScreenHeader
+        title={bookDetails.title || t('Detalhes do Livro')}
+        right={
           <TouchableOpacity onPress={handleEditPress} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Icon name="edit" size={22} color={onPrimary} />
+            <Icon name="edit" size={22} color={theme.text} />
           </TouchableOpacity>
-        </View>
-      </View>
+        }
+      />
 
       {/* ── Tabs ── ficam dentro do ScrollView após a capa */}
 
