@@ -30,6 +30,7 @@ import axios from 'axios';
 import Icon from 'react-native-vector-icons/Ionicons'; // Importando ícones
 
 import { API_BASE_URL } from '../../config/api.js';
+import { withGoogleBooksKey } from '../../config/googleBooks';
 
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
@@ -77,7 +78,7 @@ const AddBooks = () => {
 
   const fetchBookDetails = async (isbn) => {
     try {
-      const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${isbn}`);
+      const response = await fetch(withGoogleBooksKey(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(isbn)}`));
       const data = await response.json();
 
       if (data.items && data.items.length > 0) {

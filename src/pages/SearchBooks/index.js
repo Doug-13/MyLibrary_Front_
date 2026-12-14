@@ -690,6 +690,7 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { initAds } from '../../ads/adsManager';
 import { t as tr } from '../../i18n';
+import { withGoogleBooksKey } from '../../config/googleBooks';
 
 
 
@@ -816,13 +817,12 @@ const SearchBooks = () => {
       printType: 'books',
       projection: 'full',
       orderBy: 'relevance',
-      maxAllowedMaturityRating: 'not-mature',
       fields:
         'totalItems,items(id,selfLink,volumeInfo/title,volumeInfo/subtitle,volumeInfo/authors,volumeInfo/publisher,volumeInfo/publishedDate,volumeInfo/description,volumeInfo/averageRating,volumeInfo/ratingsCount,volumeInfo/industryIdentifiers,volumeInfo/imageLinks,volumeInfo/printType,volumeInfo/pageCount,volumeInfo/categories,volumeInfo/language)',
     });
 
     if (LANG_RESTRICT) params.set('langRestrict', LANG_RESTRICT);
-    return `https://www.googleapis.com/books/v1/volumes?${params.toString()}`;
+    return withGoogleBooksKey(`https://www.googleapis.com/books/v1/volumes?${params.toString()}`);
   }, []);
 
   const filterOnlyRealBooks = useCallback((items) => {
@@ -1138,7 +1138,10 @@ const SearchBooks = () => {
           tasks.push(
             fetch(urlG)
               .then(async (res) => {
-                if (!res.ok) throw new Error(`Google Books error: ${res.status}`);
+                if (!res.ok) {
+                  console.warn('[SearchBooks] Google Books falhou:', res.status);
+                  throw new Error(`Google Books error: ${res.status}`);
+                }
                 const data = await res.json();
                 const rawItems = Array.isArray(data?.items) ? data.items : [];
                 const filtered = filterOnlyRealBooks(rawItems);
@@ -1316,7 +1319,7 @@ const SearchBooks = () => {
 
         // busca em paralelo, mas sem quebrar se uma falhar
         const [gRes, wRes] = await Promise.allSettled([
-          googleDetailsUrl ? fetch(googleDetailsUrl) : Promise.resolve(null),
+          googleDetailsUrl ? fetch(withGoogleBooksKey(googleDetailsUrl)) : Promise.resolve(null),
           workUrl ? fetch(workUrl) : Promise.resolve(null),
         ]);
 

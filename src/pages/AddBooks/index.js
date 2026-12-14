@@ -30,6 +30,7 @@ import { useNavigation, useRoute, useFocusEffect, useIsFocused } from '@react-na
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { API_BASE_URL } from '../../config/api.js';
+import { withGoogleBooksKey } from '../../config/googleBooks';
 
 // ✅ Picker + Viewer (mesma família react-native-documents)
 import { pick, types, keepLocalCopy, isErrorWithCode, errorCodes } from '@react-native-documents/picker';
@@ -1002,7 +1003,7 @@ export default function AddBooks() {
             id
           )}?projection=full&fields=id,selfLink,volumeInfo(title,subtitle,authors,publisher,publishedDate,description,averageRating,ratingsCount,industryIdentifiers,imageLinks,pageCount,categories,language)`;
 
-        const res = await fetch(url);
+        const res = await fetch(withGoogleBooksKey(url));
         if (!res.ok) return;
         const data = await res.json();
         applyFromVolume(data);
