@@ -2,7 +2,7 @@ import { t } from '../i18n';
 
 const APP_CONFIG = {
   APP_NAME: 'Bibliotech',
-  APP_VERSION: '2026.15.03.19',
+  APP_VERSION: '2026.13.12.22',
   APP_BUILD: '1',
   APP_LINK: 'https://play.google.com/store/apps/details?id=com.doug.MyLibrary&hl=pt_BR',
   APP_LOGO: require('../../assets/logo_Preto.png'),
