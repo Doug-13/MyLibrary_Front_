@@ -34,6 +34,7 @@ import {
 import { t, getLocale } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
+import NativeAdCard from '../../ads/NativeAdCard';
 const formatDateBR = (date) => {
   if (!date) return '?';
   return new Intl.DateTimeFormat(getLocale()).format(new Date(date));
@@ -444,6 +445,9 @@ const ChallengesHome = () => {
             <Text style={styles.heroSubtitle}>{t('Acompanhe seus desafios, aceite convites e veja os que já foram concluídos.')}</Text>
           </View>
         </View>
+
+        {/* Anúncio (card nativo do padrão) */}
+        <NativeAdCard style={{ marginBottom: 16 }} />
 
         {/* Card de convite de amigos */}
         <View style={styles.inviteAppCard}>

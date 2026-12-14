@@ -36,6 +36,7 @@ import { t as tr, getLocale } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
 import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+import NativeAdCard from '../../ads/NativeAdCard';
 const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ---------- Utils ----------
 const normalize = (s = '') =>
@@ -710,11 +711,7 @@ const NotificationItem = memo(function NotificationItem({
 // ---------- AdItem ----------
 const AdItem = memo(function AdItem({ styles }) {
   return (
-    <View style={styles.adItemWrap}>
-      <AdBanner
-        size={BannerAdSize.LARGE_BANNER}
-      />
-    </View>
+    <NativeAdCard style={{ marginBottom: 12 }} />
   );
 });
 

@@ -15,6 +15,7 @@ import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { t } from '../../../i18n';
 import { ScreenHeader } from '../../../components/ui';
 import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+import NativeAdCard from '../../../ads/NativeAdCard';
 const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅
 
@@ -122,6 +123,9 @@ export default function CommunitiesHome() {
             ))}
           </View>
         </View>
+
+        {/* Anúncio (card nativo do padrão) */}
+        <NativeAdCard style={{ marginBottom: 16 }} />
 
         {/* Ações principais */}
         <View style={styles.sectionHeader}>

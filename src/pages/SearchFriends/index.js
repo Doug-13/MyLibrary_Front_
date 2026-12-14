@@ -42,6 +42,7 @@ import { BannerAdSize } from 'react-native-google-mobile-ads';
 import AdBanner from '../../ads/AdBanner';
 import { t as tr } from '../../i18n';
 
+import NativeAdCard from '../../ads/NativeAdCard';
 // Constantes visuais
 const RADIUS = 12;
 const ELEV = 2;
@@ -404,13 +405,7 @@ const SearchFriends = ({ navigation }) => {
   // ✅ Row anúncio
   const AdRow = React.memo(({ item }) => {
     return (
-      <View style={styles.adRow}>
-        <AdBanner
-          size={BannerAdSize.BANNER}
-          onAdLoaded={() => console.log('[AdMob] SearchFriends banner loaded')}
-          onAdFailedToLoad={(e) => console.log('[AdMob] SearchFriends banner failed:', e?.message || e)}
-        />
-      </View>
+      <NativeAdCard style={{ marginBottom: 12 }} />
     );
   });
 

@@ -24,6 +24,7 @@ import { t, getLocale } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
 import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+import NativeAdCard from '../../ads/NativeAdCard';
 const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 const INITIAL_RANKING_LIMIT = 10;
 const FULL_RANKING_LIMIT = 100;
@@ -441,6 +442,9 @@ export default function RankingChallengesScreen() {
               </View>
             </View>
           </View>
+
+          {/* Anúncio (card nativo do padrão) */}
+          <NativeAdCard style={{ marginBottom: 16 }} />
 
           <View style={[styles.tabContainer, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {[

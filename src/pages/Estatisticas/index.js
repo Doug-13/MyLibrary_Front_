@@ -20,6 +20,7 @@ import { t } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
 import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+import NativeAdCard from '../../ads/NativeAdCard';
 const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -369,9 +370,7 @@ const Statiscs = () => {
           <View style={{ paddingHorizontal: sidePad, paddingTop: 16 }}>
 
             {/* ── AdMob ──────────────────────────────────────────────────────── */}
-            <View style={{ alignItems: 'center', marginBottom: 16 }}>
-              <AdBanner size={BannerAdSize.BANNER} />
-            </View>
+            <NativeAdCard style={{ marginBottom: 12 }} />
 
             {/* ── VISÃO GERAL: 2 big stat cards lado a lado ──────────────────── */}
             <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>

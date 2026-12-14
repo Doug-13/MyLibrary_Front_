@@ -62,6 +62,7 @@ import {
   NativeAdEventType,
 } from 'react-native-google-mobile-ads';
 import { AD_UNITS } from '../../ads/adUnits';
+import NativeAdCard from '../../ads/NativeAdCard';
 import { useAdsState, isAdFree } from '../../ads/adsManager';
 import { t as tr, getLocale } from '../../i18n';
 
@@ -367,7 +368,7 @@ const AdShelf = memo(({ styles }) => {
   if (!enabled) return null;
   return (
     <View style={styles.adSection}>
-      <NativeAdvancedAd styles={styles} />
+      <NativeAdCard />
     </View>
   );
 });
@@ -378,193 +379,8 @@ const AdFooter = memo(({ styles }) => {
   if (!enabled) return null;
   return (
     <View style={styles.adFooter}>
-      <NativeAdvancedAd styles={styles} compact />
+      <NativeAdCard compact style={{ marginHorizontal: 16, width: undefined }} />
     </View>
-  );
-});
-
-const NativeAdvancedAd = memo(({ styles, compact = false }) => {
-  const { npa } = useAdsState();
-  const [nativeAd, setNativeAd] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const nativeAdRef = useRef(null);
-
-  const destroyNativeAd = useCallback(() => {
-    try {
-      if (nativeAdRef.current) {
-        nativeAdRef.current.destroy();
-      }
-    } catch (e) {
-      console.log('[AdMob][Native] destroy error:', e);
-    } finally {
-      nativeAdRef.current = null;
-    }
-  }, []);
-
-  const loadNativeAd = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-
-    destroyNativeAd();
-
-    try {
-      console.log('[AdMob][Native] __DEV__ =', __DEV__);
-      console.log('[AdMob][Native] unitId =', AD_UNITS.native);
-
-      const ad = await NativeAd.createForAdRequest(AD_UNITS.native, {
-        requestNonPersonalizedAdsOnly: npa,
-        aspectRatio: NativeMediaAspectRatio.LANDSCAPE,
-        adChoicesPlacement: NativeAdChoicesPlacement.TOP_RIGHT,
-        startVideoMuted: true,
-      });
-
-      nativeAdRef.current = ad;
-      setNativeAd(ad);
-
-      console.log('[AdMob][Native] loaded');
-    } catch (error) {
-      console.log('[AdMob][Native] failed:', JSON.stringify(error, null, 2));
-      setNativeAd(null);
-      setLoadError(error);
-    } finally {
-      setLoading(false);
-    }
-  }, [destroyNativeAd, npa]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    (async () => {
-      try {
-        const ad = await NativeAd.createForAdRequest(AD_UNITS.native, {
-          requestNonPersonalizedAdsOnly: npa,
-          aspectRatio: NativeMediaAspectRatio.LANDSCAPE,
-          adChoicesPlacement: NativeAdChoicesPlacement.TOP_RIGHT,
-          startVideoMuted: true,
-        });
-
-        if (!mounted) {
-          try {
-            ad.destroy();
-          } catch { }
-          return;
-        }
-
-        nativeAdRef.current = ad;
-        setNativeAd(ad);
-        setLoadError(null);
-        console.log('[AdMob][Native] loaded');
-      } catch (error) {
-        if (!mounted) return;
-        console.log('[AdMob][Native] failed:', JSON.stringify(error, null, 2));
-        setNativeAd(null);
-        setLoadError(error);
-      } finally {
-        if (mounted) setLoading(false);
-      }
-    })();
-
-    return () => {
-      mounted = false;
-      destroyNativeAd();
-    };
-  }, [destroyNativeAd, npa]);
-
-  useEffect(() => {
-    if (!nativeAd) return;
-
-    const clickedListener = nativeAd.addAdEventListener(
-      NativeAdEventType.CLICKED,
-      () => console.log('[AdMob][Native] clicked')
-    );
-
-    const impressionListener = nativeAd.addAdEventListener(
-      NativeAdEventType.IMPRESSION,
-      () => console.log('[AdMob][Native] impression')
-    );
-
-    return () => {
-      clickedListener.remove();
-      impressionListener.remove();
-    };
-  }, [nativeAd]);
-
-  if (loading) {
-    return (
-      <View style={[styles.nativeAdCard, compact && styles.nativeAdCardCompact]}>
-        <Text style={styles.nativeAdLoadingText}>{tr('Carregando anúncio…')}</Text>
-      </View>
-    );
-  }
-
-  // Sem anúncio (sem estoque ou erro): não ocupa espaço na tela.
-  if (!nativeAd) return null;
-
-  return (
-    <NativeAdView
-      nativeAd={nativeAd}
-      style={[styles.nativeAdCard, compact && styles.nativeAdCardCompact]}
-    >
-      <Text style={styles.nativeAdBadge}>{tr('Publicidade')}</Text>
-
-      <View style={styles.nativeAdHeader}>
-        {nativeAd.icon ? (
-          <NativeAsset assetType={NativeAssetType.ICON}>
-            <Image source={{ uri: nativeAd.icon.url }} style={styles.nativeAdIcon} />
-          </NativeAsset>
-        ) : (
-          <View style={styles.nativeAdIconFallback}>
-            <Ionicons name="megaphone-outline" size={20} color="#fff" />
-          </View>
-        )}
-
-        <View style={styles.nativeAdHeaderText}>
-          <NativeAsset assetType={NativeAssetType.HEADLINE}>
-            <Text
-              style={styles.nativeAdHeadline}
-              numberOfLines={compact ? 1 : 2}
-            >
-              {nativeAd.headline || tr('Publicidade')}
-            </Text>
-          </NativeAsset>
-
-          {!!nativeAd.advertiser && (
-            <NativeAsset assetType={NativeAssetType.ADVERTISER}>
-              <Text style={styles.nativeAdAdvertiser} numberOfLines={1}>
-                {nativeAd.advertiser}
-              </Text>
-            </NativeAsset>
-          )}
-        </View>
-      </View>
-
-      {!compact && (
-        <NativeMediaView
-          style={styles.nativeAdMedia}
-          resizeMode="cover"
-        />
-      )}
-
-      {!!nativeAd.body && (
-        <NativeAsset assetType={NativeAssetType.BODY}>
-          <Text
-            style={styles.nativeAdBody}
-            numberOfLines={compact ? 2 : 3}
-          >
-            {nativeAd.body}
-          </Text>
-        </NativeAsset>
-      )}
-
-      {!!nativeAd.cta && (
-        <NativeAsset assetType={NativeAssetType.CTA}>
-          <Text style={styles.nativeAdCta} numberOfLines={1}>
-            {nativeAd.cta}
-          </Text>
-        </NativeAsset>
-      )}
-    </NativeAdView>
   );
 });
 

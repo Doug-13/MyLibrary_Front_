@@ -28,6 +28,7 @@ import { initAds } from '../../ads/adsManager';
 import { t as tr, getLocale } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
+import NativeAdCard from '../../ads/NativeAdCard';
 // ---------- Helpers ----------
 const translateVisibility = (v) =>
   v === 'public' ? tr('Pública') : v === 'private' ? tr('Privada') : v === 'friends' ? tr('Somente amigos') : '—';
@@ -233,25 +234,7 @@ export default function ProfilePage() {
 
         {/* ✅ AdMob Banner (TESTE com BANNER fixo) */}
         <View style={styles.adWrap}>
-          <AdBanner
-            size={BannerAdSize.BANNER}
-            onAdLoaded={() => {
-              console.log('[AdMob][ProfilePage] loaded ✅');
-              setAdLoaded(true);
-              setAdError('');
-            }}
-            onAdFailedToLoad={(err) => {
-              console.log('[AdMob][ProfilePage] failed ❌', {
-                code: err?.code,
-                message: err?.message,
-                domain: err?.domain,
-                cause: err?.cause,
-                responseInfo: err?.responseInfo,
-              });
-              setAdLoaded(false);
-              setAdError(err?.message || 'Falhou ao carregar banner');
-            }}
-          />
+          <NativeAdCard />
 
           {/* ✅ Debug visual: se não aparecer, você vê o motivo */}
           {!adLoaded && !!adError ? (
@@ -407,8 +390,6 @@ function mkStyles(t, insets) {
       justifyContent: 'center',
       marginBottom: 12,
       borderRadius: 12,
-      paddingVertical: 6,
-      minHeight: 60,
     },
     adDebugText: {
       marginTop: 6,

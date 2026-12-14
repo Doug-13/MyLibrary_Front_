@@ -26,6 +26,7 @@ import { t, getLocale } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
 import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../Theme';
+import NativeAdCard from '../../ads/NativeAdCard';
 const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const fmt = (d) => {
@@ -345,11 +346,7 @@ const LoanBooksList = () => {
         ListHeaderComponent={
           <>
             {/* AdMob */}
-            <View style={[styles.adWrap, { backgroundColor: bg }]}>
-              <AdBanner
-                size={BannerAdSize.BANNER}
-              />
-            </View>
+            <NativeAdCard style={{ marginHorizontal: 16, marginTop: 14, width: undefined }} />
 
             {/* Hero card */}
             <View style={[styles.heroCard, { backgroundColor: isDark ? '#1C1600' : '#FFF6B0', borderColor: pal(isDark).border }]}>
