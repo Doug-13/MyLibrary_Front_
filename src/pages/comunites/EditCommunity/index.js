@@ -19,7 +19,7 @@ import axios from 'axios';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import ImagePicker from 'react-native-image-crop-picker';
-import storage from '@react-native-firebase/storage';
+import { uploadImageIfLocal } from '../../../service/storage/fileStorage';
 
 import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { AuthContext } from '../../../../context/AuthContext.js';
@@ -142,14 +142,7 @@ const EditCommunity = () => {
   const uploadCoverImage = useCallback(async localPath => {
     try {
       setUploadingCover(true);
-      let uploadUri = localPath;
-      if (Platform.OS === 'ios' && uploadUri.startsWith('file://')) {
-        uploadUri = uploadUri.replace('file://', '');
-      }
-      const fileName = `community-cover-${userMongoId}-${Date.now()}.jpg`;
-      const ref = storage().ref(`images/communities/${fileName}`);
-      await ref.putFile(uploadUri);
-      const downloadURL = await ref.getDownloadURL();
+      const downloadURL = await uploadImageIfLocal('community-cover', localPath);
       setCoverUrl(downloadURL);
     } catch (error) {
       console.log('Erro ao enviar capa:', error?.message);
@@ -157,7 +150,7 @@ const EditCommunity = () => {
     } finally {
       setUploadingCover(false);
     }
-  }, [userMongoId]);
+  }, []);
 
   const handleRemoveCover = () => {
     Alert.alert(t('Remover capa'), t('Deseja remover a imagem de capa da comunidade?'), [

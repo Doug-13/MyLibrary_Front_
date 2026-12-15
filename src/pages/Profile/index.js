@@ -22,7 +22,7 @@ import { useNavigation } from '@react-navigation/native';
 import LottieView from 'lottie-react-native';
 import { API_BASE_URL } from '../../config/api.js';
 import ImagePicker from 'react-native-image-crop-picker';
-import storage from '@react-native-firebase/storage';
+import { deleteFile, uploadImageIfLocal } from '../../service/storage/fileStorage';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 
 // ✅ safe area de verdade
@@ -216,24 +216,14 @@ export default function ProfileEditScreen() {
     // só tenta deletar se for URL e mudou
     if (newLocalPath && newLocalPath !== oldUrl && /^https?:\/\//i.test(oldUrl)) {
       try {
-        await storage().refFromURL(oldUrl).delete();
+        await deleteFile(oldUrl);
       } catch {}
     }
   }, []);
 
   const uploadNewPhotoIfNeeded = useCallback(async (localPath, uid) => {
     if (!localPath) return null;
-    if (/^https?:\/\//i.test(localPath)) return localPath;
-
-    let uploadUri = localPath;
-    if (Platform.OS === 'ios' && uploadUri.startsWith('file://')) {
-      uploadUri = uploadUri.replace('file://', '');
-    }
-
-    const fileName = `${uid}-${Date.now()}.jpg`;
-    const ref = storage().ref(`images/users/${fileName}`);
-    await ref.putFile(uploadUri);
-    return await ref.getDownloadURL();
+    return uploadImageIfLocal('profile', localPath);
   }, []);
 
   // ----------- Submit -----------
