@@ -19,7 +19,7 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 import ImagePicker from 'react-native-image-crop-picker';
-import storage from '@react-native-firebase/storage';
+import { uploadImageIfLocal } from '../../../service/storage/fileStorage';
 import { Appearance } from 'react-native';
  import auth from '@react-native-firebase/auth';
 
@@ -124,14 +124,7 @@ const CreateCommunity = () => {
   const uploadCoverImage = useCallback(async localPath => {
     try {
       setUploadingCover(true);
-      let uploadUri = localPath;
-      if (Platform.OS === 'ios' && uploadUri.startsWith('file://')) {
-        uploadUri = uploadUri.replace('file://', '');
-      }
-      const fileName = `community-cover-${userMongoId}-${Date.now()}.jpg`;
-      const ref = storage().ref(`images/communities/${fileName}`);
-      await ref.putFile(uploadUri);
-      const downloadURL = await ref.getDownloadURL();
+      const downloadURL = await uploadImageIfLocal('community-cover', localPath);
       setCoverUrl(downloadURL);
     } catch (error) {
       console.log('Erro ao enviar capa:', error?.message);
@@ -139,7 +132,7 @@ const CreateCommunity = () => {
     } finally {
       setUploadingCover(false);
     }
-  }, [userMongoId]);
+  }, []);
 
  
 

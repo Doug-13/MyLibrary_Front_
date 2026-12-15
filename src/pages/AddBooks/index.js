@@ -38,8 +38,8 @@ import { viewDocument } from '@react-native-documents/viewer';
 // ✅ Date picker Android
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 
-// ✅ Firebase Storage
-import storage from '@react-native-firebase/storage';
+// ✅ Armazenamento de arquivos (Cloudflare R2)
+import { uploadFile } from '../../service/storage/fileStorage';
 
 // ✅ AdMob
 import { BannerAdSize } from 'react-native-google-mobile-ads';
@@ -643,19 +643,6 @@ export default function AddBooks() {
     });
   }, [readingEndDate]);
 
-  const stripFileScheme = (uri) => {
-    if (!uri) return '';
-    return uri.startsWith('file://') ? uri.replace('file://', '') : uri;
-  };
-
-  const withTimeout = (promise, ms = 90000) =>
-    Promise.race([
-      promise,
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error(tr('Timeout no upload do PDF (90s).'))), ms)
-      ),
-    ]);
-
   const uploadPdfIfNeeded = useCallback(
     async (fileObj) => {
       if (!fileObj?.localUri && !fileObj?.uri) return null;
@@ -667,42 +654,24 @@ export default function AddBooks() {
 
       if (!userMongoId) throw new Error('userMongoId vazio');
 
-      const safeName = sanitizeFileName(fileObj.name || 'livro.pdf');
-      const key = `${Date.now()}_${Math.random().toString(16).slice(2)}`;
-      const path = `users/${userMongoId}/books_pdfs/${key}_${safeName}`;
-
       const uri = fileObj.localUri || fileObj.uri;
-      const localPath = stripFileScheme(uri);
-
       console.log('[PDF] localUri:', uri);
-      console.log('[PDF] putFile path:', path);
 
-      const ref = storage().ref(path);
-
-      const task = ref.putFile(localPath, {
+      const { url, key } = await uploadFile({
+        kind: 'book-pdf',
+        localUri: uri,
         contentType: 'application/pdf',
+        timeoutMs: 5 * 60 * 1000,
+        onProgress: (sent, total) => {
+          const pct = total > 0 ? Math.round((sent / total) * 100) : null;
+          if (pct != null) setSavingMsg(tr('Enviando PDF… {{pct}}%', { pct }));
+          else setSavingMsg(tr('Enviando PDF…'));
+        },
       });
 
-      const unsubscribe = task.on('state_changed', (snap) => {
-        const total = snap.totalBytes || 0;
-        const transferred = snap.bytesTransferred || 0;
-        const pct = total > 0 ? Math.round((transferred / total) * 100) : null;
+      console.log('[PDF] url:', url);
 
-        if (pct != null) setSavingMsg(tr('Enviando PDF… {{pct}}%', { pct }));
-        else setSavingMsg(tr('Enviando PDF…'));
-      });
-
-      try {
-        await withTimeout(task, 90000);
-      } finally {
-        unsubscribe?.();
-      }
-
-      const url = await ref.getDownloadURL();
-
-      console.log('[PDF] downloadURL:', url);
-
-      return { downloadUrl: url, storagePath: path };
+      return { downloadUrl: url, storagePath: key };
     },
     [userMongoId]
   );

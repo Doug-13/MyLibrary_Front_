@@ -24,7 +24,7 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 
 import ImagePicker from 'react-native-image-crop-picker';
-import storage from '@react-native-firebase/storage';
+import { deleteFile, uploadImageIfLocal } from '../../service/storage/fileStorage';
 
 import { AuthContext } from '../../../context/AuthContext.js';
 import { ThemeContext } from '../../../context/ThemeContext.js';
@@ -340,7 +340,7 @@ const EditBooks = ({ route }) => {
     if (!oldUrl) return;
     if (newLocalPath && !/^https?:\/\//i.test(newLocalPath) && newLocalPath !== oldUrl) {
       try {
-        await storage().refFromURL(oldUrl).delete();
+        await deleteFile(oldUrl);
       } catch {}
     }
   }, []);
@@ -348,17 +348,7 @@ const EditBooks = ({ route }) => {
   const uploadNewPhotoIfNeeded = useCallback(async (localOrRemote, uid) => {
     if (!localOrRemote) return null;
 
-    if (/^https?:\/\//i.test(localOrRemote)) return localOrRemote;
-
-    let uploadUri = localOrRemote;
-    if (Platform.OS === 'ios' && uploadUri.startsWith('file://')) {
-      uploadUri = uploadUri.replace('file://', '');
-    }
-
-    const fileName = `${uid}-${Date.now()}.jpg`;
-    const ref = storage().ref(`images/books/${uid}/${fileName}`);
-    await ref.putFile(uploadUri);
-    return await ref.getDownloadURL();
+    return uploadImageIfLocal('book-cover', localOrRemote);
   }, []);
 
   useEffect(() => {
@@ -572,7 +562,7 @@ const EditBooks = ({ route }) => {
               const urlToDelete = originalImageUrl || image;
               if (urlToDelete && /^https?:\/\//i.test(urlToDelete)) {
                 try {
-                  await storage().refFromURL(urlToDelete).delete();
+                  await deleteFile(urlToDelete);
                 } catch {}
               }
 
