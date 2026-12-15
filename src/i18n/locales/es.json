@@ -1412,5 +1412,9 @@
   "{{count}} dias seguidos": "{{count}} días seguidos",
   "{{done}}/{{target}} livros em {{year}}": "{{done}}/{{target}} libros en {{year}}",
   "{{count}} lidos em {{year}}": "{{count}} leídos en {{year}}",
-  "Toque em um livro das indicações na aba Início e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.": "Toca un libro de las recomendaciones en la pestaña Inicio y luego “Quiero leer” para empezar, o usa “+” para registrar un libro que ya tienes."
+  "Toque em um livro das indicações na aba Início e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.": "Toca un libro de las recomendaciones en la pestaña Inicio y luego “Quiero leer” para empezar, o usa “+” para registrar un libro que ya tienes.",
+  "Escolher avatar": "Elegir avatar",
+  "Foto da galeria": "Foto de la galería",
+  "Escolha um avatar": "Elige un avatar",
+  "Não foi possível carregar os avatares.": "No se pudieron cargar los avatares."
 }

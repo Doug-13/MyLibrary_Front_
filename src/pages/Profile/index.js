@@ -33,6 +33,7 @@ import { ThemeContext } from '../../../context/ThemeContext.js';
 import { t as tr, getLocale } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
+import AvatarPickerModal from '../../components/AvatarPickerModal';
 // ---------- Helpers (DATA pt-BR + parse seguro) ----------
 const normalizeDateOnlyUTCNoon = (value) => {
   const d = value instanceof Date ? value : new Date(value);
@@ -133,6 +134,7 @@ export default function ProfileEditScreen() {
 
   // UI/estado
   const [foto_perfil, setfoto_perfil] = useState(null);
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -185,7 +187,7 @@ export default function ProfileEditScreen() {
   }, [userMongoId, setValue]);
 
   // ----------- Handlers -----------
-  const handleImagePick = useCallback(() => {
+  const handleGalleryPick = useCallback(() => {
     ImagePicker.openPicker({
       width: 600,
       height: 600,
@@ -201,6 +203,20 @@ export default function ProfileEditScreen() {
           Alert.alert(tr('Erro'), tr('Não foi possível selecionar a imagem'));
         }
       });
+  }, []);
+
+  // Toque na foto: escolher um avatar pronto ou uma foto da galeria.
+  const handleImagePick = useCallback(() => {
+    Alert.alert(tr('Alterar foto'), '', [
+      { text: tr('Escolher avatar'), onPress: () => setAvatarPickerOpen(true) },
+      { text: tr('Foto da galeria'), onPress: handleGalleryPick },
+      { text: tr('Cancelar'), style: 'cancel' },
+    ]);
+  }, [handleGalleryPick]);
+
+  const handleAvatarSelect = useCallback((url) => {
+    setfoto_perfil(url);
+    setAvatarPickerOpen(false);
   }, []);
 
   const toggleGenre = useCallback((genre) => {
@@ -342,6 +358,14 @@ export default function ProfileEditScreen() {
               </TouchableOpacity>
               <Text style={styles.changePhotoText}>{tr('Alterar foto')}</Text>
             </View>
+
+            <AvatarPickerModal
+              visible={avatarPickerOpen}
+              selectedUrl={foto_perfil}
+              onSelect={handleAvatarSelect}
+              onClose={() => setAvatarPickerOpen(false)}
+              theme={theme}
+            />
 
             {/* Dados básicos */}
             <Section title={tr('Informações básicas')} styles={styles}>

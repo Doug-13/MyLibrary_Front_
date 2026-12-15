@@ -1412,5 +1412,9 @@
   "{{count}} dias seguidos": "{{count}}-day streak",
   "{{done}}/{{target}} livros em {{year}}": "{{done}}/{{target}} books in {{year}}",
   "{{count}} lidos em {{year}}": "{{count}} read in {{year}}",
-  "Toque em um livro das indicações na aba Início e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.": "Tap a book in the recommendations on the Home tab and then “Want to read” to get started, or use “+” to add a book you already own."
+  "Toque em um livro das indicações na aba Início e em “Quero ler” para começar, ou use o “+” para cadastrar um livro que você já tem.": "Tap a book in the recommendations on the Home tab and then “Want to read” to get started, or use “+” to add a book you already own.",
+  "Escolher avatar": "Choose avatar",
+  "Foto da galeria": "Photo from gallery",
+  "Escolha um avatar": "Choose an avatar",
+  "Não foi possível carregar os avatares.": "Could not load the avatars."
 }
