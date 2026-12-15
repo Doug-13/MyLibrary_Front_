@@ -1,9 +1,9 @@
 // src/pages/OnboardingScreens/index.js
 import React, { useState, useContext, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Image, TouchableOpacity, StatusBar } from 'react-native';
 import GestureRecognizer from 'react-native-swipe-gestures';
 import { useNavigation, CommonActions } from '@react-navigation/native';
-import { ThemeContext } from '../../../context/ThemeContext.js';
+import { LightTheme } from '../Theme';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as tr } from '../../i18n';
@@ -13,7 +13,9 @@ const OnboardingScreens = () => {
   const insets = useSafeAreaInsets();
 
   const [currentIndex, setCurrentIndex] = useState(0);
-  const { theme } = useContext(ThemeContext);
+  // As ilustrações da abertura têm fundo branco: estas telas usam sempre o tema claro,
+  // senão no modo escuro o texto fica claro sobre branco (quase invisível).
+  const theme = LightTheme;
   const styles = useMemo(() => mkStyles(theme, insets), [theme, insets]);
 
   const screens = [
@@ -73,6 +75,7 @@ const OnboardingScreens = () => {
       onSwipeLeft={handleSwipeLeft}
       onSwipeRight={handleSwipeRight}
     >
+      <StatusBar barStyle="dark-content" backgroundColor={theme.bg} translucent={false} />
       <View style={styles.content}>
         <Image source={screens[currentIndex].image} style={styles.image} />
 
