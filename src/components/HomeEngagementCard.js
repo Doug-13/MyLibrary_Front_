@@ -4,7 +4,7 @@
 // +páginas em 1 toque, checklist de primeiros passos e chamada para convidar.
 // Dados: GET /engagement/:userId/home
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator, ScrollView, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator, ScrollView, TextInput, Keyboard, useWindowDimensions } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -54,7 +54,7 @@ function ProgressBar({ pct, color, track: trackColor }) {
   );
 }
 
-function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks, onSummary }) {
+function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks, onSummary, onOpenBook }) {
   const styles = useMemo(() => mk(theme), [theme]);
   const { width: screenW } = useWindowDimensions();
   const [data, setData] = useState(null);
@@ -66,6 +66,8 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
   const prevStepsDone = useRef(null);
   const [page, setPage] = useState(0);
   const [logFor, setLogFor] = useState('');
+  const [customFor, setCustomFor] = useState(''); // livro com o campo "outro valor" aberto
+  const [customPages, setCustomPages] = useState('');
 
   const load = useCallback(async () => {
     if (!userMongoId) return;
@@ -159,6 +161,23 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
     [busyBook, data, load]
   );
 
+  const closeCustom = useCallback(() => {
+    setCustomFor('');
+    setCustomPages('');
+  }, []);
+
+  const submitCustom = useCallback(
+    (book) => {
+      const n = parseInt(String(customPages).replace(/\D/g, ''), 10);
+      if (!Number.isFinite(n) || n <= 0) return;
+      Keyboard.dismiss();
+      closeCustom();
+      setLogFor('');
+      addPages(book, n);
+    },
+    [customPages, closeCustom, addPages]
+  );
+
   const saveGoal = useCallback(
     async (target) => {
       await api(`/engagement/${encodeURIComponent(userMongoId)}/goal`, {
@@ -223,7 +242,14 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
               const pct = b.page_count > 0 ? Math.min(1, b.currentPage / b.page_count) : 0;
               const open = logFor === b._id;
               return (
-                <View key={b._id} style={[styles.hero, { width: readingCardW }]}>
+                <TouchableOpacity
+                  key={b._id}
+                  style={[styles.hero, { width: readingCardW }]}
+                  activeOpacity={0.85}
+                  onPress={() => onOpenBook?.(b)}
+                  accessibilityRole="button"
+                  accessibilityLabel={tr('Abrir {{title}}', { title: b.title })}
+                >
                   <Cover book={b} style={styles.heroCover} fontSize={18} />
                   <View style={styles.heroBody}>
                     <View>
@@ -249,6 +275,33 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
                       )}
                       {busyBook === b._id ? (
                         <ActivityIndicator color={theme.primary} style={{ height: 40 }} />
+                      ) : customFor === b._id ? (
+                        <View style={styles.pagesRow}>
+                          <TextInput
+                            style={styles.customInput}
+                            value={customPages}
+                            onChangeText={(v) => setCustomPages(v.replace(/\D/g, '').slice(0, 4))}
+                            keyboardType="number-pad"
+                            placeholder={tr('Quantas páginas?')}
+                            placeholderTextColor="rgba(255,255,255,0.5)"
+                            selectionColor={theme.primary}
+                            autoFocus
+                            returnKeyType="done"
+                            onSubmitEditing={() => submitCustom(b)}
+                            accessibilityLabel={tr('Quantas páginas você leu?')}
+                          />
+                          <TouchableOpacity
+                            style={[styles.iconBtn, !(Number(customPages) > 0) && { opacity: 0.5 }]}
+                            disabled={!(Number(customPages) > 0)}
+                            onPress={() => submitCustom(b)}
+                            accessibilityLabel={tr('Salvar páginas')}
+                          >
+                            <Ionicons name="checkmark" size={20} color={ON_PRIMARY} />
+                          </TouchableOpacity>
+                          <TouchableOpacity style={styles.iconBtnGhost} onPress={closeCustom} accessibilityLabel={tr('Cancelar')}>
+                            <Ionicons name="close" size={20} color="#FFFFFF" />
+                          </TouchableOpacity>
+                        </View>
                       ) : open ? (
                         <View style={styles.pagesRow}>
                           {[5, 10, 20].map((n) => (
@@ -264,6 +317,16 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
                               <Text style={styles.pageBtnTxt}>+{n}</Text>
                             </TouchableOpacity>
                           ))}
+                          <TouchableOpacity
+                            style={styles.pageBtn}
+                            onPress={() => {
+                              setCustomPages('');
+                              setCustomFor(b._id);
+                            }}
+                            accessibilityLabel={tr('Outro valor')}
+                          >
+                            <Ionicons name="create-outline" size={18} color={ON_PRIMARY} />
+                          </TouchableOpacity>
                         </View>
                       ) : (
                         <TouchableOpacity style={styles.logBtn} onPress={() => setLogFor(b._id)}>
@@ -272,7 +335,7 @@ function HomeEngagementCard({ userMongoId, theme, refreshKey, onAction, hasBooks
                       )}
                     </View>
                   </View>
-                </View>
+                </TouchableOpacity>
               );
             })}
           </ScrollView>
@@ -420,9 +483,25 @@ function mk(t) {
     heroMeta: { fontSize: 12, color: 'rgba(255,255,255,0.85)' },
     logBtn: { height: 40, borderRadius: 20, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
     logBtnTxt: { color: ON_PRIMARY, fontWeight: '900', fontSize: 14 },
-    pagesRow: { flexDirection: 'row', gap: 8 },
+    pagesRow: { flexDirection: 'row', gap: 6 },
     pageBtn: { flex: 1, height: 40, borderRadius: 20, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
     pageBtnTxt: { color: ON_PRIMARY, fontWeight: '900', fontSize: 14 },
+    customInput: {
+      flex: 1,
+      minWidth: 0,
+      height: 40,
+      borderRadius: 20,
+      paddingHorizontal: 14,
+      paddingVertical: 0,
+      backgroundColor: 'rgba(255,255,255,0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.3)',
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
+    iconBtnGhost: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', justifyContent: 'center' },
     dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
     dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.label },
     dotOn: { width: 18, backgroundColor: t.text },

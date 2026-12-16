@@ -1416,5 +1416,18 @@
   "Escolher avatar": "Choose avatar",
   "Foto da galeria": "Photo from gallery",
   "Escolha um avatar": "Choose an avatar",
-  "Não foi possível carregar os avatares.": "Could not load the avatars."
+  "Não foi possível carregar os avatares.": "Could not load the avatars.",
+  "Abrir {{title}}": "Open {{title}}",
+  "Quantas páginas?": "How many pages?",
+  "Quantas páginas você leu?": "How many pages did you read?",
+  "Salvar páginas": "Save pages",
+  "Outro valor": "Other amount",
+  "Salvando seu progresso...": "Saving your progress...",
+  "Parabéns, você terminou!": "Congrats, you finished it!",
+  "Que leitura! Que tal deixar sua resenha e escolher o próximo livro?": "What a read! How about leaving a review and picking your next book?",
+  "Boa leitura!": "Happy reading!",
+  "Você está na página {{page}} de {{total}} ({{pct}}%). Continue assim!": "You're on page {{page}} of {{total}} ({{pct}}%). Keep it up!",
+  "Anotamos que você está na página {{page}}. Continue assim!": "Got it, you're on page {{page}}. Keep it up!",
+  "Tudo certo!": "All set!",
+  "Suas informações de leitura foram salvas.": "Your reading info has been saved."
 }

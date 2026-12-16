@@ -1416,5 +1416,18 @@
   "Escolher avatar": "Elegir avatar",
   "Foto da galeria": "Foto de la galería",
   "Escolha um avatar": "Elige un avatar",
-  "Não foi possível carregar os avatares.": "No se pudieron cargar los avatares."
+  "Não foi possível carregar os avatares.": "No se pudieron cargar los avatares.",
+  "Abrir {{title}}": "Abrir {{title}}",
+  "Quantas páginas?": "¿Cuántas páginas?",
+  "Quantas páginas você leu?": "¿Cuántas páginas leíste?",
+  "Salvar páginas": "Guardar páginas",
+  "Outro valor": "Otro valor",
+  "Salvando seu progresso...": "Guardando tu progreso...",
+  "Parabéns, você terminou!": "¡Felicidades, lo terminaste!",
+  "Que leitura! Que tal deixar sua resenha e escolher o próximo livro?": "¡Qué lectura! ¿Qué tal dejar tu reseña y elegir el próximo libro?",
+  "Boa leitura!": "¡Buena lectura!",
+  "Você está na página {{page}} de {{total}} ({{pct}}%). Continue assim!": "Estás en la página {{page}} de {{total}} ({{pct}}%). ¡Sigue así!",
+  "Anotamos que você está na página {{page}}. Continue assim!": "Anotamos que estás en la página {{page}}. ¡Sigue así!",
+  "Tudo certo!": "¡Todo listo!",
+  "Suas informações de leitura foram salvas.": "Tu información de lectura se guardó."
 }
