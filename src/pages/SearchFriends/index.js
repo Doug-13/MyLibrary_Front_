@@ -65,7 +65,6 @@ const SearchFriends = ({ navigation }) => {
   const horizontal = isSmall ? 12 : 16;
   const titleSize = isSmall ? 16 : 18;
   const rowPadding = isSmall ? 10 : 12;
-  const followSize = isSmall ? 'sm' : 'md';
   const maxContentWidth = isTablet ? 720 : '100%';
 
   const styles = useMemo(
@@ -364,23 +363,27 @@ const SearchFriends = ({ navigation }) => {
         </View>
 
         <View style={styles.userInfo}>
-          <Text style={styles.userName} numberOfLines={1}>
-            {u.nome_completo}
-          </Text>
+          <View style={styles.nameRow}>
+            <Text style={styles.userName} numberOfLines={1}>
+              {u.nome_completo}
+            </Text>
+            <Icon name="chevron-right" size={20} color={theme.label} />
+          </View>
           {!!u.reason && (
-            <Text style={{ color: theme.textSecondary, fontSize: 12, marginTop: 2 }} numberOfLines={2}>
+            <Text style={styles.reason} numberOfLines={1}>
               {u.reason}
             </Text>
           )}
-          {Array.isArray(u.covers) && u.covers.length > 0 && (
-            <View style={{ flexDirection: 'row', gap: 4, marginTop: 6 }}>
-              {u.covers.map((c, i) => (
-                <Image key={`${u._id}-c${i}`} source={{ uri: c }} style={{ width: 22, height: 33, borderRadius: 3 }} />
-              ))}
-            </View>
-          )}
 
+          {/* Capas + botão Seguir na mesma linha (reduz a altura do card) */}
           <View style={styles.actionsRow}>
+            <View style={styles.coversRow}>
+              {Array.isArray(u.covers) &&
+                u.covers.map((c, i) => (
+                  <Image key={`${u._id}-c${i}`} source={{ uri: c }} style={styles.cover} />
+                ))}
+            </View>
+
             <FollowButton
               targetUserId={u._id}
               value={isFollowing}
@@ -390,13 +393,10 @@ const SearchFriends = ({ navigation }) => {
                   await maybePatchFollowStatus([u]);
                 } catch { }
               }}
-              size={followSize}
+              size="sm"
+              style={styles.followBtn}
             />
           </View>
-        </View>
-
-        <View style={styles.trailing}>
-          <Icon name="chevron-right" size={22} color={theme.label} />
         </View>
       </TouchableOpacity>
     );
@@ -691,9 +691,19 @@ function mkStyles(t, { avatarSize, horizontal, titleSize, rowPadding, maxContent
     avatar: { width: '100%', height: '100%' },
 
     userInfo: { flex: 1, minWidth: 0 },
-    userName: { fontSize: 16, fontWeight: '800', color: t.text },
-    actionsRow: { marginTop: 6, flexDirection: 'row', alignItems: 'center' },
-    trailing: { marginLeft: 8, alignItems: 'flex-end', justifyContent: 'center' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    userName: { flex: 1, fontSize: 16, fontWeight: '800', color: t.text },
+    reason: { color: t.textSecondary, fontSize: 12, marginTop: 1 },
+    actionsRow: {
+      marginTop: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    coversRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 },
+    cover: { width: 22, height: 33, borderRadius: 3, backgroundColor: t.bg },
+    followBtn: { minWidth: 92, paddingVertical: 7, borderRadius: 999 },
 
     // ✅ Ad row dentro da lista
     adRow: {

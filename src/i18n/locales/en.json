@@ -1434,5 +1434,7 @@
   "Você está na página {{page}} de {{total}} ({{pct}}%). Continue assim!": "You're on page {{page}} of {{total}} ({{pct}}%). Keep it up!",
   "Anotamos que você está na página {{page}}. Continue assim!": "Got it, you're on page {{page}}. Keep it up!",
   "Tudo certo!": "All set!",
-  "Suas informações de leitura foram salvas.": "Your reading info has been saved."
+  "Suas informações de leitura foram salvas.": "Your reading info has been saved.",
+  "Segue você": "Follows you",
+  "Prateleiras": "Shelves"
 }
