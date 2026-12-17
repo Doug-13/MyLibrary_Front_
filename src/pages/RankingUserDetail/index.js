@@ -86,10 +86,11 @@ function getBadgeCountByRarity(featured = [], rarity) {
 
 function getIsDark(theme, contextFlag) {
   if (typeof contextFlag === 'boolean') return contextFlag;
+  if (typeof theme?.dark === 'boolean') return theme.dark;
   const bg = String(theme?.bg || '').toLowerCase();
   const card = String(theme?.card || '').toLowerCase();
   const text = String(theme?.text || '').toLowerCase();
-  return bg === '#121212' || card === '#1e1e1e' || text === '#ffffff';
+  return bg === '#121212' || bg === '#101214' || card === '#1e1e1e' || card === '#1a1d20' || text === '#ffffff';
 }
 
 function BadgeStatChip({ icon, value, label, color, theme, ui }) {
@@ -646,10 +647,10 @@ export default function RankingUserDetail() {
   const navigation = useNavigation();
   const route = useRoute();
   const { userId, returnRouteName } = route.params || {};
-  const { theme, isDarkMode } = useContext(ThemeContext);
+  const { theme, isDark: isDarkCtx } = useContext(ThemeContext);
   const insets = useSafeAreaInsets();
 
-  const isDark = useMemo(() => getIsDark(theme, isDarkMode), [theme, isDarkMode]);
+  const isDark = useMemo(() => getIsDark(theme, isDarkCtx), [theme, isDarkCtx]);
 
   const ui = useMemo(
     () => ({

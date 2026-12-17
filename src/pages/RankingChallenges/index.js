@@ -107,7 +107,7 @@ export default function RankingChallengesScreen() {
     const bg = String(theme?.bg || '').toLowerCase();
     const card = String(theme?.card || '').toLowerCase();
     const text = String(theme?.text || '').toLowerCase();
-    return bg === '#121212' || card === '#1e1e1e' || text === '#ffffff';
+    return bg === '#121212' || bg === '#101214' || card === '#1e1e1e' || card === '#1a1d20' || text === '#ffffff';
   }, [theme]);
 
   const handleOpenTopUser = useCallback(
