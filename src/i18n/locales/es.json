@@ -1421,5 +1421,18 @@
   "Tudo em dia": "Todo al día",
   "Limpar filtros": "Limpiar filtros",
   "Nada encontrado com esse filtro. Tente outra busca.": "No se encontró nada con este filtro. Prueba otra búsqueda.",
-  "Quando alguém te seguir, pedir um livro ou te convidar para um desafio, aparece aqui.": "Cuando alguien te siga, te pida un libro o te invite a un desafío, aparecerá aquí."
+  "Quando alguém te seguir, pedir um livro ou te convidar para um desafio, aparece aqui.": "Cuando alguien te siga, te pida un libro o te invite a un desafío, aparecerá aquí.",
+  "Abrir {{title}}": "Abrir {{title}}",
+  "Quantas páginas?": "¿Cuántas páginas?",
+  "Quantas páginas você leu?": "¿Cuántas páginas leíste?",
+  "Salvar páginas": "Guardar páginas",
+  "Outro valor": "Otro valor",
+  "Salvando seu progresso...": "Guardando tu progreso...",
+  "Parabéns, você terminou!": "¡Felicidades, lo terminaste!",
+  "Que leitura! Que tal deixar sua resenha e escolher o próximo livro?": "¡Qué lectura! ¿Qué tal dejar tu reseña y elegir el próximo libro?",
+  "Boa leitura!": "¡Buena lectura!",
+  "Você está na página {{page}} de {{total}} ({{pct}}%). Continue assim!": "Estás en la página {{page}} de {{total}} ({{pct}}%). ¡Sigue así!",
+  "Anotamos que você está na página {{page}}. Continue assim!": "Anotamos que estás en la página {{page}}. ¡Sigue así!",
+  "Tudo certo!": "¡Todo listo!",
+  "Suas informações de leitura foram salvas.": "Tu información de lectura se guardó."
 }

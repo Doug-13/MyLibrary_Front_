@@ -352,9 +352,12 @@ export function AuthProvider({ children }) {
       const existing = await fetchUserByFirebaseId(uid);
       if (existing && existing._id) {
         const changes = {};
-        if (displayName && displayName !== existing.nome_completo) changes.nome_completo = displayName;
+        // Nome e foto do Google só preenchem o que está vazio: o que o usuário
+        // escolheu no app (nome editado, avatar, foto da galeria) não pode ser
+        // sobrescrito a cada vez que ele abre o app.
+        if (displayName && !existing.nome_completo) changes.nome_completo = displayName;
         if (emailNow && emailNow !== existing.email) changes.email = emailNow;
-        if (fotoNow && fotoNow !== existing.foto_perfil) changes.foto_perfil = fotoNow;
+        if (fotoNow && !existing.foto_perfil) changes.foto_perfil = fotoNow;
 
         if (Object.keys(changes).length > 0) {
           try { return await patchUser(existing._id, changes); }

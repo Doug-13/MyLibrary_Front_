@@ -1649,6 +1649,7 @@ export default function MainScreen() {
                   onAction={onEngagementAction}
                   hasBooks={allSections.length > 0}
                   onSummary={setSummary}
+                  onOpenBook={(b) => b?._id && navigation.navigate('BooksView', { bookId: b._id })}
                 />
 
                 {/* Vitrine: indicações, populares e leitores */}
