@@ -22,6 +22,7 @@ import {
   Keyboard,
   Animated,
   Easing,
+  ActivityIndicator,
 } from 'react-native';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { RadioButton } from 'react-native-paper';
@@ -39,6 +40,7 @@ import ReadingJournal from './../Readingjournal';
 import { t, getLocale } from '../../i18n';
 
 import { ScreenHeader } from '../../components/ui';
+import CelebrationModal from '../../components/CelebrationModal';
 const RADIUS = 12;
 const ELEV   = 2;
 
@@ -237,6 +239,10 @@ const BooksView = () => {
   const [activeTab,    setActiveTab]    = useState('details');
   const [journalCount, setJournalCount] = useState(0); // badge do Diário
 
+  // ── Atualizar progresso: carregando + mensagem de sucesso amigável ──────
+  const [savingProgress, setSavingProgress] = useState(false);
+  const [progressFeedback, setProgressFeedback] = useState(null); // { emoji, title, message }
+
   const [showBanner] = useState(true);
   const bannerHeight = showBanner ? 60 : 0;
 
@@ -316,6 +322,7 @@ const BooksView = () => {
 
   // ── Atualizar progresso ───────────────────────────────────────────────────
   const handleUpdateProgress = useCallback(async () => {
+    if (savingProgress) return;
     const normalized = normalizeStatus(isLearn);
     let parsedPage   = parseInt(String(currentPage || '').trim(), 10);
 
@@ -336,6 +343,8 @@ const BooksView = () => {
       pageToSave   = Number.isFinite(parsedPage) ? parsedPage : 0;
     }
 
+    setSavingProgress(true);
+    Keyboard.dismiss();
     try {
       const payload = {
         currentPage:      pageToSave,
@@ -367,11 +376,42 @@ const BooksView = () => {
       setReview(String(u?.review || ''));
       dirtyRef.current = { status: false, page: false, startDate: false, endDate: false, comment: false, review: false };
       await fetchBookDetails();
-      alert(t('Progresso atualizado com sucesso!'));
+
+      const savedStatus = normalizeStatus(u?.status ?? statusToSave);
+      const savedPage   = Number(u?.currentPage ?? pageToSave) || 0;
+      const totalPages  = Number(bookDetails?.page_count || u?.page_count || 0);
+      if (savedStatus === 'lido') {
+        setProgressFeedback({
+          emoji: '🎉',
+          title: t('Parabéns, você terminou!'),
+          message: t('Que leitura! Que tal deixar sua resenha e escolher o próximo livro?'),
+        });
+      } else if (savedStatus === 'lendo' && totalPages > 0) {
+        const pct = Math.min(100, Math.round((savedPage / totalPages) * 100));
+        setProgressFeedback({
+          emoji: '📖',
+          title: t('Boa leitura!'),
+          message: t('Você está na página {{page}} de {{total}} ({{pct}}%). Continue assim!', { page: savedPage, total: totalPages, pct }),
+        });
+      } else if (savedStatus === 'lendo') {
+        setProgressFeedback({
+          emoji: '📖',
+          title: t('Boa leitura!'),
+          message: t('Anotamos que você está na página {{page}}. Continue assim!', { page: savedPage }),
+        });
+      } else {
+        setProgressFeedback({
+          emoji: '👍',
+          title: t('Tudo certo!'),
+          message: t('Suas informações de leitura foram salvas.'),
+        });
+      }
     } catch (err) {
       alert(t('Erro ao atualizar progresso.\n{{error}}', { error: String(err?.message || err) }));
+    } finally {
+      setSavingProgress(false);
     }
-  }, [bookId, currentPage, isLearn, readingStartDate, readingEndDate, readingComment, review, bookDetails, fetchBookDetails]);
+  }, [savingProgress, bookId, currentPage, isLearn, readingStartDate, readingEndDate, readingComment, review, bookDetails, fetchBookDetails]);
 
   // ── Empréstimo ────────────────────────────────────────────────────────────
   const handleLoanOrReturn = useCallback(() => {
@@ -768,10 +808,23 @@ const BooksView = () => {
                 )}
 
                 <TouchableOpacity
-                  style={[styles.btn, { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 }]}
+                  style={[
+                    styles.btn,
+                    { backgroundColor: theme.secondary, borderWidth: 1, borderColor: '#3B79E6', marginTop: 12 },
+                    savingProgress && { opacity: 0.8 },
+                  ]}
                   onPress={handleUpdateProgress}
+                  disabled={savingProgress}
+                  accessibilityState={{ busy: savingProgress, disabled: savingProgress }}
                 >
-                  <Text style={styles.btnText}>{t('Atualizar progresso')}</Text>
+                  {savingProgress ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <Text style={[styles.btnText, { marginLeft: 8 }]}>{t('Salvando seu progresso...')}</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.btnText}>{t('Atualizar progresso')}</Text>
+                  )}
                 </TouchableOpacity>
               </View>
             </>
@@ -845,6 +898,14 @@ const BooksView = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Mensagem de sucesso ao atualizar o progresso */}
+      <CelebrationModal
+        visible={!!progressFeedback}
+        theme={theme}
+        {...(progressFeedback || {})}
+        onClose={() => setProgressFeedback(null)}
+      />
     </ScreenShell>
   );
 };
