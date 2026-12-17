@@ -1040,6 +1040,9 @@ export default function FriendsProfile({ route }) {
     friendVisibility === 'public' ||
     (friendVisibility === 'friends' && isFollowing && isFollowedBack);
 
+  // (sem hook: este trecho vem depois dos returns antecipados de loading/erro)
+  const totalBooks = sections.reduce((acc, sec) => acc + (Array.isArray(sec?.books) ? sec.books.length : 0), 0);
+
   const indicatorLeft = tabIndicatorAnim.interpolate({
     inputRange: [0, 1, 2],
     outputRange: ['0%', '33.333333%', '66.666666%'],
@@ -1071,21 +1074,55 @@ export default function FriendsProfile({ route }) {
         onScrollBeginDrag={Keyboard.dismiss}
         scrollEventThrottle={16}
       >
-        {/* Avatar + nome + badges + bio + botão seguir */}
-        <View style={styles.profileContainer}>
-          <Image
-            source={friendData?.foto_perfil ? { uri: friendData.foto_perfil } : require('../../../assets/perfilLendo.png')}
-            style={styles.profileImageLarge}
-          />
+        {/* Avatar + nome + badges + bio + estatísticas + botão seguir */}
+        <View style={styles.profileCard}>
+          <View style={styles.profileCover} />
+          <View style={styles.profileAvatarRing}>
+            <Image
+              source={friendData?.foto_perfil ? { uri: friendData.foto_perfil } : require('../../../assets/perfilLendo.png')}
+              style={styles.profileImageLarge}
+            />
+          </View>
+
           <Text style={styles.userName} numberOfLines={1}>{friendData?.name || t('Amigo')}</Text>
+
+          <View style={styles.metaRow}>
+            <VisibilityTag visibility={friendVisibility} />
+            {isFollowedBack && (
+              <View style={styles.followsYouTag}>
+                <Icon name="sync-alt" size={12} color={theme.textSecondary} />
+                <Text style={styles.followsYouText}>{t('Segue você')}</Text>
+              </View>
+            )}
+          </View>
+
           <AvatarBadgePills badges={topBadges} />
+
           <Text style={styles.userBio} numberOfLines={3}>{friendData?.sobremim || t('Sem informações.')}</Text>
+
+          <View style={styles.statsRow}>
+            {[
+              { value: canSeeBooks ? totalBooks : '—', label: 'Livros' },
+              { value: canSeeBooks ? sections.length : '—', label: 'Prateleiras' },
+              { value: profileFriends.length, label: 'Amigos' },
+            ].map((s, i) => (
+              <React.Fragment key={s.label}>
+                {i > 0 && <View style={styles.statDivider} />}
+                <View style={styles.statItem}>
+                  <Text style={styles.statValue}>{s.value}</Text>
+                  <Text style={styles.statLabel}>{t(s.label)}</Text>
+                </View>
+              </React.Fragment>
+            ))}
+          </View>
+
           <TouchableOpacity
             style={[styles.followButton, isFollowing && styles.unfollowButton]}
             onPress={toggleFollow}
             activeOpacity={0.9}
           >
-            <Text style={styles.followButtonText}>
+            <Icon name={isFollowing ? 'check' : 'person-add-alt-1'} size={18} color={isFollowing ? theme.text : '#fff'} />
+            <Text style={[styles.followButtonText, isFollowing && { color: theme.text }]}>
               {isFollowing ? t('Seguindo') : !isFollowing && !isFollowedBack ? t('Seguir') : t('Seguir de volta')}
             </Text>
           </TouchableOpacity>
@@ -1219,13 +1256,43 @@ const createStyles = (theme, opts) => {
       borderTopWidth: 1, borderTopColor: theme.border,
       height: BANNER_H + insetsBottom,
     },
-    profileContainer: { alignItems: 'center', paddingVertical: 16, paddingHorizontal: 12, backgroundColor: theme.bg },
-    profileImageLarge: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2, borderWidth: 2, borderColor: theme.border, backgroundColor: '#F1F5F9' },
-    userName: { fontSize: nameSize, fontWeight: '800', marginTop: 8, color: theme.text },
-    userBio: { color: theme.textSecondary, marginTop: 8, textAlign: 'center', paddingHorizontal: 16 },
-    followButton: { marginTop: 12, paddingVertical: isSmall ? 8 : 9, paddingHorizontal: 18, backgroundColor: theme.secondary, borderRadius: 999 },
-    unfollowButton: { backgroundColor: theme.error },
-    followButtonText: { color: '#fff', fontWeight: '800' },
+    profileCard: {
+      marginHorizontal: 12, marginTop: 12, paddingBottom: 16, paddingHorizontal: 16,
+      alignItems: 'center', backgroundColor: theme.card, borderRadius: 20,
+      borderWidth: 1, borderColor: theme.border, overflow: 'hidden',
+      elevation: ELEV, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
+    },
+    profileCover: {
+      position: 'absolute', top: 0, left: 0, right: 0,
+      height: AVATAR_SIZE / 2 + 18, backgroundColor: theme.primary, opacity: 0.9,
+    },
+    profileAvatarRing: {
+      marginTop: 18, padding: 4, borderRadius: AVATAR_SIZE / 2 + 4, backgroundColor: theme.card,
+    },
+    profileImageLarge: { width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: AVATAR_SIZE / 2, backgroundColor: '#F1F5F9' },
+    userName: { fontSize: nameSize, fontWeight: '900', marginTop: 8, color: theme.text, textAlign: 'center' },
+    metaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 6 },
+    followsYouTag: {
+      flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 5,
+      paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999,
+      backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.border,
+    },
+    followsYouText: { fontSize: 12, fontWeight: '700', color: theme.textSecondary },
+    userBio: { color: theme.textSecondary, marginTop: 10, textAlign: 'center', lineHeight: 20, paddingHorizontal: 4 },
+    statsRow: {
+      flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', marginTop: 14,
+      paddingVertical: 10, borderRadius: 14, backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.border,
+    },
+    statItem: { flex: 1, alignItems: 'center' },
+    statValue: { fontSize: isSmall ? 16 : 18, fontWeight: '900', color: theme.text },
+    statLabel: { fontSize: 11, fontWeight: '700', color: theme.textSecondary, marginTop: 2 },
+    statDivider: { width: 1, height: 28, backgroundColor: theme.border },
+    followButton: {
+      marginTop: 14, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+      paddingVertical: isSmall ? 10 : 12, backgroundColor: theme.secondary, borderRadius: 14,
+    },
+    unfollowButton: { backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.border },
+    followButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
 
     tabBar: {
       flexDirection: 'row', marginHorizontal: 12, marginTop: 12, marginBottom: 4,
