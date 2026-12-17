@@ -1,6 +1,5 @@
 import React, { useState, useContext, useCallback, useMemo, useRef } from 'react';
 import {
-  SafeAreaView,
   Text,
   StyleSheet,
   View,
@@ -19,6 +18,8 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import axios from 'axios';
 import RNShare from 'react-native-share';
 import ViewShot from 'react-native-view-shot';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
 
 import { ThemeContext } from '../../../context/ThemeContext.js';
 import { AuthContext } from '../../../context/AuthContext.js';
@@ -33,8 +34,9 @@ import {
 } from '../../config/appConfig.js';
 import { t, getLocale } from '../../i18n';
 
-import { ScreenHeader } from '../../components/ui';
+import { ScreenHeader, AppButton } from '../../components/ui';
 import NativeAdCard from '../../ads/NativeAdCard';
+import AdBanner from '../../ads/AdBanner';
 const formatDateBR = (date) => {
   if (!date) return '?';
   return new Intl.DateTimeFormat(getLocale()).format(new Date(date));
@@ -388,7 +390,7 @@ const ChallengesHome = () => {
   const currentList = getCurrentList();
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView edges={['top', 'bottom']} style={styles.container}>
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
         backgroundColor={theme.bg}
@@ -423,6 +425,7 @@ const ChallengesHome = () => {
       {/* Top bar */}
       <ScreenHeader
         title={t('Desafios')}
+        style={styles.header}
         right={
           <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('CreateChallenge')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
             <Icon name="add" size={22} color={theme.text} />
@@ -435,41 +438,21 @@ const ChallengesHome = () => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme?.primary || '#F3D00F'} />}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero */}
-        <View style={styles.heroCard}>
-          <View style={styles.heroIconWrap}>
-            <Icon name="trophy-outline" size={22} color={theme?.text || '#2D3436'} />
-          </View>
-          <View style={styles.heroTextWrap}>
-            <Text style={styles.heroTitle}>{t('Participe dos desafios')}</Text>
-            <Text style={styles.heroSubtitle}>{t('Acompanhe seus desafios, aceite convites e veja os que já foram concluídos.')}</Text>
-          </View>
-        </View>
-
-        {/* Anúncio (card nativo do padrão) */}
-        <NativeAdCard style={{ marginBottom: 16 }} />
-
-        {/* Card de convite de amigos */}
-        <View style={styles.inviteAppCard}>
-          <Image source={APP_LOGO} style={styles.inviteLogo} resizeMode="contain" />
-          <View style={styles.inviteAppContent}>
-            <Text style={styles.inviteAppTitle}>{t('Convide amigos para o {{app}}', { app: APP_NAME })}</Text>
-            <Text style={styles.inviteAppText}>{t('Compartilhe o app com seus amigos e chame mais pessoas para participar dos desafios.')}</Text>
-            <Text style={styles.inviteAppLink} numberOfLines={1}>{APP_LINK}</Text>
-            <Text style={styles.inviteAppVersion}>{t('Versão {{version}}', { version: APP_VERSION })}</Text>
-          </View>
-        </View>
-
         {/* Ações */}
         <View style={styles.actionsTopRow}>
-          <TouchableOpacity style={styles.primaryActionButton} onPress={() => navigation.navigate('CreateChallenge')}>
-            <Icon name="add-circle-outline" size={18} color={theme?.newText || '#2D3436'} />
-            <Text style={styles.primaryActionButtonText}>{t('Novo desafio')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.secondaryActionButton} onPress={handleInviteFriends}>
-            <Icon name="share-social-outline" size={18} color={theme?.secondary || '#4E8CFF'} />
-            <Text style={styles.secondaryActionButtonText}>{t('Convidar amigos')}</Text>
-          </TouchableOpacity>
+          <AppButton
+            title={t('Novo desafio')}
+            icon="add"
+            onPress={() => navigation.navigate('CreateChallenge')}
+            style={styles.actionBtn}
+          />
+          <AppButton
+            title={t('Convidar amigos')}
+            icon="share"
+            variant="secondary"
+            onPress={handleInviteFriends}
+            style={styles.actionBtn}
+          />
         </View>
 
         {/* Tabs */}
@@ -512,7 +495,13 @@ const ChallengesHome = () => {
             {activeTab === 'invites' ? currentList.map(renderInviteCard) : currentList.map(renderChallengeCard)}
           </View>
         )}
+
+        {/* Anúncio (card nativo do padrão) */}
+        <NativeAdCard style={{ marginTop: 8 }} />
       </ScrollView>
+
+      {/* Banner fixo no rodapé */}
+      <AdBanner size={BannerAdSize.BANNER} />
 
       {/* Modal de convite */}
       <Modal visible={showInviteModal} animationType="slide" transparent onRequestClose={() => setShowInviteModal(false)}>
@@ -596,48 +585,17 @@ const createStyles = (theme, isDarkMode) =>
     topBar: { height: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme?.primary || '#F3D00F' },
     iconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
     topBarTitle: { fontSize: 18, fontWeight: '700', color: theme?.newText || '#2D3436' },
-    scrollContainer: { padding: 16, paddingBottom: 32 },
+    header: { marginTop: 8 },
+    scrollContainer: { padding: 16, paddingTop: 8, paddingBottom: 32 },
 
-    heroCard: {
-      flexDirection: 'row', alignItems: 'center',
-      backgroundColor: theme?.card || '#FFFFFF',
-      borderRadius: 16, padding: 16, marginBottom: 16,
-      borderWidth: 1, borderColor: theme?.border || '#E0E0E0',
-    },
-    heroIconWrap: {
-      width: 48, height: 48, borderRadius: 24,
-      alignItems: 'center', justifyContent: 'center',
-      backgroundColor: isDarkMode ? 'rgba(255,255,255,0.08)' : '#F1F3F5',
-      marginRight: 12,
-    },
-    heroTextWrap: { flex: 1 },
-    heroTitle: { fontSize: 16, fontWeight: '700', color: theme?.text || '#2D3436', marginBottom: 4 },
-    heroSubtitle: { fontSize: 13, lineHeight: 19, color: theme?.textSecondary || '#636E72' },
+    actionsTopRow: { flexDirection: 'row', gap: 12, marginBottom: 16 },
+    actionBtn: { flex: 1, paddingHorizontal: 12 },
 
-    inviteAppCard: {
-      flexDirection: 'row', alignItems: 'center',
-      backgroundColor: theme?.card || '#FFFFFF',
-      borderRadius: 16, padding: 16, marginBottom: 16,
-      borderWidth: 1, borderColor: theme?.border || '#E0E0E0',
-    },
-    inviteLogo: { width: 56, height: 56, borderRadius: 14, marginRight: 14, backgroundColor: '#FFFFFF' },
-    inviteAppContent: { flex: 1 },
-    inviteAppTitle: { fontSize: 15, fontWeight: '700', color: theme?.text || '#2D3436', marginBottom: 4 },
-    inviteAppText: { fontSize: 13, lineHeight: 18, color: theme?.textSecondary || '#636E72', marginBottom: 6 },
-    inviteAppLink: { fontSize: 12, fontWeight: '700', color: theme?.secondary || '#4E8CFF', marginBottom: 4 },
-    inviteAppVersion: { fontSize: 12, color: theme?.label || '#B2BEC3', fontWeight: '600' },
-
-    actionsTopRow: { flexDirection: 'row', marginBottom: 16 },
-    primaryActionButton: { flex: 1, height: 46, borderRadius: 12, backgroundColor: theme?.primary || '#F3D00F', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginRight: 6 },
-    primaryActionButtonText: { fontSize: 14, fontWeight: '700', color: theme?.newText || '#2D3436', marginLeft: 8 },
-    secondaryActionButton: { flex: 1, height: 46, borderRadius: 12, borderWidth: 1, borderColor: theme?.border || '#E0E0E0', backgroundColor: theme?.card || '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginLeft: 6 },
-    secondaryActionButtonText: { fontSize: 14, fontWeight: '700', color: theme?.secondary || '#4E8CFF', marginLeft: 8 },
-
-    tabsContainer: { flexDirection: 'row', backgroundColor: theme?.card || '#FFFFFF', borderRadius: 14, padding: 4, marginBottom: 16, borderWidth: 1, borderColor: theme?.border || '#E0E0E0' },
-    tabButton: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-    activeTabButton: { backgroundColor: theme?.primary || '#F3D00F' },
-    tabText: { fontSize: 13, fontWeight: '600', color: theme?.textSecondary || '#636E72' },
-    activeTabText: { color: theme?.newText || '#2D3436' },
+    tabsContainer: { flexDirection: 'row', backgroundColor: theme?.surfaceAlt || '#F1F3F4', borderRadius: 22, padding: 4, marginBottom: 16 },
+    tabButton: { flex: 1, minHeight: 36, paddingVertical: 8, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+    activeTabButton: { backgroundColor: theme?.surface || '#FFFFFF' },
+    tabText: { fontSize: 13, fontWeight: '700', color: theme?.textSecondary || '#636E72' },
+    activeTabText: { color: theme?.text || '#2D3436', fontWeight: '800' },
     tabBadge: { fontSize: 12, fontWeight: '800', color: theme?.secondary || '#4E8CFF' },
 
     loader: { marginTop: 32 },

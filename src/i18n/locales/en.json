@@ -1451,5 +1451,10 @@
   "“{{title}}” sairá da sua lista “Quero ler”.": "“{{title}}” will be removed from your “Want to read” list.",
   "“{{title}}” será removido da sua estante, junto com o progresso de leitura. Essa ação não pode ser desfeita.": "“{{title}}” will be removed from your shelf, along with its reading progress. This can't be undone.",
   "Remover da prateleira": "Remove from shelf",
-  "Não foi possível remover o livro. Tente de novo.": "Couldn't remove the book. Try again."
+  "Não foi possível remover o livro. Tente de novo.": "Couldn't remove the book. Try again.",
+  "Leia em grupo": "Read together",
+  "Entre em clubes de leitura, compartilhe posts e encontre leitores com os mesmos gostos.": "Join book clubs, share posts and meet readers with the same taste.",
+  "Grupos em que você participa ou administra.": "Groups you belong to or manage.",
+  "Monte seu clube de leitura com regras e tipo de acesso.": "Set up your book club with rules and access type.",
+  "Tipos de comunidade": "Community types"
 }

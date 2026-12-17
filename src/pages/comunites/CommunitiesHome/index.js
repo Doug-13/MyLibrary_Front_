@@ -1,236 +1,128 @@
-import React, { useContext, useMemo } from 'react';
-import {
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  StatusBar,
-} from 'react-native';
+// Tela inicial de Comunidades, no padrão de design do app:
+// cabeçalho padrão, um card de destaque (ink), lista de ações em cards comuns,
+// anúncio nativo no meio do conteúdo e banner fixo no rodapé.
+import React from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
 
-import { ThemeContext } from '../../../../context/ThemeContext.js';
 import { t } from '../../../i18n';
-import { ScreenHeader } from '../../../components/ui';
-import { LightTheme as PAL_LIGHT, DarkTheme as PAL_DARK } from '../../Theme';
+import { ScreenHeader, AppButton, AppCard, SectionHeader, useAppTheme } from '../../../components/ui';
 import NativeAdCard from '../../../ads/NativeAdCard';
-const pal = (d) => (d ? PAL_DARK : PAL_LIGHT);
-import { useDarkMode } from '../../../hooks/useDarkMode.js'; // ✅
+import AdBanner from '../../../ads/AdBanner';
 
 export default function CommunitiesHome() {
   const navigation = useNavigation();
-  const { theme } = useContext(ThemeContext);   // ✅ sem isDarkMode
-  const isDarkMode = useDarkMode();             // ✅ derivado corretamente
-
-  const ui = useMemo(() => ({
-    headerBorder:       pal(isDarkMode).border,
-    heroCard:           isDarkMode ? '#1C1600'                : '#FFF6B0',
-    heroStatCard:       isDarkMode ? '#2C2200'                : 'rgba(255,255,255,0.78)',
-    heroStatBorder:     isDarkMode ? '#5A4A00'                : 'transparent',
-    heroIconBg:         isDarkMode ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.75)',
-    sectionCard:        pal(isDarkMode).card,
-    featuredCard:       isDarkMode ? '#141000'                : '#FFFBE5',
-    featuredBorder:     isDarkMode ? '#5A4D16'                : '#F7E38F',
-    softBlue:           isDarkMode ? '#1E2C42'                : '#EEF4FF',
-    softChip:           isDarkMode ? '#2A2A2A'                : '#F2F4F5',
-    currentRow:         isDarkMode ? '#2C2815'                : '#FFFBE5',
-    whiteSoft:          isDarkMode ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
-    heroTextPrimary:    pal(isDarkMode).text,
-    heroTextSecondary:  isDarkMode ? '#CCCCCC'                : '#636E72',
-    heroStatText:       pal(isDarkMode).text,
-    heroStatSubText:    pal(isDarkMode).textSecondary,
-  }), [isDarkMode]);
-
-  const onPrimary = '#2D3436';
-  const styles    = useMemo(() => createStyles(theme, ui), [theme, ui]);
+  const { theme, typography, spacing } = useAppTheme();
 
   const actions = [
     {
-      key: 'explore',
-      title: t('Explorar comunidades'),
-      subtitle: t('Descubra grupos literários, clubes de leitura e leitores com gostos parecidos.'),
-      icon: 'explore',
-      onPress: () => navigation.navigate('ExploreCommunities'),
-    },
-    {
       key: 'my',
       title: t('Minhas comunidades'),
-      subtitle: t('Acompanhe os grupos em que você participa ou administra.'),
+      subtitle: t('Grupos em que você participa ou administra.'),
       icon: 'groups',
       onPress: () => navigation.navigate('MyCommunities'),
     },
     {
       key: 'create',
       title: t('Criar comunidade'),
-      subtitle: t('Monte seu próprio espaço literário com regras, tipo de acesso e descrição.'),
+      subtitle: t('Monte seu clube de leitura com regras e tipo de acesso.'),
       icon: 'add-circle-outline',
       onPress: () => navigation.navigate('CreateCommunity'),
     },
   ];
 
-  return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.bg || theme.background }]}>
-      <StatusBar barStyle={theme.dark ? 'light-content' : 'dark-content'} backgroundColor={theme.bg} translucent={false} />
+  const accessTypes = [
+    { icon: 'lock-open', label: t('Aberta') },
+    { icon: 'lock-outline', label: t('Fechada') },
+    { icon: 'mail-outline', label: t('Privada') },
+  ];
 
-      {/* HEADER */}
-      <ScreenHeader
-        title={t('Comunidades')}
-      />
+  return (
+    <SafeAreaView edges={['top', 'bottom']} style={[styles.safeArea, { backgroundColor: theme.bg }]}>
+      <ScreenHeader title={t('Comunidades')} style={styles.header} />
 
       <ScrollView
-        style={[styles.container, { backgroundColor: theme.bg || theme.background }]}
-        contentContainerStyle={styles.contentContainer}
+        style={styles.flex}
+        contentContainerStyle={[styles.content, { padding: spacing.lg }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* HERO CARD */}
-        <View style={[styles.heroCard, { backgroundColor: ui.heroCard }]}>
-          <View style={styles.heroHeader}>
-            <View style={[styles.heroIconWrap, { backgroundColor: ui.heroIconBg }]}>
-              <Icon name="groups" size={24} color={ui.heroTextPrimary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.heroTitle, { color: ui.heroTextPrimary }]}>
-                {t('Comunidades do Bibliotech')}
-              </Text>
-              <Text style={[styles.heroSubtitle, { color: ui.heroTextSecondary }]}>
-                {t('Organize clubes de leitura, compartilhe livros, publique posts e conecte leitores com os mesmos interesses.')}
-              </Text>
-            </View>
+        {/* Destaque */}
+        <AppCard variant="highlight" padding={20} style={styles.block}>
+          <View style={[styles.heroIcon, { backgroundColor: theme.primary }]}>
+            <Icon name="groups" size={24} color={theme.onPrimary} />
           </View>
-
-          <View style={styles.heroStatsRow}>
-            {[
-              { value: t('Aberta'),  label: t('Entrada imediata') },
-              { value: t('Fechada'), label: t('Solicitação') },
-              { value: t('Privada'), label: t('Convite') },
-            ].map(stat => (
-              <View
-                key={stat.value}
-                style={[
-                  styles.heroStatCard,
-                  {
-                    backgroundColor: ui.heroStatCard,
-                    borderWidth: isDarkMode ? 1 : 0,
-                    borderColor: ui.heroStatBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.heroStatValue, { color: ui.heroStatText }]}>{stat.value}</Text>
-                <Text style={[styles.heroStatLabel, { color: ui.heroStatSubText }]}>{stat.label}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Anúncio (card nativo do padrão) */}
-        <NativeAdCard style={{ marginBottom: 16 }} />
-
-        {/* Ações principais */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>{t('Ações principais')}</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            {t('Escolha como deseja navegar pelo módulo de comunidades')}
+          <Text style={[typography.title, styles.heroTitle, { color: theme.onInk }]}>
+            {t('Leia em grupo')}
           </Text>
-        </View>
+          <Text style={[typography.body, styles.heroText, { color: theme.onInk, opacity: 0.8 }]}>
+            {t('Entre em clubes de leitura, compartilhe posts e encontre leitores com os mesmos gostos.')}
+          </Text>
+          <AppButton
+            title={t('Explorar comunidades')}
+            icon="explore"
+            onPress={() => navigation.navigate('ExploreCommunities')}
+          />
+        </AppCard>
 
-        <View style={styles.actionsList}>
+        {/* Ações */}
+        <View style={styles.list}>
           {actions.map(item => (
-            <TouchableOpacity
-              key={item.key}
-              style={[styles.actionCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-              activeOpacity={0.92}
-              onPress={item.onPress}
-            >
-              <View style={[styles.actionIconWrap, { backgroundColor: ui.softBlue }]}>
-                <Icon name={item.icon} size={22} color={theme.secondary || '#4E8CFF'} />
+            <AppCard key={item.key} onPress={item.onPress} padding={14}>
+              <View style={styles.row}>
+                <View style={[styles.rowIcon, { backgroundColor: theme.primarySoft }]}>
+                  <Icon name={item.icon} size={22} color={theme.primaryText} />
+                </View>
+                <View style={styles.rowText}>
+                  <Text style={[typography.subtitle, { color: theme.text }]}>{item.title}</Text>
+                  <Text style={[typography.body, { color: theme.textSecondary }]} numberOfLines={2}>
+                    {item.subtitle}
+                  </Text>
+                </View>
+                <Icon name="chevron-right" size={22} color={theme.textSecondary} />
               </View>
-              <View style={styles.actionContent}>
-                <Text style={[styles.actionTitle,    { color: theme.text }]}>{item.title}</Text>
-                <Text style={[styles.actionSubtitle, { color: theme.textSecondary }]}>{item.subtitle}</Text>
-              </View>
-              <Icon name="chevron-right" size={22} color={theme.textSecondary} />
-            </TouchableOpacity>
+            </AppCard>
           ))}
         </View>
 
-        {/* O que você pode fazer */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle,    { color: theme.text }]}>{t('O que você pode fazer')}</Text>
-          <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-            {t('Recursos disponíveis dentro das comunidades')}
-          </Text>
-        </View>
+        {/* Anúncio (card nativo do padrão) */}
+        <NativeAdCard style={styles.block} />
 
-        <View style={[styles.featuredCard, { backgroundColor: ui.featuredCard, borderColor: ui.featuredBorder }]}>
-          <View style={styles.featuredTopRow}>
-            <View style={[styles.featuredIconWrap, { backgroundColor: ui.heroIconBg }]}>
-              <Icon name="auto-awesome" size={22} color={ui.heroTextPrimary} />
-            </View>
-            <View style={[styles.featuredBadge, { backgroundColor: ui.whiteSoft }]}>
-              <Text style={[styles.featuredBadgeText, { color: theme.textSecondary }]}>{t('Experiência social')}</Text>
-            </View>
-          </View>
-
-          <Text style={[styles.featuredTitle,       { color: ui.heroTextPrimary }]}>{t('Viva a leitura em grupo')}</Text>
-          <Text style={[styles.featuredDescription, { color: ui.heroTextSecondary }]}>
-            {t('Entre em comunidades abertas, solicite participação em grupos fechados e crie seu próprio espaço literário com regras, membros e posts.')}
-          </Text>
-
-          <View style={styles.infoList}>
-            {[
-              t('Entrar em comunidades abertas ou solicitar acesso'),
-              t('Compartilhar posts, perguntas, progresso e indicações'),
-              t('Gerenciar membros e aprovar solicitações pendentes'),
-            ].map((text, i) => (
-              <View key={i} style={styles.infoItem}>
-                <Icon name="check-circle" size={18} color="#28A745" />
-                <Text style={[styles.infoText, { color: ui.heroTextSecondary }]}>{text}</Text>
+        {/* Tipos de acesso, em uma linha só */}
+        <SectionHeader title={t('Tipos de comunidade')} overline />
+        <AppCard padding={12}>
+          <View style={styles.accessRow}>
+            {accessTypes.map(a => (
+              <View key={a.label} style={styles.accessItem}>
+                <Icon name={a.icon} size={20} color={theme.textSecondary} />
+                <Text style={[typography.bodyStrong, { color: theme.text }]}>{a.label}</Text>
               </View>
             ))}
           </View>
-        </View>
+        </AppCard>
       </ScrollView>
+
+      {/* Banner fixo no rodapé */}
+      <AdBanner size={BannerAdSize.BANNER} />
     </SafeAreaView>
   );
 }
 
-const createStyles = (theme, ui) =>
-  StyleSheet.create({
-    safeArea:          { flex: 1 },
-    header:            { paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1 },
-    heroRow:           { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    headerTitle:       { flex: 1, textAlign: 'center', fontSize: 20, fontWeight: '800', marginHorizontal: 12 },
-    iconBtn:           { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-    container:         { flex: 1 },
-    contentContainer:  { padding: 16, paddingBottom: 28 },
-    heroCard:          { borderRadius: 20, padding: 18, marginBottom: 18, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 10, elevation: 2 },
-    heroHeader:        { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 18 },
-    heroIconWrap:      { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-    heroTitle:         { fontSize: 22, fontWeight: '800', marginBottom: 4 },
-    heroSubtitle:      { fontSize: 14, lineHeight: 20 },
-    heroStatsRow:      { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
-    heroStatCard:      { flex: 1, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
-    heroStatValue:     { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-    heroStatLabel:     { fontSize: 12, textAlign: 'center' },
-    sectionHeader:     { marginBottom: 12 },
-    sectionTitle:      { fontSize: 18, fontWeight: '800', marginBottom: 4 },
-    sectionSubtitle:   { fontSize: 13 },
-    actionsList:       { gap: 12, marginBottom: 20 },
-    actionCard:        { borderRadius: 18, borderWidth: 1, padding: 14, flexDirection: 'row', alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 6, elevation: 2 },
-    actionIconWrap:    { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-    actionContent:     { flex: 1, marginRight: 10 },
-    actionTitle:       { fontSize: 15, fontWeight: '800', marginBottom: 4 },
-    actionSubtitle:    { fontSize: 13, lineHeight: 19 },
-    featuredCard:      { borderRadius: 20, padding: 16, borderWidth: 1, marginBottom: 18 },
-    featuredTopRow:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-    featuredIconWrap:  { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-    featuredBadge:     { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-    featuredBadgeText: { fontSize: 11, fontWeight: '700' },
-    featuredTitle:     { fontSize: 18, fontWeight: '800', marginBottom: 6 },
-    featuredDescription: { fontSize: 13, lineHeight: 20, marginBottom: 16 },
-    infoList:          { gap: 12 },
-    infoItem:          { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-    infoText:          { flex: 1, fontSize: 13, lineHeight: 20 },
-  });
+const styles = StyleSheet.create({
+  safeArea: { flex: 1 },
+  flex: { flex: 1 },
+  header: { marginTop: 8 },
+  content: { paddingTop: 8, paddingBottom: 24 },
+  block: { marginBottom: 16 },
+  heroIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  heroTitle: { marginBottom: 4 },
+  heroText: { marginBottom: 16 },
+  list: { gap: 12, marginBottom: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rowIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, minWidth: 0 },
+  accessRow: { flexDirection: 'row', justifyContent: 'space-around' },
+  accessItem: { alignItems: 'center', gap: 4, paddingVertical: 4 },
+});
