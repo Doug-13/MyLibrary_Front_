@@ -1434,5 +1434,22 @@
   "Você está na página {{page}} de {{total}} ({{pct}}%). Continue assim!": "You're on page {{page}} of {{total}} ({{pct}}%). Keep it up!",
   "Anotamos que você está na página {{page}}. Continue assim!": "Got it, you're on page {{page}}. Keep it up!",
   "Tudo certo!": "All set!",
-  "Suas informações de leitura foram salvas.": "Your reading info has been saved."
+  "Suas informações de leitura foram salvas.": "Your reading info has been saved.",
+  "Na sua lista “Quero ler”": "On your “Want to read” list",
+  "Já tem o livro ou começou a ler? Adicione à sua prateleira para registrar o progresso.": "Got the book or started reading? Add it to your shelf to track your progress.",
+  "＋ Adicionar à prateleira": "＋ Add to shelf",
+  "Adicionar à prateleira": "Add to shelf",
+  "Em qual prateleira você quer guardar este livro?": "Which shelf do you want to keep this book on?",
+  "Ou crie uma nova": "Or create a new one",
+  "Escolha uma prateleira ou digite o nome de uma nova.": "Pick a shelf or type the name of a new one.",
+  "Escolha uma prateleira diferente de “Quero ler”.": "Pick a shelf other than “Want to read”.",
+  "Livro na sua estante!": "Book on your shelf!",
+  "Adicionado à prateleira “{{shelf}}”. Agora você pode registrar sua leitura.": "Added to the “{{shelf}}” shelf. Now you can track your reading.",
+  "Não foi possível adicionar à prateleira. Tente de novo.": "Couldn't add it to the shelf. Try again.",
+  "Remover de “Quero ler”?": "Remove from “Want to read”?",
+  "Remover da prateleira?": "Remove from shelf?",
+  "“{{title}}” sairá da sua lista “Quero ler”.": "“{{title}}” will be removed from your “Want to read” list.",
+  "“{{title}}” será removido da sua estante, junto com o progresso de leitura. Essa ação não pode ser desfeita.": "“{{title}}” will be removed from your shelf, along with its reading progress. This can't be undone.",
+  "Remover da prateleira": "Remove from shelf",
+  "Não foi possível remover o livro. Tente de novo.": "Couldn't remove the book. Try again."
 }

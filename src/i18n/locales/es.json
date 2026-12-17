@@ -1434,5 +1434,22 @@
   "Você está na página {{page}} de {{total}} ({{pct}}%). Continue assim!": "Estás en la página {{page}} de {{total}} ({{pct}}%). ¡Sigue así!",
   "Anotamos que você está na página {{page}}. Continue assim!": "Anotamos que estás en la página {{page}}. ¡Sigue así!",
   "Tudo certo!": "¡Todo listo!",
-  "Suas informações de leitura foram salvas.": "Tu información de lectura se guardó."
+  "Suas informações de leitura foram salvas.": "Tu información de lectura se guardó.",
+  "Na sua lista “Quero ler”": "En tu lista “Quiero leer”",
+  "Já tem o livro ou começou a ler? Adicione à sua prateleira para registrar o progresso.": "¿Ya tienes el libro o empezaste a leer? Agrégalo a tu estante para registrar tu progreso.",
+  "＋ Adicionar à prateleira": "＋ Agregar al estante",
+  "Adicionar à prateleira": "Agregar al estante",
+  "Em qual prateleira você quer guardar este livro?": "¿En qué estante quieres guardar este libro?",
+  "Ou crie uma nova": "O crea uno nuevo",
+  "Escolha uma prateleira ou digite o nome de uma nova.": "Elige un estante o escribe el nombre de uno nuevo.",
+  "Escolha uma prateleira diferente de “Quero ler”.": "Elige un estante distinto de “Quiero leer”.",
+  "Livro na sua estante!": "¡Libro en tu estante!",
+  "Adicionado à prateleira “{{shelf}}”. Agora você pode registrar sua leitura.": "Agregado al estante “{{shelf}}”. Ahora puedes registrar tu lectura.",
+  "Não foi possível adicionar à prateleira. Tente de novo.": "No se pudo agregar al estante. Inténtalo de nuevo.",
+  "Remover de “Quero ler”?": "¿Quitar de “Quiero leer”?",
+  "Remover da prateleira?": "¿Quitar del estante?",
+  "“{{title}}” sairá da sua lista “Quero ler”.": "“{{title}}” saldrá de tu lista “Quiero leer”.",
+  "“{{title}}” será removido da sua estante, junto com o progresso de leitura. Essa ação não pode ser desfeita.": "“{{title}}” se quitará de tu estante, junto con el progreso de lectura. Esta acción no se puede deshacer.",
+  "Remover da prateleira": "Quitar del estante",
+  "Não foi possível remover o livro. Tente de novo.": "No se pudo quitar el libro. Inténtalo de nuevo."
 }

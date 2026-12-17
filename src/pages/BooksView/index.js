@@ -23,6 +23,7 @@ import {
   Animated,
   Easing,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import { RadioButton } from 'react-native-paper';
@@ -104,6 +105,13 @@ const ScreenShell = React.memo(function ScreenShell({ children, theme, isDark })
     </SafeAreaView>
   );
 });
+
+// Prateleira "Quero ler" = lista de desejos: o livro ainda NÃO está na estante do usuário
+const WISHLIST_SHELF = 'Quero ler';
+const shelfKey = (value) =>
+  String(value || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const isWishlistShelf = (value) => shelfKey(value) === shelfKey(WISHLIST_SHELF);
+const DEFAULT_SHELF = 'Outros';
 
 const VISIBILITY_LABELS = { public: 'Público', private: 'Privado', friends: 'Amigos', hidden: 'Oculto' };
 
@@ -242,6 +250,14 @@ const BooksView = () => {
   // ── Atualizar progresso: carregando + mensagem de sucesso amigável ──────
   const [savingProgress, setSavingProgress] = useState(false);
   const [progressFeedback, setProgressFeedback] = useState(null); // { emoji, title, message }
+
+  // ── Quero ler x Na prateleira ─────────────────────────────────────────────
+  const [shelfModalVisible, setShelfModalVisible] = useState(false);
+  const [shelves,           setShelves]           = useState([]);
+  const [selectedShelf,     setSelectedShelf]     = useState('');
+  const [newShelfName,      setNewShelfName]      = useState('');
+  const [movingToShelf,     setMovingToShelf]     = useState(false);
+  const [removing,          setRemoving]          = useState(false);
 
   const [showBanner] = useState(true);
   const bannerHeight = showBanner ? 60 : 0;
@@ -450,6 +466,86 @@ const BooksView = () => {
     navigation.navigate('EditBooks', { bookId: bookDetails._id });
   }, [bookDetails, navigation]);
 
+  // ── Quero ler → Adicionar à prateleira ───────────────────────────────────
+  const isWishlist = isWishlistShelf(bookDetails?.prateleira);
+
+  const openShelfModal = useCallback(async () => {
+    setSelectedShelf('');
+    setNewShelfName('');
+    setShelfModalVisible(true);
+    if (!userMongoId) return;
+    try {
+      const resp = await fetch(`${API_BASE_URL}/books/${userMongoId}/shelves`);
+      const list = resp.ok ? await resp.json() : [];
+      const clean = (Array.isArray(list) ? list : [])
+        .map((s) => String(s || '').trim())
+        .filter((s) => s && !isWishlistShelf(s) && shelfKey(s) !== 'indicacoes');
+      if (!clean.some((s) => shelfKey(s) === shelfKey(DEFAULT_SHELF))) clean.push(DEFAULT_SHELF);
+      setShelves(clean.sort((a, b) => a.localeCompare(b, getLocale())));
+    } catch {
+      setShelves([DEFAULT_SHELF]);
+    }
+  }, [userMongoId]);
+
+  const handleMoveToShelf = useCallback(async () => {
+    if (movingToShelf || !bookDetails?._id) return;
+    const target = (newShelfName.trim() || selectedShelf || '').replace(/\s+/g, ' ').trim();
+    if (!target) { Alert.alert(t('Atenção'), t('Escolha uma prateleira ou digite o nome de uma nova.')); return; }
+    if (isWishlistShelf(target)) { Alert.alert(t('Atenção'), t('Escolha uma prateleira diferente de “Quero ler”.')); return; }
+    setMovingToShelf(true);
+    try {
+      const resp = await fetch(`${API_BASE_URL}/books/${bookDetails._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prateleira: target }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      setShelfModalVisible(false);
+      await fetchBookDetails();
+      setProgressFeedback({
+        emoji: '📚',
+        title: t('Livro na sua estante!'),
+        message: t('Adicionado à prateleira “{{shelf}}”. Agora você pode registrar sua leitura.', { shelf: target }),
+      });
+    } catch (e) {
+      Alert.alert(t('Erro'), t('Não foi possível adicionar à prateleira. Tente de novo.'));
+    } finally {
+      setMovingToShelf(false);
+    }
+  }, [movingToShelf, bookDetails, newShelfName, selectedShelf, fetchBookDetails]);
+
+  // ── Remover (com confirmação) ─────────────────────────────────────────────
+  const handleRemove = useCallback(() => {
+    if (!bookDetails?._id || removing) return;
+    const wish = isWishlistShelf(bookDetails.prateleira);
+    Alert.alert(
+      wish ? t('Remover de “Quero ler”?') : t('Remover da prateleira?'),
+      wish
+        ? t('“{{title}}” sairá da sua lista “Quero ler”.', { title: bookDetails.title })
+        : t('“{{title}}” será removido da sua estante, junto com o progresso de leitura. Essa ação não pode ser desfeita.', { title: bookDetails.title }),
+      [
+        { text: t('Cancelar'), style: 'cancel' },
+        {
+          text: t('Remover'),
+          style: 'destructive',
+          onPress: async () => {
+            setRemoving(true);
+            try {
+              const resp = await fetch(`${API_BASE_URL}/books/${bookDetails._id}`, { method: 'DELETE' });
+              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+              navigation.goBack();
+            } catch {
+              Alert.alert(t('Erro'), t('Não foi possível remover o livro. Tente de novo.'));
+            } finally {
+              setRemoving(false);
+            }
+          },
+        },
+      ],
+      { cancelable: true }
+    );
+  }, [bookDetails, removing, navigation]);
+
   // ── Derivados ─────────────────────────────────────────────────────────────
   const softTile = isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9';
   const coverBg  = isDark ? '#1B1B1B' : '#F1F5F9';
@@ -517,6 +613,175 @@ const BooksView = () => {
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: theme.textSecondary }}>{t('Nenhum dado do livro.')}</Text>
         </View>
+      </ScreenShell>
+    );
+  }
+
+  // ── Render: livro em "Quero ler" (ainda não está na estante) ─────────────
+  //    Mesmo formato do modal da página inicial: só informações + ações.
+  if (isWishlist) {
+    const avg = Number(bookDetails.api_average_rating || 0);
+    const wishBottom = (insets.bottom || 0) + bannerHeight + 12;
+    return (
+      <ScreenShell theme={theme} isDark={isDark}>
+        <ScreenHeader title={bookDetails.title || t('Detalhes do Livro')} />
+
+        <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: wishBottom + 90 }]}>
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View style={[styles.wishBadge, { backgroundColor: softTile, borderColor: theme.border }]}>
+              <IconCommunity name="bookmark-outline" size={14} color={theme.text} />
+              <Text style={[styles.wishBadgeTxt, { color: theme.text }]}>{t('Na sua lista “Quero ler”')}</Text>
+            </View>
+
+            <View style={styles.wishTop}>
+              <Image
+                source={
+                  bookDetails.image_url && String(bookDetails.image_url).trim()
+                    ? { uri: bookDetails.image_url }
+                    : require('../../../assets/noImageAvailable.jpg')
+                }
+                style={[styles.wishCover, { backgroundColor: coverBg }]}
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.wishTitle, { color: theme.text }]} numberOfLines={3}>{bookDetails.title}</Text>
+                {!!bookDetails.author && (
+                  <Text style={[styles.wishAuthor, { color: theme.text }]} numberOfLines={2}>{bookDetails.author}</Text>
+                )}
+                {avg > 0 && (
+                  <View style={styles.wishStars}>
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <Icon
+                        key={i}
+                        name={avg >= i ? 'star' : avg >= i - 0.5 ? 'star-half' : 'star-border'}
+                        size={18}
+                        color={avg >= i - 0.5 ? theme.primary : theme.label}
+                      />
+                    ))}
+                  </View>
+                )}
+                {!!bookDetails.publishedDate && bookDetails.publishedDate !== 'N/A' && (
+                  <Text style={[styles.wishMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+                    {t('Publicado:')} {bookDetails.publishedDate}
+                  </Text>
+                )}
+                {!!bookDetails.isbn && bookDetails.isbn !== 'N/A' && (
+                  <Text style={[styles.wishMeta, { color: theme.textSecondary }]} numberOfLines={1}>ISBN: {bookDetails.isbn}</Text>
+                )}
+                {Number(bookDetails.page_count) > 0 && (
+                  <Text style={[styles.wishMeta, { color: theme.textSecondary }]} numberOfLines={1}>
+                    {t('Páginas')}: {bookDetails.page_count}
+                  </Text>
+                )}
+              </View>
+            </View>
+          </View>
+
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{t('Descrição')}</Text>
+            <Text style={[styles.bookDescription, { color: theme.textSecondary }]}>
+              {showFullDescription ? bookDetails.description : descriptionPreview}
+            </Text>
+            {bookDetails.description && bookDetails.description.length > 300 && (
+              <TouchableOpacity onPress={() => setShowFullDescription(!showFullDescription)} style={styles.linkBtn}>
+                <Text style={[styles.linkBtnText, { color: theme.secondary }]}>
+                  {showFullDescription ? t('Ver menos') : t('Ver mais')}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+
+          <Text style={[styles.wishHint, { color: theme.textSecondary }]}>
+            {t('Já tem o livro ou começou a ler? Adicione à sua prateleira para registrar o progresso.')}
+          </Text>
+        </ScrollView>
+
+        {/* Ações fixas no rodapé (como no modal da página inicial) */}
+        <View style={[styles.wishActions, { bottom: wishBottom, backgroundColor: theme.bg }]}>
+          <TouchableOpacity
+            style={[styles.wishBtn, { borderColor: theme.border, backgroundColor: theme.card }]}
+            onPress={handleRemove}
+            disabled={removing}
+            activeOpacity={0.85}
+          >
+            {removing
+              ? <ActivityIndicator size="small" color={theme.text} />
+              : <Text style={[styles.wishBtnTxt, { color: theme.text }]}>{t('Remover')}</Text>}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.wishBtnPrimary, { backgroundColor: theme.primary }]}
+            onPress={openShelfModal}
+            activeOpacity={0.9}
+          >
+            <Text style={[styles.wishBtnTxtPrimary, { color: onPrimary }]}>{t('＋ Adicionar à prateleira')}</Text>
+          </TouchableOpacity>
+        </View>
+
+        {showBanner && (
+          <View style={[styles.adFixed, { paddingBottom: insets.bottom || 0 }]}>
+            <AdBanner size={BannerAdSize.BANNER} />
+          </View>
+        )}
+
+        {/* Escolher prateleira */}
+        <Modal transparent animationType="fade" visible={shelfModalVisible} onRequestClose={() => setShelfModalVisible(false)}>
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={styles.modalOverlay}>
+              <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>{t('Adicionar à prateleira')}</Text>
+                <Text style={[styles.wishMeta, { color: theme.textSecondary, marginTop: 0, marginBottom: 10 }]}>
+                  {t('Em qual prateleira você quer guardar este livro?')}
+                </Text>
+
+                <View style={styles.shelfChips}>
+                  {shelves.map((s) => {
+                    const active = !newShelfName.trim() && selectedShelf === s;
+                    return (
+                      <TouchableOpacity
+                        key={s}
+                        onPress={() => { setSelectedShelf(s); setNewShelfName(''); }}
+                        style={[
+                          styles.shelfChip,
+                          { borderColor: active ? theme.primary : theme.border, backgroundColor: active ? theme.primary : softTile },
+                        ]}
+                      >
+                        <Text style={{ fontWeight: '800', color: active ? onPrimary : theme.text }} numberOfLines={1}>{s}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.fieldLabel, { color: theme.text }]}>{t('Ou crie uma nova')}</Text>
+                <TextInput
+                  style={[styles.input, { borderColor: theme.border, backgroundColor: theme.card, color: theme.text }]}
+                  placeholder={t('Nome da nova prateleira (ex.: Favoritos)')}
+                  placeholderTextColor={theme.label}
+                  value={newShelfName}
+                  onChangeText={setNewShelfName}
+                  selectionColor={theme.primary}
+                />
+
+                <View style={[styles.modalRow, { marginTop: 14 }]}>
+                  <TouchableOpacity
+                    style={[styles.btn, { backgroundColor: theme.card, borderWidth: 1, borderColor: theme.border, flex: 1 }]}
+                    onPress={() => setShelfModalVisible(false)}
+                  >
+                    <Text style={{ fontWeight: '800', color: theme.text }}>{t('Cancelar')}</Text>
+                  </TouchableOpacity>
+                  <View style={{ width: 10 }} />
+                  <TouchableOpacity
+                    style={[styles.btn, { backgroundColor: theme.primary, flex: 1 }, movingToShelf && { opacity: 0.8 }]}
+                    onPress={handleMoveToShelf}
+                    disabled={movingToShelf}
+                  >
+                    {movingToShelf
+                      ? <ActivityIndicator size="small" color={onPrimary} />
+                      : <Text style={{ fontWeight: '900', color: onPrimary }}>{t('Adicionar')}</Text>}
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
       </ScreenShell>
     );
   }
@@ -827,6 +1092,23 @@ const BooksView = () => {
                   )}
                 </TouchableOpacity>
               </View>
+
+              {/* Remover da prateleira (pede confirmação) */}
+              <TouchableOpacity
+                style={[styles.removeBtn, { borderColor: theme.error || '#EF4444' }]}
+                onPress={handleRemove}
+                disabled={removing}
+                activeOpacity={0.85}
+              >
+                {removing ? (
+                  <ActivityIndicator size="small" color={theme.error || '#EF4444'} />
+                ) : (
+                  <>
+                    <Icon name="delete-outline" size={18} color={theme.error || '#EF4444'} />
+                    <Text style={[styles.removeBtnTxt, { color: theme.error || '#EF4444' }]}>{t('Remover da prateleira')}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
             </>
           )}
 
@@ -961,6 +1243,42 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
   },
   btnText: { color: '#fff', fontWeight: '800' },
+
+  // Remover da prateleira
+  removeBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    borderWidth: 1, borderRadius: RADIUS, paddingVertical: 12, marginTop: 4, marginBottom: 12,
+  },
+  removeBtnTxt: { fontWeight: '800', fontSize: 14 },
+
+  // Modo "Quero ler" (livro fora da estante)
+  wishBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start',
+    borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 12,
+  },
+  wishBadgeTxt: { fontSize: 12, fontWeight: '800' },
+  wishTop: { flexDirection: 'row', gap: 14 },
+  wishCover: { width: 110, height: 160, borderRadius: 12 },
+  wishTitle: { fontSize: 18, fontWeight: '900' },
+  wishAuthor: { fontSize: 14, fontWeight: '800', marginTop: 6 },
+  wishStars: { flexDirection: 'row', marginTop: 6 },
+  wishMeta: { fontSize: 13, marginTop: 6 },
+  wishHint: { fontSize: 13, textAlign: 'center', marginTop: 4, paddingHorizontal: 8 },
+  wishActions: {
+    position: 'absolute', left: 16, right: 16, flexDirection: 'row', gap: 10,
+  },
+  wishBtn: {
+    flex: 1, paddingVertical: 14, borderRadius: 14, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  wishBtnTxt: { fontWeight: '800', fontSize: 15 },
+  wishBtnPrimary: {
+    flex: 1.4, paddingVertical: 14, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  wishBtnTxtPrimary: { fontWeight: '900', fontSize: 15 },
+  shelfChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  shelfChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, maxWidth: '100%' },
   fab: {
     position: 'absolute', right: 16,
     flexDirection: 'row', alignItems: 'center', gap: 8,
