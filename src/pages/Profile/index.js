@@ -357,6 +357,14 @@ export default function ProfileEditScreen() {
                 </View>
               </TouchableOpacity>
               <Text style={styles.changePhotoText}>{tr('Alterar foto')}</Text>
+              <TouchableOpacity
+                onPress={() => setAvatarPickerOpen(true)}
+                style={styles.avatarChoiceBtn}
+                accessibilityRole="button"
+              >
+                <Ionicons name="happy-outline" size={16} color={theme.text} />
+                <Text style={styles.avatarChoiceText}>{tr('Escolher avatar')}</Text>
+              </TouchableOpacity>
             </View>
 
             <AvatarPickerModal
@@ -634,6 +642,19 @@ function mkStyles(t, onPrimary, ctx, insets) {
       borderColor: '#FACC15',
     },
     changePhotoText: { marginTop: 8, color: t.textSecondary, fontWeight: '600' },
+    avatarChoiceBtn: {
+      marginTop: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: t.border,
+      backgroundColor: t.card,
+    },
+    avatarChoiceText: { color: t.text, fontWeight: '700' },
 
     section: {
       backgroundColor: t.card,
