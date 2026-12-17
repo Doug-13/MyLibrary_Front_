@@ -1093,15 +1093,34 @@ export default function ChatScreen() {
     minimumViewTime: 250,
   }).current;
 
+  const hasActiveFilter = filter !== 'all' || debouncedQuery.length > 0;
+
   const ListEmpty = () => (
     <View style={styles.emptyWrap}>
-      <Image
-        source={require('../../../assets/emptyLibrary.jpg')}
-        style={styles.emptyImg}
-        resizeMode="contain"
-      />
-      <Text style={[styles.emptyTitle, { color: theme.text }]}>{tr('Nada por aqui')}</Text>
-      <Text style={[styles.emptyMsg,   { color: theme.textSecondary }]}>{tr('Sem mensagens recentes.')}</Text>
+      <View style={[styles.emptyIconOuter, { backgroundColor: theme.primarySoft }]}>
+        <Ionicons
+          name={hasActiveFilter ? 'search-outline' : 'chatbubbles-outline'}
+          size={34}
+          color={theme.primaryText}
+        />
+      </View>
+      <Text style={[styles.emptyTitle, { color: theme.text }]}>
+        {hasActiveFilter ? tr('Nenhum resultado') : tr('Tudo em dia')}
+      </Text>
+      <Text style={[styles.emptyMsg, { color: theme.textSecondary }]}>
+        {hasActiveFilter
+          ? tr('Nada encontrado com esse filtro. Tente outra busca.')
+          : tr('Quando alguém te seguir, pedir um livro ou te convidar para um desafio, aparece aqui.')}
+      </Text>
+      {hasActiveFilter && (
+        <Pressable
+          onPress={() => { setFilter('all'); setQuery(''); }}
+          style={[styles.emptyBtn, { borderColor: theme.border, backgroundColor: theme.surface }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.emptyBtnTxt, { color: theme.text }]}>{tr('Limpar filtros')}</Text>
+        </Pressable>
+      )}
     </View>
   );
 
@@ -1119,8 +1138,8 @@ export default function ChatScreen() {
       />
 
       {/* Busca */}
-      <View style={[styles.searchWrap, { backgroundColor: theme.card, borderColor: theme.border }]}>
-        <Ionicons name="search" size={18} color={theme.textSecondary} />
+      <View style={[styles.searchWrap, { backgroundColor: theme.surfaceAlt }]}>
+        <Ionicons name="search" size={18} color={theme.label} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -1130,14 +1149,20 @@ export default function ChatScreen() {
           returnKeyType="search"
         />
         {query.length > 0 && (
-          <TouchableOpacity onPress={() => setQuery('')}>
+          <TouchableOpacity onPress={() => setQuery('')} hitSlop={10}>
             <Ionicons name="close-circle" size={18} color={theme.label} />
           </TouchableOpacity>
         )}
       </View>
 
       {/* Chips de filtro */}
-      <View style={styles.filters}>
+      <View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filters}
+        keyboardShouldPersistTaps="handled"
+      >
         <FilterChip label={tr('Todos')}       count={notifications.length}                                                 active={filter==='all'}         accentColor={null}      onPress={() => setFilter('all')}         theme={theme} styles={styles} isDark={isDark} />
         <FilterChip label={tr('Não lidas')}   count={notifications.filter((n)=>coerceStatus(n)==='unread').length}        active={filter==='unread'}      accentColor="#6366F1"   onPress={() => setFilter('unread')}      theme={theme} styles={styles} isDark={isDark} />
         <FilterChip label={tr('Seguidores')}  count={notifications.filter((n)=>n.messageType==='newFollower').length}     active={filter==='followers'}   accentColor={CATEGORY_PALETTE.social.dotColor}    onPress={() => setFilter('followers')}   theme={theme} styles={styles} isDark={isDark} />
@@ -1145,6 +1170,7 @@ export default function ChatScreen() {
         <FilterChip label={tr('Empréstimos')} count={notifications.filter((n)=>n.messageType==='loanRequest').length}     active={filter==='loans'}       accentColor={CATEGORY_PALETTE.loan.dotColor}      onPress={() => setFilter('loans')}       theme={theme} styles={styles} isDark={isDark} />
         <FilterChip label={tr('Desafios')}    count={challengeCount}                                                       active={filter==='challenges'}  accentColor={CATEGORY_PALETTE.challenge.dotColor} onPress={() => setFilter('challenges')}  theme={theme} styles={styles} isDark={isDark} />
         <FilterChip label={tr('Comunidades')} count={communityCount}                                                       active={filter==='communities'} accentColor={CATEGORY_PALETTE.community.dotColor} onPress={() => setFilter('communities')} theme={theme} styles={styles} isDark={isDark} />
+      </ScrollView>
       </View>
 
       {/* Lista */}
@@ -1184,34 +1210,32 @@ export default function ChatScreen() {
 }
 
 /* ---------- FilterChip -------------------------------------------- */
-function FilterChip({ label, count, active, accentColor, onPress, theme, styles, isDark }) {
-  const activeBg     = accentColor ?? theme.primary;
-  const activeBorder = accentColor ?? theme.primary;
+// Segue o padrão de design: chip neutro, selecionado = chipOn.
+// A bolinha colorida identifica a categoria; o contador só aparece quando há itens.
+function FilterChip({ label, count, active, accentColor, onPress, theme, styles }) {
+  const fg = active ? theme.onChipOn : theme.text;
   return (
     <Pressable
-      style={[
-        styles.chip,
-        { backgroundColor: theme.card, borderColor: theme.border },
-        active && { backgroundColor: activeBg, borderColor: activeBorder },
-      ]}
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [
+        styles.chip,
+        active
+          ? { backgroundColor: theme.chipOn, borderColor: theme.chipOn }
+          : { backgroundColor: theme.surface, borderColor: theme.border },
+        pressed && { opacity: 0.85 },
+      ]}
     >
-      {!active && accentColor && (
+      {accentColor && (
         <View style={[styles.chipDot, { backgroundColor: accentColor }]} />
       )}
-      <Text
-        style={[styles.chipTxt, { color: theme.text }, active && { color: '#FFFFFF' }]}
-        numberOfLines={1}
-      >
+      <Text style={[styles.chipTxt, { color: fg }]} numberOfLines={1}>
         {label}
       </Text>
-      <View style={[
-        styles.badge,
-        { backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.10)' },
-        active && { backgroundColor: 'rgba(255,255,255,0.25)' },
-      ]}>
-        <Text style={[styles.badgeTxt, active && { color: '#FFFFFF' }]}>{count}</Text>
-      </View>
+      {count > 0 && (
+        <Text style={[styles.chipCount, { color: fg }]}>{count}</Text>
+      )}
     </Pressable>
   );
 }
@@ -1244,38 +1268,34 @@ function mkStyles(theme, isDark, width) {
     searchWrap: {
       marginTop:         8,
       marginHorizontal:  isSmall ? 12 : 16,
-      marginBottom:      6,
+      marginBottom:      4,
       flexDirection:     'row',
       alignItems:        'center',
-      gap:               8,
-      borderWidth:       1,
-      borderRadius:      14,
-      paddingHorizontal: 12,
-      paddingVertical:   isSmall ? 8 : 10,
+      gap:               10,
+      borderRadius:      22,
+      paddingHorizontal: 16,
+      height:            44,
     },
     searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
     filters: {
       flexDirection:     'row',
+      alignItems:        'center',
       gap:               8,
       paddingHorizontal: isSmall ? 12 : 16,
-      paddingVertical:   8,
-      flexWrap:          'wrap',
+      paddingVertical:   10,
     },
     chip: {
       flexDirection:     'row',
       alignItems:        'center',
       gap:               6,
       borderWidth:       1,
-      paddingHorizontal: isSmall ? 10 : 12,
-      paddingVertical:   7,
-      borderRadius:      999,
-      maxWidth:          '100%',
+      height:            36,
+      paddingHorizontal: 14,
+      borderRadius:      18,
     },
-    chipDot:     { width: 8, height: 8, borderRadius: 4 },
-    chipTxt:     { fontWeight: '700', fontSize: isSmall ? 12 : 13 },
-    badge:       { minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-    badgeActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
-    badgeTxt:    { color: '#fff', fontSize: 12, fontWeight: '800' },
+    chipDot:     { width: 7, height: 7, borderRadius: 4 },
+    chipTxt:     { fontWeight: '700', fontSize: 13 },
+    chipCount:   { fontSize: 12, fontWeight: '800', opacity: 0.6 },
     listContent: { padding: isSmall ? 12 : 16, paddingBottom: 24 },
     card: {
       borderRadius:    16,
@@ -1351,10 +1371,27 @@ function mkStyles(theme, isDark, width) {
       alignItems:     'center',
       justifyContent: 'center',
     },
-    emptyWrap:  { alignItems: 'center', paddingTop: 40, paddingHorizontal: 24 },
-    emptyImg:   { width: isSmall ? 160 : 200, height: isSmall ? 160 : 200, marginBottom: 8 },
-    emptyTitle: { fontSize: 18, fontWeight: '800' },
-    emptyMsg:   { fontSize: 14, textAlign: 'center' },
+    emptyWrap:  { alignItems: 'center', paddingTop: isSmall ? 48 : 72, paddingHorizontal: 32 },
+    emptyIconOuter: {
+      width:          84,
+      height:         84,
+      borderRadius:   42,
+      alignItems:     'center',
+      justifyContent: 'center',
+      marginBottom:   20,
+    },
+    emptyTitle: { fontSize: 20, fontWeight: '900', marginBottom: 6, textAlign: 'center' },
+    emptyMsg:   { fontSize: 14, lineHeight: 20, textAlign: 'center', maxWidth: 300 },
+    emptyBtn: {
+      marginTop:         20,
+      height:            44,
+      paddingHorizontal: 20,
+      borderRadius:      22,
+      borderWidth:       1,
+      alignItems:        'center',
+      justifyContent:    'center',
+    },
+    emptyBtnTxt: { fontSize: 14, fontWeight: '800' },
     adItemWrap: {
       marginBottom:    10,
       alignItems:      'center',
