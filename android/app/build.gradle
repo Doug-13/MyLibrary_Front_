@@ -29,8 +29,8 @@ android {
     applicationId "com.doug.MyLibrary"
     minSdkVersion rootProject.ext.minSdkVersion
     targetSdkVersion rootProject.ext.targetSdkVersion // 36: exigido pela Play Store desde 31/08/2026
-    versionCode 23
-    versionName "23"
+    versionCode 25
+    versionName "25"
     ndk {
       abiFilters "armeabi-v7a", "arm64-v8a", "x86_64"
     }
@@ -46,7 +46,7 @@ android {
       keyPassword 'android'
     }
     release {
-      // Lê do ~/.gradle/gradle.properties (C:\\Users\\<voce>\\.gradle\\gradle.properties).
+      // LÃª do ~/.gradle/gradle.properties (C:\\Users\\<voce>\\.gradle\\gradle.properties).
       // O arquivo .keystore fica em android/app/ e nunca vai para o Git.
       if (project.hasProperty('MYAPP_UPLOAD_STORE_FILE')) {
         storeFile file(MYAPP_UPLOAD_STORE_FILE)
@@ -54,9 +54,9 @@ android {
         keyAlias MYAPP_UPLOAD_KEY_ALIAS
         keyPassword MYAPP_UPLOAD_KEY_PASSWORD
       } else {
-        // Sem as variáveis, um build de release sairia sem assinatura e a Play Store recusaria.
+        // Sem as variÃ¡veis, um build de release sairia sem assinatura e a Play Store recusaria.
         gradle.taskGraph.whenReady { graph ->
-          // Só barra quando vai GERAR o app de release (assemble/bundle/package/install/sign...Release).
+          // SÃ³ barra quando vai GERAR o app de release (assemble/bundle/package/install/sign...Release).
           // Tarefas como clean (externalNativeBuildCleanRelease) e o build de debug passam normalmente.
           if (graph.allTasks.any { it.project == project && it.name ==~ /(?i)(assemble|bundle|package|install|sign)\w*release\w*/ }) {
             throw new GradleException(
@@ -84,10 +84,10 @@ android {
 dependencies {
   implementation("com.facebook.react:react-android")
 
-  // ⚠️ Se usar Firebase BOM, remova a linha abaixo para evitar conflito.
+  // âš ï¸ Se usar Firebase BOM, remova a linha abaixo para evitar conflito.
   implementation 'com.google.android.gms:play-services-auth:20.7.0'
 
-  // Se você linkou manualmente (caso contrário, remova e deixe o autolinking cuidar)
+  // Se vocÃª linkou manualmente (caso contrÃ¡rio, remova e deixe o autolinking cuidar)
   implementation project(':react-native-image-crop-picker')
 
   if ((project.findProperty("hermesEnabled") ?: "true").toBoolean()) {
